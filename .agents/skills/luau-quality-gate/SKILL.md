@@ -19,16 +19,17 @@ Or run each step individually:
 
 1. **Formatting check**:
    ```powershell
-   stylua --check packages
+   stylua --check packages/physics packages/core
    ```
 2. **Lint check**:
    ```powershell
-   selene packages
+   selene packages/physics packages/core
    ```
 3. **Sourcemap & Strict Typecheck**:
    ```powershell
-   rojo sourcemap apps/demo-place/default.project.json --output sourcemap.json
-   luau-lsp analyze --sourcemap sourcemap.json packages
+   umbilical sourcemap default.project.json -o sourcemap.json
+   luau-lsp analyze --platform=standard packages/physics/src
+   luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src
    ```
 4. **Pure Physics & Multi-FPS Invariance Tests (Lune)**:
    ```powershell

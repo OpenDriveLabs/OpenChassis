@@ -31,8 +31,8 @@ if (Get-Command selene -ErrorAction SilentlyContinue) {
 
 if (Get-Command luau-lsp -ErrorAction SilentlyContinue) {
 	Invoke-GateStep "Luau LSP pure physics check" { luau-lsp analyze --platform=standard packages/physics/src }
-	if (Get-Command rojo -ErrorAction SilentlyContinue) {
-		Invoke-GateStep "Rojo sourcemap" { rojo sourcemap default.project.json --output sourcemap.json }
+	if (Get-Command umbilical -ErrorAction SilentlyContinue) {
+		Invoke-GateStep "Umbilical sourcemap" { umbilical sourcemap default.project.json -o sourcemap.json }
 		if (-not (Test-Path "globalTypes.d.luau")) {
 			Invoke-GateStep "Download Roblox Luau definitions" {
 				Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau" -OutFile "globalTypes.d.luau"

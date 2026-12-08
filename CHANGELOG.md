@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Migrated project sync, build, and sourcemap tooling from Rojo to **Umbilical (`0.5.0`)** across `rokit.toml`, `scripts/check.ps1`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` (`windows-latest`), and documentation.
+- Simplified the roadmap from 7 phases to **8 focused micro-phases** (`v0.1.0` through `v0.7.0` -> `v1.0.0`), separating Basic Shapecast Suspension (`v0.3.0`), Basic Tires/Steering/Powertrain (`v0.4.0`), and Simcade Physics Depth (`v0.5.0`).
+- Added mandatory **Research & Spec Before Code (`docs/specs/0000-template.md`)** and **Mandatory Roblox Studio Drive Test** gates to `AGENTS.md`, `CONTRIBUTING.md`, `.agents/rules/`, and `.agents/skills/`.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added

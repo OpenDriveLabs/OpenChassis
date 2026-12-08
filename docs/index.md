@@ -10,6 +10,7 @@ This directory is designed to work simultaneously as:
 
 - [Live Status Dashboard](./STATUS.md)
 - [Versioned Roadmap (v0.1.0 -> v1.0.0)](./roadmap/milestones.md)
+- [Technical Specs Template (Research Before Code)](./specs/0000-template.md)
 - [Architecture Overview](./architecture/overview.md)
 - [Units & Conventions](./physics/units-and-conventions.md)
 

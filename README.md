@@ -34,8 +34,11 @@ OpenChassis/
 │   ├── core/           # Roblox runtime: Shapecast, Snapshot Net, IAS, Audio API, Plugin SDK
 │   └── plugins/        # Official reference plugins
 ├── apps/
-│   └── demo-place/     # Rojo demo place & reference test track
-├── docs/               # Docs-as-Vault (Obsidian-compatible + VitePress ready)
+│   └── demo-place/     # Umbilical demo place & reference test track
+├── docs/
+│   ├── adr/            # Architecture Decision Records
+│   ├── specs/          # Mandatory research & math specs before coding
+│   └── roadmap/        # Versioned micro-phase milestones
 └── scripts/            # Local quality gate scripts
 ```
 
@@ -43,13 +46,14 @@ OpenChassis/
 
 ## Roadmap
 
-- **`v0.1.0` — Phase 0 (Released):** Monorepo, Rokit toolchain, CI/Release/Docs pipelines, Docs-as-Vault, ADRs, `Version` & `Units` smoke tests, and official A-Chassis `v1.7.2-stable` Rojo baseline.
-- **`v0.2.0` — Phase 1 (Next):** Decoupling & Strict Luau (`CollectionService` `"Vehicle"` + `TuneId`, zero scripts in car models).
-- **`v0.3.0` — Phase 2:** Pure physics core in SI (`FixedTimestep`, suspension math, Pacejka tires, Powertrain, ABS/TCS/ESC) + Lune 20/60/240 FPS invariance tests.
-- **`v0.4.0` — Phase 3:** Roblox runtime solver (`Shapecast` + `ApplyImpulseAtPosition`, `SurfaceMap`, `PreRender` wheel interpolation, Studio demo verification).
-- **`v0.5.0` — Phase 4:** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
-- **`v0.6.0` — Phase 5:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins rewritten on `PluginContext`.
-- **`v1.0.0` — Phase 6:** Public V1 release (frozen public API, legacy `packages/achassis` removed, `.rbxm` / `.rbxl` artifacts).
+- **`v0.1.0` — Phase 0 (Released):** Monorepo, Rokit + Umbilical toolchain, CI/Release/Docs pipelines, Docs-as-Vault, ADRs, research spec template, `Version` & `Units` smoke tests, and A-Chassis `v1.7.2-stable` baseline.
+- **`v0.2.0` — Phase 1 (Next):** Clean Car via Umbilical (`CollectionService` `"Vehicle"` + `TuneId`, zero scripts in car models, verified driving in Studio).
+- **`v0.3.0` — Phase 2:** Basic `Shapecast` suspension (pure SI spring/damper/energy-cap in Lune + Studio drive test).
+- **`v0.4.0` — Phase 3:** Basic tires, steering, braking, and powertrain (car accelerates, turns, and stops cleanly in Studio).
+- **`v0.5.0` — Phase 4:** Simcade physics depth (Simplified Pacejka, Combined Slip, Load Sensitivity, wheel `ω`, ARB, Camber/Ackermann, M/A/DCT + Turbo, ABS/TCS/ESC).
+- **`v0.6.0` — Phase 5:** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
+- **`v0.7.0` — Phase 6:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins.
+- **`v1.0.0` — Phase 7:** Public V1 release (frozen public API, legacy `packages/achassis` removed, `.rbxm` / `.rbxl` artifacts).
 
 See [docs/STATUS.md](./docs/STATUS.md) and [docs/roadmap/milestones.md](./docs/roadmap/milestones.md) for live progress.
 
@@ -58,11 +62,18 @@ See [docs/STATUS.md](./docs/STATUS.md) and [docs/roadmap/milestones.md](./docs/r
 ## Quickstart
 
 ```powershell
-# 1. Install pinned Roblox/Luau CLI tools
+# 1. Install pinned Roblox/Luau CLI tools (including Umbilical)
 rokit install
 
-# 2. Run formatting, lint, strict type checks, and Lune physics tests
+# 2. Install the Umbilical Studio plugin (auto-reconnects with zero prompts)
+umbilical plugin install
+umbilical doctor
+
+# 3. Run formatting, lint, strict type checks, and Lune physics tests
 .\scripts\check.ps1
+
+# 4. Sync the demo place into Roblox Studio
+umbilical serve apps/demo-place/default.project.json
 ```
 
 ## Contributing & License

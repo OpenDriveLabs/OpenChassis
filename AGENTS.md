@@ -15,8 +15,9 @@ This file defines mandatory rules for every contributor and coding agent working
 ## 3. Architectural Boundaries
 - `packages/physics` MUST remain pure Luau with zero Roblox `Instance` or engine service dependencies so it runs identically in **Lune** and **Roblox Studio**.
 - **Zero scripts inside vehicle `Model` instances**: vehicles are pure 3D assemblies tagged with `CollectionService` (`Vehicle`) and configured via `TuneId` attributes and centralized `Tune` modules.
-- **Git + Rojo** is the single source of truth for all code. Never treat Studio-only edits as canonical.
-- Official Roblox Studio MCP tools are reserved for **Studio Ops** (rig inspection, playtests, input simulation, console verification, telemetry probes, and captures).
+- **Git + Umbilical** is the single source of truth for all code (`umbilical serve` auto-reconnects to Roblox Studio with zero manual prompts). Never treat Studio-only edits as canonical.
+- **Research & Spec Before Code (No Coding From Memory)**: Before implementing any subsystem or physics behavior, study primary sources (official Roblox API docs, vehicle dynamics equations, and `packages/achassis/Scripts/`) and author a verified spec in `docs/specs/<module>.md` (using `docs/specs/0000-template.md`).
+- Use `umbilical` (`serve`, `status --wait`, `logs`, `eval`, `test`) and Roblox Studio MCP for **Studio Ops** (rig inspection, playtests, driving input simulation, console verification, telemetry probes, and captures).
 - Plugins MUST interact through `PluginContext` (`ctx.input`, `ctx.audio`, `ctx.network`, `ctx.telemetry`, `ctx.hooks`, `ctx.cleanup`) and declare `minCoreVersion` — never create standalone `RemoteEvent`, `Sound`, or raw input bindings.
 
 ## 4. Physics & Multiplayer Invariants
@@ -28,6 +29,7 @@ This file defines mandatory rules for every contributor and coding agent working
 - **Branching**: Trunk-Based Development (`main` always green; short-lived `feat/`, `fix/`, `refactor/`, `docs/` branches; Squash Merge).
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `test:`, `chore:`, `ci:`).
 - **Versioning**: Strict SemVer 2.0.0 per Phase (`v0.X.0` closes a phase, `v0.X.0-alpha.N`/`beta.N`/`rc.N` for incremental pre-releases, `v0.X.Y` for hotfixes; `Version.luau` + `pesde.toml` kept in sync with `vX.Y.Z` tags) and `CHANGELOG.md` (Keep a Changelog).
-- **GitHub Tracking**: Organize work with phase Milestones (`Phase 0`–`Phase 6`) and standardized labels (`phase:*` and `.github/release.yml` categories).
+- **GitHub Tracking**: Organize work with phase Milestones (`Phase 0`–`Phase 7`) and standardized labels (`phase:*`, `spec-required`, and `.github/release.yml` categories).
 - **ADRs**: Any architectural or physics model change requires an ADR under `docs/adr/` and an update to `docs/STATUS.md`.
-- **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.
+- **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `umbilical sourcemap`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.
+- **Mandatory Studio Drive Test**: Never report a vehicle/runtime feature as working or complete without syncing via Umbilical, entering Play mode in Roblox Studio, driving the car (accelerate, steer, brake), and confirming zero Output errors + telemetry + visual capture.

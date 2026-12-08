@@ -9,31 +9,32 @@ Legacy A-Chassis deployments suffer from scripts duplicated inside every vehicle
 
 ## Decision
 1. **License:** Adopt **MPL-2.0** (`Mozilla Public License 2.0`), matching the official upstream **`lisphm/A-Chassis`** repository and allowing both open-source community adoption and commercial game usage.
-2. **A-Chassis 1.7.2 Living Baseline + Incremental Rewrite:**
-   - Import the official **A-Chassis 1.7.2** (`lisphm/A-Chassis`, tag `v1.7.2-stable`, Car edition) into the repository (`packages/achassis/` and `apps/demo-place/assets/A-Chassis.1.7.2.rbxm`) and mount it in Rojo so the demo vehicle remains runnable in Studio throughout development.
-   - **Intentional Backward-Compatibility Break:** Do not preserve backward compatibility with legacy A-Chassis cars or third-party scripts. Incrementally rewrite A-Chassis 1.7.2 modules into the OpenChassis target architecture:
-     1. Decouple scripts from inside vehicle `Model`s (`CollectionService` `"Vehicle"` tag + `TuneId` attribute, `--!strict`).
-     2. Build the pure SI physics core (`packages/physics`) verified headlessly in Lune across 20/60/240 FPS.
-     3. Replace the constraint/drive solver in `packages/core` with `Shapecast` + `ApplyImpulseAtPosition` and `PreRender` wheel interpolation.
-     4. Replace default replication with 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots and `BulkMoveTo` interpolation.
-     5. Migrate controls, audio, and official plugins (`Gauges`, `Sounds`, `Ignition`, `GForces`, `Aerodynamics`) to Roblox IAS, Audio API, and `PluginContext`.
-     6. Freeze public V1 contracts and remove legacy `packages/achassis` scripts at `v1.0.0`.
+2. **A-Chassis 1.7.2 Living Baseline + Incremental Micro-Phase Rewrite:**
+   - Import the official **A-Chassis 1.7.2** (`lisphm/A-Chassis`, tag `v1.7.2-stable`, Car edition) into the repository (`packages/achassis/` and `apps/demo-place/assets/A-Chassis.1.7.2.rbxm`) and mount it for live **Umbilical** sync so the demo vehicle remains runnable in Studio throughout development.
+   - **Intentional Backward-Compatibility Break:** Do not preserve backward compatibility with legacy A-Chassis cars or third-party scripts. Incrementally rewrite A-Chassis 1.7.2 modules across small, verifiable micro-phases:
+     1. Decouple scripts from inside vehicle `Model`s (`CollectionService` `"Vehicle"` tag + `TuneId` attribute, `--!strict`) via Umbilical.
+     2. Build basic SI `Shapecast` + `ApplyImpulseAtPosition` suspension (`packages/physics` + `packages/core`) verified at 20/60/240 FPS and driven in Studio.
+     3. Build basic tires, steering, braking, and powertrain so the car drives cleanly without legacy drive constraints.
+     4. Add Simcade physics depth (Simplified Pacejka, Combined Slip, Load Sensitivity, wheel `ω`, ARB, Camber/Ackermann, M/A/DCT + Turbo, ABS/TCS/ESC).
+     5. Replace default replication with 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots and `BulkMoveTo` interpolation.
+     6. Migrate controls, audio, and official plugins (`Gauges`, `Sounds`, `Ignition`, `GForces`, `Aerodynamics`) to Roblox IAS, Audio API, and `PluginContext`.
+     7. Freeze public V1 contracts and remove legacy `packages/achassis` scripts at `v1.0.0`.
 3. **Monorepo Layout:**
    - `packages/achassis`: Upstream A-Chassis 1.7.2 (`v1.7.2-stable`, MPL-2.0) baseline reference scripts being incrementally replaced.
    - `packages/physics`: Pure `--!strict --!native --!optimize 2` Luau math with zero Roblox `Instance` dependencies, executable and testable in **Lune**.
    - `packages/core`: Centralized Roblox runtime (`VehicleRegistry`, `Shapecast`, Snapshot Network, IAS Input, Audio API, `PluginContext`).
    - `packages/plugins`: Official reference plugins built strictly on `PluginContext`.
-   - `apps/demo-place`: Reference Rojo place mounting `A-Chassis.1.7.2.rbxm` and OpenChassis runtime packages.
-4. **English-Only Standard:** All code, types, docs, issues, PRs, and commits are written in English.
+   - `apps/demo-place`: Reference Umbilical place mounting `A-Chassis.1.7.2.rbxm` and OpenChassis runtime packages.
+4. **English-Only Standard:** All code, types, specs, docs, issues, PRs, and commits are written in English.
 
 ## Consequences
 ### Positive
-- Keeps a complete, drivable car in Roblox Studio via Rojo from day one.
+- Keeps a complete, drivable car in Roblox Studio via Umbilical from day one.
 - Eliminates script duplication across spawned vehicles once Phase 1 decoupling lands.
-- Enables headless physics invariance testing in Lune once Phase 2 physics lands.
+- Breaks large physics work into small, Studio-drivable milestones backed by `docs/specs/` research.
 
 ### Negative / Trade-offs
 - Legacy A-Chassis cars and third-party plugins will not work unmodified on OpenChassis V1 and must migrate to the `Vehicle` tag + `TuneId` + `PluginContext` contract.
 
 ### Compliance & Verification
-- Enforced by `AGENTS.md`, `.luaurc` (`strict`), CI (`stylua`, `selene`, `luau-lsp analyze`, `lune`), and PR checklist.
+- Enforced by `AGENTS.md`, `.luaurc` (`strict`), CI (`stylua`, `selene`, `umbilical`, `luau-lsp analyze`, `lune`), mandatory `docs/specs/`, and mandatory Roblox Studio drive testing.

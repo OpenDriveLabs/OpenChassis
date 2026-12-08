@@ -1,6 +1,6 @@
 # OpenChassis Official Plugins
 
-Official reference plugins will be implemented here in **Phase 5 (`v0.6.0`)** on top of the typed `PluginContext` SDK:
+Official reference plugins will be implemented here in **Phase 6 (`v0.7.0`)** on top of the typed `PluginContext` SDK:
 
 - **Telemetry HUD** (`ctx.telemetry` + `ctx.input`)
 - **Engine & Tire Audio** (`ctx.audio` via Roblox Audio API + `ctx.telemetry`)

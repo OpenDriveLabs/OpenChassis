@@ -11,7 +11,7 @@ permissions:
 jobs:
   release:
     name: Verify, Build & Publish Release
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
 
     steps:
       - name: Checkout repository
@@ -29,11 +29,11 @@ jobs:
       - name: Verify lint (Selene)
         run: selene packages/physics packages/core
 
-      - name: Generate Rojo sourcemap
-        run: rojo sourcemap default.project.json --output sourcemap.json
+      - name: Generate Umbilical sourcemap
+        run: umbilical sourcemap default.project.json -o sourcemap.json
 
       - name: Download Roblox Luau definitions
-        run: curl -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+        run: curl.exe -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
 
       - name: Static typecheck pure physics (Luau standard)
         run: luau-lsp analyze --platform=standard packages/physics/src
@@ -45,10 +45,10 @@ jobs:
         run: lune run packages/physics/tests/run.luau
 
       - name: Build OpenChassis.rbxm
-        run: rojo build default.project.json --output OpenChassis.rbxm
+        run: umbilical build default.project.json -o OpenChassis.rbxm
 
       - name: Build OpenChassis-Demo.rbxl
-        run: rojo build apps/demo-place/default.project.json --output OpenChassis-Demo.rbxl
+        run: umbilical build apps/demo-place/default.project.json -o OpenChassis-Demo.rbxl
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
