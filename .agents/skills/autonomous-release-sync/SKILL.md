@@ -29,7 +29,7 @@ Never leave verified work unpushed, leave documentation out of sync, or ask the 
 3. Commit and push `main`.
 4. Tag and push the release:
    ```powershell
-   git tag vX.Y.Z
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
    ```
    This automatically triggers `.github/workflows/release.yml` to build and publish `OpenChassis.rbxm` and `OpenChassis-Demo.rbxl`.
