@@ -25,13 +25,13 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check formatting (StyLua)
-        run: stylua --check packages/physics packages/core
+        run: stylua --check packages/physics packages/core apps/demo-place/src apps/demo-place/tests
 
       - name: Lint Luau code (Selene)
-        run: selene packages/physics packages/core
+        run: selene packages/physics packages/core apps/demo-place/src apps/demo-place/tests
 
       - name: Generate Umbilical sourcemap
-        run: umbilical sourcemap default.project.json -o sourcemap.json
+        run: umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json
 
       - name: Download Roblox Luau definitions
         run: curl.exe -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
@@ -40,7 +40,7 @@ jobs:
         run: luau-lsp analyze --platform=standard packages/physics/src
 
       - name: Static typecheck all packages (Luau LSP --!strict)
-        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src
+        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src apps/demo-place/src apps/demo-place/tests
 
       - name: Run pure physics & multi-FPS invariance tests (Lune)
         run: lune run packages/physics/tests/run.luau

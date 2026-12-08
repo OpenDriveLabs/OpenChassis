@@ -20,9 +20,10 @@ DevPackages/
 pesde.lock
 node_modules/
 
-# Docs build & cache
+# Docs build & cache / Obsidian UI state
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+.obsidian/
 
 # OS & editor files
 .DS_Store

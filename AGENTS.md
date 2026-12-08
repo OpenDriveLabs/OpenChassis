@@ -6,11 +6,14 @@ This file defines mandatory rules for every contributor and coding agent working
 - **100% English everywhere**: code, types, comments, docstrings, ADRs, documentation, issues, PRs, and commit messages.
 - **Authorship hygiene**: Never add AI `Co-Authored-By` trailers or AI attribution in commits, code, PRs, issues, or docs. Every commit belongs solely to the repository author.
 
-## 2. Luau Standards
-- Every `.luau` file MUST begin with `--!strict`.
-- Hot-path simulation and binary serialization modules in `packages/physics` and `packages/core` network codecs MUST also include `--!native` and `--!optimize 2`.
-- Use the modern Luau New Type Solver and native `vector` / `buffer` libraries where appropriate.
-- Follow `stylua.toml` and `selene.toml` with zero warnings or errors.
+## 2. Luau Standards & Architecture (ADR-0005)
+- **Clean Layered + Data-Oriented Design (DOD) + Single-Entrypoint Micro-Modules**:
+  - Every `.luau` file MUST have one focused responsibility and stay **`<= 300 lines`**.
+  - Every `.luau` file MUST begin with `--!strict`.
+  - Hot-path simulation and binary serialization modules in `packages/physics` and `packages/core` network codecs MUST also include `--!native` and `--!optimize 2` and use flat typed records (`export type`) + pure functions (**zero `setmetatable` OOP** in hot paths).
+  - Runtime uses a **Single-Entrypoint Bootstrap**: 1 `Bootstrap.server.luau` (`ServerScriptService/OpenChassisServer`) and 1 `Bootstrap.client.luau` (`StarterPlayerScripts/OpenChassisClient`); all logic lives in modular `ModuleScript`s (`Core/Shared`, `Core/Server`, `Core/Client`, `Core/SDK`).
+  - Use the modern Luau New Type Solver and native `vector` / `buffer` libraries where appropriate.
+  - Follow `stylua.toml` and `selene.toml` with zero warnings or errors.
 
 ## 3. Architectural Boundaries
 - `packages/physics` MUST remain pure Luau with zero Roblox `Instance` or engine service dependencies so it runs identically in **Lune** and **Roblox Studio**.

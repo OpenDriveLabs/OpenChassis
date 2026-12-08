@@ -7,10 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2026-12-08
+
+### Added
+- Documented **Clean Layered + Data-Oriented Design (DOD) + Single-Entrypoint Micro-Modules** architecture (`<= 300 lines/module`, zero metatables in hot paths) in `docs/adr/0005-clean-layered-dod-architecture.md`.
+- Added `packages/core/src/Shared/Profiler.luau` (`debug.profilebegin`/`end` MicroProfiler integration, `os.clock()` `p50`/`p95`/`p99` histograms, non-deprecated `Stats` + `gcinfo()` snapshots, and hard performance budgets).
+- Added layered `packages/core/src/` structure (`Shared/`, `Server/`, `Client/`, `SDK/`).
+- Added Lune multi-FPS, deterministic seeded fuzzing, and hot-path GC/timing harness (`packages/physics/tests/Harness.luau`).
+- Added procedural SI `TestTrackBuilder` (1,000 m straight, 15°/30° slopes, 5/10/20 cm bumps, 50 m skidpad, multi-material strips, named spawn pads), `DriveBench`, and single-entrypoint `Bootstrap.server.luau` / `Bootstrap.client.luau` in `apps/demo-place/`.
+- Added Obsidian Docs-as-Vault structure (`docs/benchmarks/`, `docs/learnings/`, `.obsidian/` ignored in `.gitignore`) and `docs/specs/test-and-perf-foundation.md`.
+
 ### Changed
-- Migrated project sync, build, and sourcemap tooling from Rojo to **Umbilical (`0.5.0`)** across `rokit.toml`, `scripts/check.ps1`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` (`windows-latest`), and documentation.
-- Simplified the roadmap from 7 phases to **8 focused micro-phases** (`v0.1.0` through `v0.7.0` -> `v1.0.0`), separating Basic Shapecast Suspension (`v0.3.0`), Basic Tires/Steering/Powertrain (`v0.4.0`), and Simcade Physics Depth (`v0.5.0`).
-- Added mandatory **Research & Spec Before Code (`docs/specs/0000-template.md`)** and **Mandatory Roblox Studio Drive Test** gates to `AGENTS.md`, `CONTRIBUTING.md`, `.agents/rules/`, and `.agents/skills/`.
+- Bumped pre-release version to `0.2.0-alpha.1` (`packages/core/src/Shared/Version.luau`, `pesde.toml`).
+- Updated `scripts/check.ps1`, `.github/workflows/ci.yml`, and `.github/workflows/release.yml` to check `apps/demo-place/src` and `apps/demo-place/tests`.
+- Moved `A-Chassis-1.7.2` under `Workspace/Vehicles/A-Chassis-1.7.2` in `apps/demo-place/default.project.json`.
 
 ## [0.1.0] - 2026-12-08
 

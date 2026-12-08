@@ -13,12 +13,27 @@
 				}
 			}
 		},
+		"ServerScriptService": {
+			"OpenChassisServer": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"OpenChassisClient": {
+					"$path": "src/client"
+				}
+			}
+		},
 		"Workspace": {
 			"$properties": {
 				"PhysicsSteppingMethod": "Fixed"
 			},
-			"A-Chassis-1.7.2": {
-				"$path": "assets/A-Chassis.1.7.2.rbxm"
+			"Vehicles": {
+				"$className": "Folder",
+				"A-Chassis-1.7.2": {
+					"$path": "assets/A-Chassis.1.7.2.rbxm"
+				}
 			}
 		}
 	}

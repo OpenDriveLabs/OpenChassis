@@ -3,7 +3,7 @@
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.1.0](https://img.shields.io/badge/Status-v0.1.0-blue.svg)](./docs/STATUS.md)
+[![Status: v0.2.0-alpha.1](https://img.shields.io/badge/Status-v0.2.0--alpha.1-orange.svg)](./docs/STATUS.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.
@@ -36,7 +36,9 @@ OpenChassis/
 ├── apps/
 │   └── demo-place/     # Umbilical demo place & reference test track
 ├── docs/
-│   ├── adr/            # Architecture Decision Records
+│   ├── adr/            # Architecture Decision Records (incl. ADR-0005 Layered DOD)
+│   ├── benchmarks/     # Performance budgets & recorded DriveBench / Lune baselines
+│   ├── learnings/      # Obsidian Vault root-cause engineering memory
 │   ├── specs/          # Mandatory research & math specs before coding
 │   └── roadmap/        # Versioned micro-phase milestones
 └── scripts/            # Local quality gate scripts
@@ -47,7 +49,7 @@ OpenChassis/
 ## Roadmap
 
 - **`v0.1.0` — Phase 0 (Released):** Monorepo, Rokit + Umbilical toolchain, CI/Release/Docs pipelines, Docs-as-Vault, ADRs, research spec template, `Version` & `Units` smoke tests, and A-Chassis `v1.7.2-stable` baseline.
-- **`v0.2.0` — Phase 1 (Next):** Clean Car via Umbilical (`CollectionService` `"Vehicle"` + `TuneId`, zero scripts in car models, verified driving in Studio).
+- **`v0.2.0` — Phase 1 (In Progress — `0.2.0-alpha.1`):** Clean Layered DOD architecture (`ADR-0005`), `Profiler`, procedural `TestTrack`, `DriveBench` (`umbilical test`), and decoupling A-Chassis scripts out of car models.
 - **`v0.3.0` — Phase 2:** Basic `Shapecast` suspension (pure SI spring/damper/energy-cap in Lune + Studio drive test).
 - **`v0.4.0` — Phase 3:** Basic tires, steering, braking, and powertrain (car accelerates, turns, and stops cleanly in Studio).
 - **`v0.5.0` — Phase 4:** Simcade physics depth (Simplified Pacejka, Combined Slip, Load Sensitivity, wheel `ω`, ARB, Camber/Ackermann, M/A/DCT + Turbo, ABS/TCS/ESC).

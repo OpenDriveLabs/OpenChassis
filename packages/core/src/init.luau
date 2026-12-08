@@ -1,47 +1,28 @@
 --!strict
 
-local Version = require("@self/Version")
+local Client = require("@self/Client")
+local Profiler = require("@self/Shared/Profiler")
+local SDK = require("@self/SDK")
+local Server = require("@self/Server")
+local Types = require("@self/Shared/Types")
+local Version = require("@self/Shared/Version")
 
-export type CollisionMode = "None" | "KinematicSolid"
-
-export type PhysicsModifiers = {
-	torqueMultiplier: number,
-	brakeBiasOffset: number,
-	rideHeightOffsetMeters: number,
-	extraForceWorld: vector?,
-}
-
-export type TelemetrySnapshot = {
-	speedMs: number,
-	engineRpm: number,
-	gear: number,
-	throttle: number,
-	brake: number,
-	steerAngleRad: number,
-	absActive: boolean,
-	tcsActive: boolean,
-	escActive: boolean,
-}
-
-export type PluginCleanup = {
-	add: (self: PluginCleanup, taskItem: (() -> ()) | RBXScriptConnection) -> (),
-	clean: (self: PluginCleanup) -> (),
-}
-
-export type PluginContext = {
-	vehicleId: string,
-	tuneId: string,
-	telemetry: TelemetrySnapshot,
-	cleanup: PluginCleanup,
-}
-
-export type VehiclePlugin = {
-	id: string,
-	minCoreVersion: string,
-	mount: (context: PluginContext) -> (),
-}
+export type CollisionMode = Types.CollisionMode
+export type PhysicsModifiers = Types.PhysicsModifiers
+export type TelemetrySnapshot = Types.TelemetrySnapshot
+export type PluginCleanup = Types.PluginCleanup
+export type PluginContext = Types.PluginContext
+export type VehiclePlugin = Types.VehiclePlugin
+export type ScopeSummary = Types.ScopeSummary
+export type EngineStatsSnapshot = Types.EngineStatsSnapshot
+export type PerformanceBudgets = Types.PerformanceBudgets
+export type BudgetCheckResult = Types.BudgetCheckResult
 
 local OpenChassisCore = {}
 OpenChassisCore.Version = Version
+OpenChassisCore.Profiler = Profiler
+OpenChassisCore.Server = Server
+OpenChassisCore.Client = Client
+OpenChassisCore.SDK = SDK
 
 return table.freeze(OpenChassisCore)

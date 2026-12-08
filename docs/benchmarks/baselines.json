@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"baselines": [
+		{
+			"version": "0.2.0-alpha.1",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 7,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00022,
+					"p95Ms": 0.00030,
+					"maxMs": 0.00070,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"ProfilerSanity"
+				],
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000196,
+						"p50Ms": 0.000200,
+						"p95Ms": 0.000200,
+						"p99Ms": 0.000300,
+						"maxMs": 0.001200
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 99,
+					"movingPrimitivesCount": 99,
+					"gcInfoKb": 255,
+					"totalMemoryMb": 2260.13
+				}
+			}
+		}
+	]
+}

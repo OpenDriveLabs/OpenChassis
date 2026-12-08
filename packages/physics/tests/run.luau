@@ -1,73 +1,130 @@
 --!strict
 
+local Harness = require("./Harness")
+local Physics = require("../src")
 local Units = require("../src/Units")
-local process = require("@lune/process")
-
-type TestCase = {
-	name: string,
-	fn: () -> (),
-}
+local Version = require("../../core/src/Shared/Version")
 
 local EPSILON = 1e-6
-local passed = 0
-local failed = 0
-local tests: { TestCase } = {}
 
-local function assertNear(actual: number, expected: number, tolerance: number, label: string)
-	if math.abs(actual - expected) > tolerance then
-		error(
-			string.format(
-				"%s: expected %.8f, got %.8f (tol %.8f)",
-				label,
-				expected,
-				actual,
-				tolerance
-			),
-			2
-		)
-	end
-end
-
-local function test(name: string, fn: () -> ())
-	table.insert(tests, {
-		name = name,
-		fn = fn,
-	})
-end
-
-test("Units: meters <-> studs round-trip", function()
+Harness.test("Units: meters <-> studs round-trip", function()
 	local meters = 2.5
 	local studs = Units.metersToStuds(meters)
-	assertNear(studs, 2.5 / 0.28, EPSILON, "metersToStuds")
-	assertNear(Units.studsToMeters(studs), meters, EPSILON, "studsToMeters")
+	Harness.assertNear(studs, 2.5 / 0.28, EPSILON, "metersToStuds")
+	Harness.assertNear(Units.studsToMeters(studs), meters, EPSILON, "studsToMeters")
 end)
 
-test("Units: km/h <-> m/s round-trip", function()
+Harness.test("Units: km/h <-> m/s round-trip", function()
 	local kmh = 108
 	local ms = Units.kmhToMs(kmh)
-	assertNear(ms, 30, EPSILON, "kmhToMs")
-	assertNear(Units.msToKmh(ms), kmh, EPSILON, "msToKmh")
+	Harness.assertNear(ms, 30, EPSILON, "kmhToMs")
+	Harness.assertNear(Units.msToKmh(ms), kmh, EPSILON, "msToKmh")
 end)
 
-test("Units: RPM <-> rad/s round-trip", function()
+Harness.test("Units: RPM <-> rad/s round-trip", function()
 	local rpm = 6000
 	local radPerSec = Units.rpmToRadPerSec(rpm)
-	assertNear(radPerSec, 200 * math.pi, EPSILON, "rpmToRadPerSec")
-	assertNear(Units.radPerSecToRpm(radPerSec), rpm, EPSILON, "radPerSecToRpm")
+	Harness.assertNear(radPerSec, 200 * math.pi, EPSILON, "rpmToRadPerSec")
+	Harness.assertNear(Units.radPerSecToRpm(radPerSec), rpm, EPSILON, "radPerSecToRpm")
 end)
 
-for _, item in tests do
-	local ok, err = (pcall :: any)(item.fn)
-	if ok then
-		passed += 1
-		print(string.format("[PASS] %s", item.name))
-	else
-		failed += 1
-		print(string.format("[FAIL] %s -> %s", item.name, tostring(err)))
-	end
-end
+Harness.test("Units: deterministic fuzz round-trip (1,000 samples, zero NaN/Inf)", function()
+	local rng = Harness.createRng(20261208)
+	for i = 1, 1000 do
+		local meters = rng:nextRange(-5000, 5000)
+		local kmh = rng:nextRange(-400, 400)
+		local rpm = rng:nextRange(-15000, 15000)
 
-print(string.format("Summary: %d passed, %d failed", passed, failed))
-if failed > 0 then
-	process.exit(1)
-end
+		local backMeters = Units.studsToMeters(Units.metersToStuds(meters))
+		local backKmh = Units.msToKmh(Units.kmhToMs(kmh))
+		local backRpm = Units.radPerSecToRpm(Units.rpmToRadPerSec(rpm))
+
+		Harness.assertNear(backMeters, meters, 1e-9, string.format("fuzz meters #%d", i))
+		Harness.assertNear(backKmh, kmh, 1e-9, string.format("fuzz kmh #%d", i))
+		Harness.assertNear(backRpm, rpm, 1e-8, string.format("fuzz rpm #%d", i))
+	end
+end)
+
+Harness.test("Version: SemVer parse, compare, and minCoreVersion checks", function()
+	local current = Version.parse(Version.STRING)
+	local prev = Version.parse("0.1.0")
+	local nextStable = Version.parse("0.2.0")
+	Harness.assertTrue(current ~= nil, "current Version.STRING parses")
+	Harness.assertTrue(prev ~= nil and nextStable ~= nil, "reference versions parse")
+	if current ~= nil and prev ~= nil and nextStable ~= nil then
+		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.0-alpha.1 > 0.1.0")
+		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.0-alpha.1 < 0.2.0")
+	end
+	Harness.assertTrue(Version.satisfiesMinVersion("0.1.0"), "satisfies 0.1.0")
+	Harness.assertTrue(not Version.satisfiesMinVersion("1.0.0"), "does not satisfy 1.0.0")
+end)
+
+Harness.test("FixedTimestep: 20 / 60 / 240 FPS invariance and 150ms stutter clamp", function()
+	local cfg = Physics.DEFAULT_TIMESTEP
+	local rates = { 20, 60, 240 }
+	local finalPositions: { number } = {}
+	local stepCounts: { number } = {}
+
+	for idx, fps in rates do
+		local pos = 0
+		local vel = 0
+		local accel = 4.0
+		local frames = Harness.buildFrameSequence(fps, 2.0)
+		local steps = Harness.runFixedTimestep(
+			cfg.stepSeconds,
+			cfg.maxFrameDt,
+			cfg.maxSubstepsPerFrame,
+			frames,
+			function(dt)
+				vel += accel * dt
+				pos += vel * dt
+			end
+		)
+		Harness.assertFinite(pos, string.format("pos@%d", fps))
+		finalPositions[idx] = pos
+		stepCounts[idx] = steps
+	end
+
+	Harness.assertEqual(stepCounts[1], 120, "20fps exact 120 steps in 2s")
+	Harness.assertEqual(stepCounts[2], 120, "60fps exact 120 steps in 2s")
+	Harness.assertEqual(stepCounts[3], 120, "240fps exact 120 steps in 2s")
+	Harness.assertNear(finalPositions[1], finalPositions[2], 1e-9, "20fps vs 60fps")
+	Harness.assertNear(finalPositions[2], finalPositions[3], 1e-9, "60fps vs 240fps")
+
+	local stutterSteps = Harness.runFixedTimestep(
+		cfg.stepSeconds,
+		cfg.maxFrameDt,
+		cfg.maxSubstepsPerFrame,
+		{ 0.15, 0.25, 1.0 },
+		function(_dt) end
+	)
+	Harness.assertTrue(
+		stutterSteps <= cfg.maxSubstepsPerFrame * 3,
+		"stutter clamped by maxFrameDt and maxSubstepsPerFrame"
+	)
+end)
+
+Harness.test(
+	"HotPath Perf: 5,000 Units iterations within p95 <= 0.05 ms and <= 128 KB GC",
+	function()
+		local sink = 0
+		local bench = Harness.benchmarkHotPath("UnitsHotPath", 5000, function(i)
+			local v = Units.kmhToMs(100 + (i % 60))
+			local s = Units.metersToStuds(v * (1 / 60))
+			sink += s
+		end, 0.05, 128)
+		Harness.assertFinite(sink, "benchmark sink")
+		print(
+			string.format(
+				"[BENCH] %s: mean=%.5f ms p95=%.5f ms max=%.5f ms gcDelta=%.2f KB",
+				bench.label,
+				bench.meanMs,
+				bench.p95Ms,
+				bench.maxMs,
+				bench.gcDeltaKb
+			)
+		)
+	end
+)
+
+Harness.runAll()

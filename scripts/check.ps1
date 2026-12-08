@@ -18,13 +18,13 @@ function Invoke-GateStep {
 }
 
 if (Get-Command stylua -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "StyLua format check" { stylua --check packages/physics packages/core }
+	Invoke-GateStep "StyLua format check" { stylua --check packages/physics packages/core apps/demo-place/src apps/demo-place/tests }
 } else {
 	Write-Host "SKIPPED: stylua not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
 
 if (Get-Command selene -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Selene lint" { selene packages/physics packages/core }
+	Invoke-GateStep "Selene lint" { selene packages/physics packages/core apps/demo-place/src apps/demo-place/tests }
 } else {
 	Write-Host "SKIPPED: selene not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
@@ -32,22 +32,22 @@ if (Get-Command selene -ErrorAction SilentlyContinue) {
 if (Get-Command luau-lsp -ErrorAction SilentlyContinue) {
 	Invoke-GateStep "Luau LSP pure physics check" { luau-lsp analyze --platform=standard packages/physics/src }
 	if (Get-Command umbilical -ErrorAction SilentlyContinue) {
-		Invoke-GateStep "Umbilical sourcemap" { umbilical sourcemap default.project.json -o sourcemap.json }
+		Invoke-GateStep "Umbilical sourcemap" { umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json }
 		if (-not (Test-Path "globalTypes.d.luau")) {
 			Invoke-GateStep "Download Roblox Luau definitions" {
 				Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau" -OutFile "globalTypes.d.luau"
 			}
 		}
-		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src }
+		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src apps/demo-place/src apps/demo-place/tests }
 	} else {
-		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze packages/physics/src packages/core/src }
+		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze packages/physics/src packages/core/src apps/demo-place/src apps/demo-place/tests }
 	}
 } else {
 	Write-Host "SKIPPED: luau-lsp not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
 
 if (Get-Command lune -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Lune physics tests" { lune run packages/physics/tests/run.luau }
+	Invoke-GateStep "Lune physics & harness tests" { lune run packages/physics/tests/run.luau }
 } else {
 	Write-Host "SKIPPED: lune not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
