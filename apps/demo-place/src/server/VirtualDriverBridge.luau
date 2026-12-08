@@ -4,10 +4,20 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+export type WheelAuditMetrics = {
+	maxWheelJitterMm: number,
+	maxGroundPenetrationM: number,
+	samples: number,
+}
+
 export type DriverBridge = {
 	setInput: (throttle: number, brake: number, steer: number, pBrake: boolean?) -> (),
 	clearInput: () -> (),
 	resetVehicle: (targetCf: CFrame?) -> (),
+	unseat: () -> (),
+	sit: () -> boolean,
+	startWheelAudit: () -> (),
+	stopWheelAudit: () -> WheelAuditMetrics,
 	readTelemetry: () -> any,
 }
 
@@ -44,6 +54,9 @@ function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string
 	local resetFn = Instance.new("RemoteFunction")
 	resetFn.Name = "ResetVehicle"
 	resetFn.Parent = folder
+	local wheelAuditFn = Instance.new("RemoteFunction")
+	wheelAuditFn.Name = "WheelAudit"
+	wheelAuditFn.Parent = folder
 	folder.Parent = ReplicatedStorage
 
 	local sessionReady = false
@@ -92,6 +105,46 @@ function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string
 			pcall(function()
 				resetFn:InvokeClient(player, targetCf)
 			end)
+		end,
+		unseat = function()
+			humanoid.Sit = false
+			local unseatDeadline = os.clock() + 1.5
+			while
+				(seat.Occupant ~= nil or seat:FindFirstChild("SeatWeld") ~= nil)
+				and os.clock() < unseatDeadline
+			do
+				task.wait(0.03)
+			end
+			character:PivotTo(car:GetPivot() * CFrame.new(12.5, 2, 0))
+			task.wait(0.1)
+		end,
+		sit = function(): boolean
+			seat:Sit(humanoid)
+			local sitDeadline = os.clock() + 4.0
+			while os.clock() < sitDeadline do
+				local ok, res = pcall(function()
+					return telemetryFn:InvokeClient(player)
+				end)
+				if ok and typeof(res) == "table" and res.sessionActive == true then
+					return true
+				end
+				task.wait(0.02)
+			end
+			return false
+		end,
+		startWheelAudit = function()
+			pcall(function()
+				wheelAuditFn:InvokeClient(player, "start")
+			end)
+		end,
+		stopWheelAudit = function(): WheelAuditMetrics
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(player, "stop")
+			end)
+			if ok and typeof(res) == "table" then
+				return res :: WheelAuditMetrics
+			end
+			return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
 		end,
 		readTelemetry = function(): any
 			return telemetryFn:InvokeClient(player)

@@ -1,7 +1,7 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.5.0` (Phase 4 — Simcade Physics Depth)
-- **Active Phase:** Phase 4 Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
+- **Current Version:** `0.5.1` (Phase 4 — Simcade Physics Depth + Collision/Stability Hotfix)
+- **Active Phase:** Phase 4 (`v0.5.1`) Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
 - **Target Next Milestone:** `v0.6.0` (Phase 5 — Smooth Multiplayer)
 
 ## Milestone Tracker
@@ -12,7 +12,7 @@
 | **Phase 1 — Clean Car via Umbilical** | `v0.2.0` -> `v0.2.1` | Completed | Verified spec (`phase1-clean-car.md`), `VehicleRegistry` (`CollectionService` `"Vehicle"` + `"TuneId"` + streaming retry), typed `--!strict` `Tune` schema, decoupled server/client runtime, zero-script `DemoCar.rbxmx`, infinite tiled Proving Ground + 5-maneuver Virtual Driver `DriveBench` (`v0.2.1`) |
 | **Phase 2 — Basic Shapecast Suspension** | `v0.3.0` | Completed | Verified spec (`shapecast-suspension.md`), pure SI `FixedTimestep` + `Suspension` solver in Lune (20/60/240 FPS), `Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual sync, `ContactTractionController`, Proving Ground `SuspensionBumps`/`SuspensionSlope` verified |
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Completed | Verified spec (`basic-tires-powertrain.md`), pure SI `Tire` + `Steering` (Ackermann) + `Powertrain` (3-point curve & 6-speed gearbox) in Lune (20/60/240 FPS), `VehicleDriveController` integration, legacy drive controllers removed |
-| **Phase 4 — Simcade Physics Depth** | `v0.5.0` | Completed | Verified spec (`simcade-physics-depth.md`), pure SI `PacejkaTire` + Combined Slip + Load Sensitivity + wheel `ω`, `SurfaceMap` (6 compounds), `Suspension` ARB + Dynamic Camber, `ForcedInduction` (Turbo/Supercharger) + `DCT`, `Assists` (ABS/TCS/ESC/Launch), 15 `DriveBench` Proving Ground checks |
+| **Phase 4 — Simcade Physics Depth** | `v0.5.0` -> `v0.5.1` | Completed | Verified specs (`simcade-physics-depth.md`, `collision-stability-auditor.md`), pure SI `PacejkaTire` + `SurfaceMap` + ARB/Camber + `ForcedInduction` + `Assists`, `#CollisionHull`, zero-impulse seat entry, `PreRender` visual smoothing, `F8` `DebugOverlay`, and 20 `DriveBench` checks (`PhysicsAuditor`) |
 | **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Planned | Spec + 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots, 100 ms playback buffer, `BulkMoveTo`, `CollisionMode` |
 | **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Planned | Spec + `Controls` -> IAS, `Sounds` -> Audio API, `PluginContext` SDK with controlled hooks & `minCoreVersion`, official plugins |
 | **Phase 7 — Public V1 Release** | `v1.0.0-rc.1` -> `v1.0.0` | Planned | Frozen public API, remove legacy `packages/achassis`, performance audit, public guides, `.rbxm`/`.rbxl` artifacts |
@@ -45,6 +45,13 @@
 - Added Lune unit, 20 / 60 / 240 FPS Simcade 4-corner invariance, and 5,000-iteration hot-path benchmark tests (`packages/physics/tests/SimcadePhysicsTests.luau`, 24/24 passing).
 - Integrated `Simcade` tune schema (`PhysicsTuneTypes.luau`, `Tunes/DefaultPhysics.luau`, `Tunes/Default.luau`), `SuspensionCornerInit.luau`, `SuspensionRuntime.luau` (ARB + `Wetness` attribute + visual camber), `CornerTractionStep.luau`, and `VehicleDriveController.luau`.
 - Added `Phase4SimcadeCheck` and `SurfaceGripComparison` (`DryStripPad` vs `IceStripPad`) and verified all 15 `DriveBench` Proving Ground checks in headless Studio (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`, `SuspensionBumps`, `SuspensionSlope`, `SurfaceGripComparison`).
+
+## Completed in Hotfix `v0.5.1`
+- Authored verified specification in `docs/specs/collision-stability-auditor.md` and post-mortem in `docs/learnings/0001-shapecast-collision-and-handover.md`.
+- Implemented frictionless `#CollisionHull` (`CollisionHullBuilder.luau`), `CanCollide = false` on loose visual `Body`/`Misc` parts, elevated `CastStartMarginMeters = 0.55`, and `Suspension.luau` `bottomedOut` + energy-capped hard stop + `0.015 m/s` damper deadband.
+- Eliminated seat-entry impulse via `NoCollisionConstraint` + `Massless` character safety during `SeatWeld`/`Occupant`, synchronous `DriveSession` attach (`Client/init.luau`), `SuspensionRuntime.syncInitial`, and `0.25 s` entry rest grace damping (`DriveSession.luau`).
+- Eliminated wheel visual jitter and ground clipping via `BindToRenderStep(Character)`, `PreRender` travel smoothing, and render-frame `Spherecast` ground clamping (`SuspensionRuntime.luau`), plus `F8`-toggled 3D `DebugOverlay.luau`.
+- Added 60 Hz `PhysicsAuditor.luau` + client `WheelAudit` (`DriveBenchBridge.luau`) and verified all 20 `DriveBench` scenarios (`SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`).
 
 ## Next Actions
 1. Begin Phase 5 (`v0.6.0`): research & author `docs/specs/snapshot-replication.md` covering 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots (`workspace:GetServerTimeNow()`), 100 ms playback buffer, `PreRender` `BulkMoveTo` interpolation, and `CollisionMode`.

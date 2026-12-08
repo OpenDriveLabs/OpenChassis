@@ -24,6 +24,7 @@ local EXPECTED_PADS = {
 	"SkidpadPad",
 	"DryStripPad",
 	"IceStripPad",
+	"WallImpactPad",
 }
 
 local function fail(name: string, details: string): ScenarioResult

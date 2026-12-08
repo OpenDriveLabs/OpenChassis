@@ -11,9 +11,9 @@ local Version = {}
 
 Version.MAJOR = 0
 Version.MINOR = 5
-Version.PATCH = 0
+Version.PATCH = 1
 Version.PRERELEASE = nil :: string?
-Version.STRING = "0.5.0"
+Version.STRING = "0.5.1"
 
 function Version.parse(raw: string): SemVer?
 	local corePart, prereleasePart = string.match(raw, "^(%d+%.%d+%.%d+)%-?([%w%.%-]*)$")

@@ -431,6 +431,111 @@
 					"totalMemoryMb": 2397.14
 				}
 			}
+		},
+		{
+			"version": "0.5.1",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 24,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00010,
+					"p95Ms": 0.00010,
+					"maxMs": 0.00480,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00063,
+					"p95Ms": 0.00060,
+					"maxMs": 0.02660,
+					"gcDeltaKb": 0.0
+				},
+				"TirePowertrain4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00184,
+					"p95Ms": 0.00180,
+					"maxMs": 0.05910,
+					"gcDeltaKb": 0.0
+				},
+				"Simcade4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00474,
+					"p95Ms": 0.00470,
+					"maxMs": 0.04240,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"Phase3TirePowertrainCheck",
+					"Phase4SimcadeCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"SurfaceGripComparison",
+					"SeatEntryStability",
+					"WheelJitterCheck",
+					"HighDropNoPenetration",
+					"HighSpeedWallImpact",
+					"ObstacleCurbCheck",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"SeatEntryStability": {
+						"maxMoveMeters": 0.017,
+						"maxSpeedKmh": 0.98,
+						"maxWheelJitterMm": 0.42,
+						"maxGroundPenetrationM": 0.064
+					},
+					"WheelJitterCheck": {
+						"restJitterMm": 0.41,
+						"cruiseJitterMm": 0.45
+					},
+					"HighDropNoPenetration": {
+						"maxGroundPenetrationM": 0.003,
+						"minUpY": 1.0,
+						"finalVerticalVelMs": 0.085
+					},
+					"HighSpeedWallImpact": {
+						"maxSpeedKmh": 74.5,
+						"minZMeters": -136.76,
+						"finalZMeters": -136.31,
+						"minUpY": 1.0
+					},
+					"ObstacleCurbCheck": {
+						"distanceMeters": 29.0,
+						"maxGroundPenetrationM": 0.003,
+						"minUpY": 0.998
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000237,
+						"p50Ms": 0.000200,
+						"p95Ms": 0.000300,
+						"p99Ms": 0.000600,
+						"maxMs": 0.003700
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 109,
+					"movingPrimitivesCount": 30,
+					"gcInfoKb": 1615,
+					"totalMemoryMb": 2822.43
+				}
+			}
 		}
 	]
 }

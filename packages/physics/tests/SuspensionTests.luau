@@ -42,6 +42,7 @@ local function simulateDropAtFps(fps: number, durationSec: number): (number, num
 	local peakCompression = 0
 	local out: Suspension.CornerOutput = {
 		grounded = false,
+		bottomedOut = false,
 		compressionMeters = 0,
 		compressionRatio = 0,
 		wheelTravelMeters = restLen,
@@ -147,14 +148,23 @@ local function register(Harness: any)
 			)
 			Harness.assertEqual(wall.normalForceN, 0, "steep wall zero normal force")
 
-			-- Deep compression: progressive bump stop engages above bumpStopRatio
+			-- Deep compression & bottomedOut flag
 			local deepHit = DEFAULT_CORNER_TUNE.restLengthMeters * 0.05
 			local deep =
 				Suspension.solveCorner(cal, DEFAULT_CORNER_TUNE, makeInput(true, deepHit, 0), dt)
 			Harness.assertTrue(deep.bumpStopForceN > 0, "bump stop engages")
+			Harness.assertTrue(not deep.bottomedOut, "5% travel not bottomedOut")
 			Harness.assertTrue(
 				deep.normalForceN > deep.springForceN,
 				"bump stop adds to normal force"
+			)
+
+			local bottomed =
+				Suspension.solveCorner(cal, DEFAULT_CORNER_TUNE, makeInput(true, 0, 5.0), dt)
+			Harness.assertTrue(bottomed.bottomedOut, "hitDistance=0 flags bottomedOut")
+			Harness.assertTrue(
+				math.abs(bottomed.damperForceN * dt) < cal.cornerMassKg * 5.0,
+				"hard bottom-out remains strictly energy-capped"
 			)
 		end
 	)
@@ -209,6 +219,7 @@ local function register(Harness: any)
 			local input = makeInput(true, 0.34, 0.25, 1.0)
 			local out: Suspension.CornerOutput = {
 				grounded = false,
+				bottomedOut = false,
 				compressionMeters = 0,
 				compressionRatio = 0,
 				wheelTravelMeters = 0,

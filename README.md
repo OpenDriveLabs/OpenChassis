@@ -3,7 +3,7 @@
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.5.0](https://img.shields.io/badge/Status-v0.5.0-brightgreen.svg)](./docs/STATUS.md)
+[![Status: v0.5.1](https://img.shields.io/badge/Status-v0.5.1-brightgreen.svg)](./docs/STATUS.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.
@@ -52,7 +52,7 @@ OpenChassis/
 - **`v0.2.0` -> `v0.2.1` — Phase 1 (Released):** Clean Layered DOD architecture (`ADR-0005`), `VehicleRegistry` (`CollectionService` + `TuneId`), zero-script `DemoCar`, `Profiler`, infinite tiled Proving Ground & Virtual Driver `DriveBench`.
 - **`v0.3.0` — Phase 2 (Released):** Pure SI `FixedTimestep` + `Suspension` solver (20 / 60 / 240 FPS), `Workspace:Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual wheel sync, verified on drops, bumps, and 15° slopes.
 - **`v0.4.0` — Phase 3 (Released):** Pure SI `Tire`, `Steering` (Ackermann), and `Powertrain` (3-point curve + 6-speed gearbox) modules verified at 20 / 60 / 240 FPS in Lune and integrated via `VehicleDriveController`, removing legacy A-Chassis drive controllers.
-- **`v0.5.0` — Phase 4 (Released):** Simcade physics depth (`PacejkaTire` Magic Formula + Combined Slip + Load Sensitivity + dynamic Camber + wheel `ω`, Anti-Roll Bars, `SurfaceMap` + 6 compounds, `ForcedInduction` Turbo/Supercharger + `DCT`, and `Assists` ABS/TCS/ESC/Launch Control) verified at 20 / 60 / 240 FPS in Lune and across 15 `DriveBench` Studio scenarios.
+- **`v0.5.0` -> `v0.5.1` — Phase 4 (Released):** Simcade physics depth (`PacejkaTire`, `SurfaceMap`, `ForcedInduction`, `Assists`, ARB/Camber) + `v0.5.1` stability & collision hotfix (`#CollisionHull`, zero-impulse seat entry, `PreRender` visual smoothing, `F8` `DebugOverlay`, and 60 Hz `PhysicsAuditor` across 20 `DriveBench` scenarios).
 - **`v0.6.0` — Phase 5 (Next):** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
 - **`v0.7.0` — Phase 6:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins.
 - **`v1.0.0` — Phase 7:** Public V1 release (frozen public API, legacy `packages/achassis` removed, `.rbxm` / `.rbxl` artifacts).

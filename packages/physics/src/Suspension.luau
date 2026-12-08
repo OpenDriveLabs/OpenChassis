@@ -34,6 +34,7 @@ export type CornerInput = {
 
 export type CornerOutput = {
 	grounded: boolean,
+	bottomedOut: boolean,
 	compressionMeters: number,
 	compressionRatio: number,
 	wheelTravelMeters: number,
@@ -118,6 +119,7 @@ function Suspension.solveCornerInto(
 		or cal.cornerMassKg <= 0
 	then
 		out.grounded = false
+		out.bottomedOut = false
 		out.compressionMeters = 0
 		out.compressionRatio = 0
 		out.wheelTravelMeters = restLen
@@ -144,16 +146,23 @@ function Suspension.solveCornerInto(
 	local bumpStopStiff = math.max(tune.bumpStopStiffnessRatio, 0)
 	local bumpStopForceN = kEff * bumpStopStiff * (excess * excess) / bumpZone
 
-	-- Analytically energy-capped exponential damper: |F_d * dt| < m * |v_c| for all dt > 0.
-	local compVel = input.compressionVelocityMs
+	-- Analytically energy-capped exponential damper with rest micro-deadband and hard bottom-out.
+	local rawCompVel = input.compressionVelocityMs
+	local compVel = if math.abs(rawCompVel) < 0.015 then 0 else rawCompVel
+	local bottomedOut = input.hitDistanceMeters <= 0.005
 	local dampingNsm = if compVel >= 0 then cal.dampingBumpNsm else cal.dampingReboundNsm
-	local exponent = math.clamp((dampingNsm / cal.cornerMassKg) * dt, 0, 50)
+	local rate = dampingNsm / cal.cornerMassKg
+	if bottomedOut and compVel > 0 then
+		rate = math.max(rate, 25)
+	end
+	local exponent = math.clamp(rate * dt, 0, 50)
 	local expFactor = 1 - math.exp(-exponent)
 	local damperForceN = (cal.cornerMassKg / dt) * expFactor * compVel
 
 	local normalForceN = math.max(0, springForceN + bumpStopForceN + damperForceN)
 
 	out.grounded = true
+	out.bottomedOut = bottomedOut
 	out.compressionMeters = compression
 	out.compressionRatio = compressionRatio
 	out.wheelTravelMeters = wheelTravel
@@ -172,6 +181,7 @@ function Suspension.solveCorner(
 ): CornerOutput
 	local out: CornerOutput = {
 		grounded = false,
+		bottomedOut = false,
 		compressionMeters = 0,
 		compressionRatio = 0,
 		wheelTravelMeters = 0,

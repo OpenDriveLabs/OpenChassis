@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
+local CollisionHullBuilder = require("./CollisionHullBuilder")
 local TuneTypes = require("../Shared/TuneTypes")
 local VehicleRig = require("../Shared/VehicleRig")
 local WeldUtils = require("./WeldUtils")
@@ -143,45 +144,46 @@ local function createFlipController(driveSeat: VehicleSeat, flipType: TuneTypes.
 	end
 end
 
-local function connectSeatHandlers(rig: ResolvedRig, connections: { RBXScriptConnection })
+local function connectSeatHandlers(
+	rig: ResolvedRig,
+	hull: BasePart,
+	connections: { RBXScriptConnection }
+)
+	local driveSeat = rig.driveSeat
+	local driveSeatCharState: CollisionHullBuilder.SeatCharRestore = {
+		storedMassless = {},
+		noCollide = {},
+	}
+
 	for _, desc in rig.model:GetDescendants() do
 		if not (desc:IsA("VehicleSeat") or desc:IsA("Seat")) then
 			continue
 		end
-		local storedMassless: { { part: BasePart, wasMassless: boolean } } = {}
+		local charState: CollisionHullBuilder.SeatCharRestore = if desc == driveSeat
+			then driveSeatCharState
+			else { storedMassless = {}, noCollide = {} }
 		table.insert(
 			connections,
 			desc:GetPropertyChangedSignal("Occupant"):Connect(function()
 				local occupant = desc.Occupant
 				local character = if occupant ~= nil then occupant.Parent else nil
 				if character ~= nil then
-					for _, part in character:GetDescendants() do
-						if part:IsA("BasePart") then
-							table.insert(
-								storedMassless,
-								{ part = part, wasMassless = part.Massless }
-							)
-							part.Massless = true
-						end
-					end
+					CollisionHullBuilder.attachCharacterSafety(hull, character, charState)
 				else
-					for _, entry in storedMassless do
-						if entry.part.Parent ~= nil then
-							entry.part.Massless = entry.wasMassless
-						end
-					end
-					table.clear(storedMassless)
+					CollisionHullBuilder.detachCharacterSafety(charState)
 				end
 			end)
 		)
 	end
 
-	local driveSeat = rig.driveSeat
 	table.insert(
 		connections,
 		driveSeat.ChildAdded:Connect(function(child: Instance)
 			if child.Name == "SeatWeld" and child:IsA("Weld") and child.Part1 ~= nil then
 				local character = child.Part1.Parent
+				if character ~= nil then
+					CollisionHullBuilder.attachCharacterSafety(hull, character, driveSeatCharState)
+				end
 				local player = if character ~= nil
 					then Players:GetPlayerFromCharacter(character)
 					else nil
@@ -189,6 +191,10 @@ local function connectSeatHandlers(rig: ResolvedRig, connections: { RBXScriptCon
 					return
 				end
 				WeldUtils.applySeatWeldOffset(child)
+				if driveSeat.AssemblyLinearVelocity.Magnitude < 2.0 then
+					driveSeat.AssemblyLinearVelocity = Vector3.zero
+					driveSeat.AssemblyAngularVelocity = Vector3.zero
+				end
 				driveSeat:SetNetworkOwner(player)
 			end
 		end)
@@ -239,6 +245,7 @@ function ChassisInitializer.initialize(rig: ResolvedRig, tune: VehicleTune): () 
 	end
 
 	local weightBrick = createWeightBrick(rig, tune)
+	local collisionHull = CollisionHullBuilder.build(rig, tune, weightBrick)
 	for _, wheel in rig.wheels do
 		wheel:SetAttribute(
 			"OpenChassisDesignLocalPos",
@@ -254,7 +261,7 @@ function ChassisInitializer.initialize(rig: ResolvedRig, tune: VehicleTune): () 
 	end
 	WeldUtils.unanchorModel(rig.model)
 
-	connectSeatHandlers(rig, connections)
+	connectSeatHandlers(rig, collisionHull, connections)
 
 	rig.driveSeat.Disabled = false
 	rig.model:SetAttribute(INITIALIZED_ATTR, true)

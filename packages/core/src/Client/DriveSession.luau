@@ -8,6 +8,7 @@ local FixedTimestep = Physics.FixedTimestep
 local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
+local DebugOverlay = require("./DebugOverlay")
 local DriveStateInit = require("./DriveStateInit")
 local DriveTypes = require("./DriveTypes")
 local InputController = require("./InputController")
@@ -33,6 +34,7 @@ export type SessionHandle = {
 }
 
 local DriveSession = {}
+local sessionSeq = 0
 
 local function stepAutoFlip(state: DriveState, rig: ResolvedRig, tune: VehicleTune)
 	local seat = rig.driveSeat
@@ -79,12 +81,15 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		else rig.driveSeat
 
 	local susState = SuspensionRuntime.create(rig, tune, weightBrick)
+	SuspensionRuntime.syncInitial(susState)
 	local state, effectiveTune = DriveStateInit.createState(rig, tune, susState.corners)
+	local debugOverlay = DebugOverlay.create(rig.model, #susState.corners)
 
 	local disconnectInput = InputController.connect(state, effectiveTune)
 	local stepConfig = Physics.DEFAULT_TIMESTEP
 	local timestep = FixedTimestep.create()
 	local slowAccum = 0
+	local entryGraceRemaining = 0.25
 	local lastSteerRad = 0
 	local virtualInput: VirtualInput? = nil
 
@@ -110,6 +115,18 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			SuspensionRuntime.step(susState, fixedDt)
 			lastSteerRad =
 				VehicleDriveController.step(state, effectiveTune, susState, weightBrick, fixedDt)
+
+			if entryGraceRemaining > 0 then
+				entryGraceRemaining -= fixedDt
+				if
+					virtualInput == nil
+					and state.input.rawThrottle == 0
+					and state.input.rawBrake == 0
+					and Units.studsToMeters(weightBrick.AssemblyLinearVelocity.Magnitude) < 0.8
+				then
+					SuspensionRuntime.stepParkedDamping(susState, fixedDt)
+				end
+			end
 		end)
 
 		if slowAccum >= 0.125 then
@@ -121,9 +138,16 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		Profiler.endScope("LocalVehicleStep")
 	end)
 
-	local preRenderConn = RunService.PreRender:Connect(function()
-		SuspensionRuntime.updateVisualWheels(susState, timestep.alpha)
-	end)
+	sessionSeq += 1
+	local renderStepName = "OpenChassisDriveSession_" .. tostring(sessionSeq)
+	RunService:BindToRenderStep(
+		renderStepName,
+		Enum.RenderPriority.Character.Value,
+		function(dtRender: number)
+			SuspensionRuntime.updateVisualWheels(susState, timestep.alpha, dtRender)
+			debugOverlay.update(susState)
+		end
+	)
 
 	local destroyed = false
 	return {
@@ -154,6 +178,8 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		resetState = function()
 			FixedTimestep.reset(timestep)
 			SuspensionRuntime.reset(susState)
+			SuspensionRuntime.syncInitial(susState)
+			entryGraceRemaining = 0
 			Powertrain.resetState(state.powertrain, effectiveTune.BasicPowertrain)
 			state.throttleOut = 0
 			state.brakeOut = 0
@@ -187,8 +213,11 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 			destroyed = true
 			preSimConn:Disconnect()
-			preRenderConn:Disconnect()
+			pcall(function()
+				RunService:UnbindFromRenderStep(renderStepName)
+			end)
 			disconnectInput()
+			debugOverlay.destroy()
 
 			local flip = rig.driveSeat:FindFirstChild("Flip")
 			if flip ~= nil then

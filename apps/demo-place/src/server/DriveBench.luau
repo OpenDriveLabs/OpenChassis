@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
+local DriveStabilityManeuvers = require(script.Parent.DriveStabilityManeuvers)
 local DriveStaticChecks = require(script.Parent.DriveStaticChecks)
 
 local Profiler = OpenChassisCore.Profiler
@@ -25,6 +26,11 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	SuspensionBumps = DriveManeuvers.suspensionBumps,
 	SuspensionSlope = DriveManeuvers.suspensionSlope,
 	SurfaceGripComparison = DriveManeuvers.surfaceGripComparison,
+	SeatEntryStability = DriveStabilityManeuvers.seatEntryStability,
+	WheelJitterCheck = DriveStabilityManeuvers.wheelJitterCheck,
+	HighDropNoPenetration = DriveStabilityManeuvers.highDropNoPenetration,
+	HighSpeedWallImpact = DriveStabilityManeuvers.highSpeedWallImpact,
+	ObstacleCurbCheck = DriveStabilityManeuvers.obstacleCurbCheck,
 }
 
 function DriveBench.tryRun()

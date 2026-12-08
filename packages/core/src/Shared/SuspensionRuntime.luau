@@ -49,6 +49,43 @@ function SuspensionRuntime.create(
 	return SuspensionCornerInit.createState(rig, tune, weightBrick)
 end
 
+function SuspensionRuntime.syncInitial(state: SuspensionState)
+	local chassisCf = state.weightBrick.CFrame
+	local up = chassisCf.UpVector
+	local marginM = state.castStartMarginMeters
+	local marginStuds = Units.metersToStuds(marginM)
+
+	for _, corner in state.corners do
+		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
+		local origin = mountWorld + up * marginStuds
+		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
+		local res = Workspace:Spherecast(
+			origin,
+			corner.wheelRadiusStuds,
+			-up * castLenStuds,
+			state.raycastParams
+		)
+		local travelM = corner.tune.restLengthMeters
+		if res ~= nil then
+			travelM = math.clamp(Units.studsToMeters(res.Distance) - marginM, 0, travelM)
+			corner.input.grounded = true
+			corner.input.hitDistanceMeters = travelM
+			corner.contactPos = res.Position
+			corner.contactNormal = res.Normal
+			corner.hitMaterial = res.Material
+			corner.output.grounded = true
+		else
+			corner.input.grounded = false
+			corner.input.hitDistanceMeters = travelM
+			corner.output.grounded = false
+		end
+		corner.prevTravelMeters = travelM
+		corner.currTravelMeters = travelM
+		corner.visualTravelMeters = travelM
+		corner.output.wheelTravelMeters = travelM
+	end
+end
+
 function SuspensionRuntime.step(state: SuspensionState, dt: number)
 	local chassisCf = state.weightBrick.CFrame
 	local up = chassisCf.UpVector
@@ -140,17 +177,52 @@ function SuspensionRuntime.stepParkedDamping(state: SuspensionState, dt: number)
 	end
 end
 
-function SuspensionRuntime.updateVisualWheels(state: SuspensionState, alpha: number)
+function SuspensionRuntime.updateVisualWheels(
+	state: SuspensionState,
+	alpha: number,
+	dtRender: number?
+)
 	local a = math.clamp(alpha, 0, 1)
+	local safeDt = math.clamp(dtRender or (1 / 60), 0, 0.1)
+	local smoothAlpha = 1 - math.exp(-35 * safeDt)
+	local chassisCf = state.weightBrick.CFrame
+	local up = chassisCf.UpVector
+	local marginM = state.castStartMarginMeters
+	local marginStuds = Units.metersToStuds(marginM)
+
 	for _, corner in state.corners do
 		local motor = corner.motor
 		if motor == nil then
 			continue
 		end
-		local travelM = corner.prevTravelMeters
-			+ (corner.currTravelMeters - corner.prevTravelMeters) * a
+		local targetTravelM = math.clamp(
+			corner.prevTravelMeters + (corner.currTravelMeters - corner.prevTravelMeters) * a,
+			0,
+			corner.tune.restLengthMeters
+		)
+		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
+		local origin = mountWorld + up * marginStuds
+		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
+		local res = Workspace:Spherecast(
+			origin,
+			corner.wheelRadiusStuds,
+			-up * castLenStuds,
+			state.raycastParams
+		)
+		if res ~= nil then
+			local maxTravel = math.max(-0.25, Units.studsToMeters(res.Distance) - marginM)
+			if targetTravelM > maxTravel then
+				targetTravelM = maxTravel
+			end
+		end
+		local diff = targetTravelM - corner.visualTravelMeters
+		if math.abs(diff) < 0.0005 or (diff < -0.005 and res ~= nil) then
+			corner.visualTravelMeters = targetTravelM
+		else
+			corner.visualTravelMeters += diff * smoothAlpha
+		end
 		local designTravelM = corner.tune.restLengthMeters - corner.calibration.staticSagMeters
-		local deltaYStuds = Units.metersToStuds(designTravelM - travelM)
+		local deltaYStuds = Units.metersToStuds(designTravelM - corner.visualTravelMeters)
 		motor.C0 = CFrame.new(0, deltaYStuds, 0)
 			* CFrame.new(corner.designC0.Position)
 			* CFrame.Angles(0, -corner.steerAngleRad, 0)
@@ -165,6 +237,7 @@ function SuspensionRuntime.reset(state: SuspensionState)
 		local designTravelM = corner.tune.restLengthMeters - corner.calibration.staticSagMeters
 		corner.prevTravelMeters = designTravelM
 		corner.currTravelMeters = designTravelM
+		corner.visualTravelMeters = designTravelM
 		corner.steerAngleRad = 0
 		corner.spinAngleRad = 0
 		corner.wheelOmegaRadSec = 0

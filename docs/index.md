@@ -24,6 +24,7 @@ This directory is designed to work simultaneously as:
 - [Phase 2 — Basic Shapecast Suspension](./specs/shapecast-suspension.md)
 - [Phase 3 — Basic Tires, Steering & Powertrain](./specs/basic-tires-powertrain.md)
 - [Phase 4 — Simcade Physics Depth](./specs/simcade-physics-depth.md)
+- [Hotfix v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
 
 ## Architecture Decision Records (ADRs)
 

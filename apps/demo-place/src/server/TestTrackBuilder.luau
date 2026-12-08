@@ -207,6 +207,26 @@ local function buildSkidpadAndMaterials(track: Folder, pads: Folder)
 	end
 	createSpawnPad(pads, "DryStripPad", Vector3.new(72, 0.06, -15), 0)
 	createSpawnPad(pads, "IceStripPad", Vector3.new(105, 0.06, -15), 0)
+
+	createPart(
+		track,
+		"ImpactWallDeck",
+		Vector3.new(20, DECK_THICKNESS_M, 130),
+		CFrame.new(m(160), m(DECK_CENTER_Y_M), m(-80)),
+		Enum.Material.Asphalt,
+		Color3.fromRGB(52, 54, 58),
+		0
+	)
+	createPart(
+		track,
+		"ImpactWall",
+		Vector3.new(20, 4, 2),
+		CFrame.new(m(160), m(2.02), m(-140)),
+		Enum.Material.Concrete,
+		Color3.fromRGB(200, 65, 55),
+		nil
+	)
+	createSpawnPad(pads, "WallImpactPad", Vector3.new(160, 0.06, -105), 0)
 end
 
 function TestTrackBuilder.computePadCFrame(

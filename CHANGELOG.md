@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-08
+
+### Added
+- Authored `docs/specs/collision-stability-auditor.md` and `docs/learnings/0001-shapecast-collision-and-handover.md`.
+- Added `packages/core/src/Server/CollisionHullBuilder.luau` generating a frictionless `#CollisionHull` above wheel clearance and setting `CanCollide = false` on loose visual `Body`/`Misc` parts.
+- Added `packages/core/src/Client/DebugOverlay.luau` (`F8` or `OpenChassisDebug` attribute) visualizing `#CollisionHull`, cast rays, and wheel contact states in 3D.
+- Added `apps/demo-place/src/server/PhysicsAuditor.luau`, `DriveStabilityManeuvers.luau`, `ImpactWall`/`WallImpactPad` (`TestTrackBuilder.luau`), and client `WheelAudit` (`DriveBenchBridge.luau`, `VirtualDriverBridge.luau`) verifying `SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, and `ObstacleCurbCheck`.
+
+### Changed
+- Extended `Suspension.luau` (`bottomedOut`, energy-capped hard stop impulse, `0.015 m/s` damper deadband) and increased `CastStartMarginMeters` to `0.55` in `DefaultPhysics.luau`.
+- Updated `ChassisInitializer.luau` (`NoCollisionConstraint` + `Massless` character safety on `SeatWeld`/`Occupant` and parked velocity zeroing), `Client/init.luau` (synchronous `DriveSession` attach when initialized), `DriveSession.luau` (`BindToRenderStep(Character)`, `0.25 s` entry rest grace damping), and `SuspensionRuntime.luau` (`syncInitial`, `PreRender` smoothing, and render-frame ground clamp).
+- Bumped package and runtime version to `0.5.1` (`Version.luau`, `pesde.toml`).
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

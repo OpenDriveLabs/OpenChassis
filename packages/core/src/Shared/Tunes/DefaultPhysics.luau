@@ -33,7 +33,7 @@ local DefaultPhysics: DefaultPhysicsBundle = {
 		RearRestLengthMeters = 0.42,
 		BumpStopRatio = 0.82,
 		BumpStopStiffnessRatio = 6.0,
-		CastStartMarginMeters = 0.25,
+		CastStartMarginMeters = 0.55,
 		VisualGripMu = 1.15,
 	},
 	BasicTire = {

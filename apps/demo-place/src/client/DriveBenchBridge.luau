@@ -1,10 +1,114 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
+local Physics = require(ReplicatedStorage.OpenChassis.Physics)
+local Units = Physics.Units
 
 local DriveBenchBridge = {}
+
+type ClientWheelTrack = {
+	part: BasePart,
+	motor: Motor6D,
+	radiusStuds: number,
+	prevY: number?,
+	prevDeltaY: number,
+}
+
+local function startClientWheelAudit(): (
+) -> { maxWheelJitterMm: number, maxGroundPenetrationM: number, samples: number }
+	local vehicles = Workspace:FindFirstChild("Vehicles")
+	local car = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
+	local tracks: { ClientWheelTrack } = {}
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	local filterList: { Instance } = {}
+	if car ~= nil then
+		table.insert(filterList, car)
+		local wheelsFolder = car:FindFirstChild("Wheels")
+		if wheelsFolder ~= nil then
+			for _, w in wheelsFolder:GetChildren() do
+				if w:IsA("BasePart") then
+					local motor = w:FindFirstChild("WheelVisualMotor")
+					if motor ~= nil and motor:IsA("Motor6D") then
+						local rAttr = w:GetAttribute("OpenChassisWheelRadiusM")
+						local rStuds = if typeof(rAttr) == "number" and rAttr > 0
+							then Units.metersToStuds(rAttr)
+							else w.Size.Y * 0.5
+						table.insert(tracks, {
+							part = w,
+							motor = motor,
+							radiusStuds = rStuds,
+							prevY = nil,
+							prevDeltaY = 0,
+						})
+					end
+				end
+			end
+		end
+	end
+	local track = Workspace:FindFirstChild("TestTrack")
+	local pads = if track ~= nil then track:FindFirstChild("SpawnPads") else nil
+	if pads ~= nil then
+		table.insert(filterList, pads)
+	end
+	rayParams.FilterDescendantsInstances = filterList
+	rayParams.IgnoreWater = true
+	rayParams.RespectCanCollide = true
+
+	local samples = 0
+	local maxJitterMm = 0
+	local maxPenM = 0
+	local bindName = "OpenChassisClientWheelAudit"
+
+	RunService:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value, function()
+		samples += 1
+		for _, item in tracks do
+			local curY = item.motor.C0.Position.Y
+			if item.prevY ~= nil then
+				local deltaY = curY - item.prevY
+				if item.prevDeltaY * deltaY < 0 then
+					local revStuds = math.min(math.abs(item.prevDeltaY), math.abs(deltaY))
+					local jitterMm = Units.studsToMeters(revStuds) * 1000
+					if jitterMm > maxJitterMm then
+						maxJitterMm = jitterMm
+					end
+				end
+				item.prevDeltaY = deltaY
+			end
+			item.prevY = curY
+
+			local part0 = item.motor.Part0
+			local wPos = if part0 ~= nil
+				then (part0.CFrame * item.motor.C0 * item.motor.C1:Inverse()).Position
+				else item.part.Position
+			local res =
+				Workspace:Raycast(wPos + Vector3.new(0, 4, 0), Vector3.new(0, -8, 0), rayParams)
+			if res ~= nil then
+				local wheelBottomY = wPos.Y - item.radiusStuds
+				local penStuds = math.max(0, res.Position.Y - wheelBottomY)
+				local penM = Units.studsToMeters(penStuds)
+				if penM > maxPenM then
+					maxPenM = penM
+				end
+			end
+		end
+	end)
+
+	return function()
+		pcall(function()
+			RunService:UnbindFromRenderStep(bindName)
+		end)
+		return {
+			maxWheelJitterMm = maxJitterMm,
+			maxGroundPenetrationM = maxPenM,
+			samples = samples,
+		}
+	end
+end
 
 local function attachFolder(folder: Instance)
 	local inputEvent = folder:WaitForChild("SetInput", 5)
@@ -37,6 +141,29 @@ local function attachFolder(folder: Instance)
 			local cf: CFrame? = if typeof(targetCf) == "CFrame" then targetCf else nil
 			OpenChassisCore.Client.resetActiveVehicle(cf)
 			return true
+		end
+	end
+
+	local activeStopAudit: (() -> { maxWheelJitterMm: number, maxGroundPenetrationM: number, samples: number })? =
+		nil
+	local auditFn = folder:WaitForChild("WheelAudit", 5)
+	if auditFn ~= nil and auditFn:IsA("RemoteFunction") then
+		auditFn.OnClientInvoke = function(action: any)
+			if action == "start" then
+				if activeStopAudit ~= nil then
+					activeStopAudit()
+				end
+				activeStopAudit = startClientWheelAudit()
+				return true
+			elseif action == "stop" then
+				if activeStopAudit ~= nil then
+					local res = activeStopAudit()
+					activeStopAudit = nil
+					return res
+				end
+				return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
+			end
+			return nil
 		end
 	end
 end

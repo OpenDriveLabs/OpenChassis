@@ -40,6 +40,21 @@ local function waitForInitialized(model: Model): boolean
 	return running and model.Parent ~= nil and model:GetAttribute("OpenChassisInitialized") == true
 end
 
+local function finishAttachSession(vehicle: RegisteredVehicle)
+	local localPlayer = Players.LocalPlayer
+	local character = if localPlayer ~= nil then localPlayer.Character else nil
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil or vehicle.rig.driveSeat.Occupant ~= humanoid then
+		return
+	end
+	activeModel = vehicle.rig.model
+	local session = DriveSession.create(vehicle.rig, vehicle.tune)
+	if pendingVirtualInput ~= nil then
+		session.setVirtualInput(pendingVirtualInput)
+	end
+	activeSession = session
+end
+
 local function attachSessionForVehicle(vehicle: RegisteredVehicle)
 	local model = vehicle.rig.model
 	if activeModel == model and activeSession ~= nil then
@@ -50,6 +65,11 @@ local function attachSessionForVehicle(vehicle: RegisteredVehicle)
 	seatWatcherToken += 1
 	local myToken = seatWatcherToken
 
+	if model:GetAttribute("OpenChassisInitialized") == true then
+		finishAttachSession(vehicle)
+		return
+	end
+
 	task.spawn(function()
 		if not waitForInitialized(model) then
 			return
@@ -57,20 +77,7 @@ local function attachSessionForVehicle(vehicle: RegisteredVehicle)
 		if not running or myToken ~= seatWatcherToken then
 			return
 		end
-		local localPlayer = Players.LocalPlayer
-		local character = if localPlayer ~= nil then localPlayer.Character else nil
-		local humanoid = if character ~= nil
-			then character:FindFirstChildOfClass("Humanoid")
-			else nil
-		if humanoid == nil or vehicle.rig.driveSeat.Occupant ~= humanoid then
-			return
-		end
-		activeModel = model
-		local session = DriveSession.create(vehicle.rig, vehicle.tune)
-		if pendingVirtualInput ~= nil then
-			session.setVirtualInput(pendingVirtualInput)
-		end
-		activeSession = session
+		finishAttachSession(vehicle)
 	end)
 end
 

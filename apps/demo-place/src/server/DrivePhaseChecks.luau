@@ -1,6 +1,7 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
@@ -47,10 +48,17 @@ local function runPhase4SimcadeCheck(): ScenarioResult
 		return fail("Phase4SimcadeCheck", "Missing Core.Client.CornerTractionStep")
 	end
 
+	local vehicles = Workspace:FindFirstChild("Vehicles")
+	local demoCar = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
+	local hull = if demoCar ~= nil then demoCar:FindFirstChild("#CollisionHull", true) else nil
+	if hull == nil or not hull:IsA("BasePart") or not hull.CanCollide then
+		return fail("Phase4SimcadeCheck", "Missing collidable #CollisionHull on DemoCar")
+	end
+
 	return pass(
 		"Phase4SimcadeCheck",
 		string.format(
-			"Pacejka/ARB/Turbo/Assists active (compound=%s, dry=%.2f, ice=%.2f)",
+			"Pacejka/ARB/Turbo/Assists + #CollisionHull active (compound=%s, dry=%.2f, ice=%.2f)",
 			sim.tireCompound,
 			dryGrip.gripScale,
 			iceGrip.gripScale
