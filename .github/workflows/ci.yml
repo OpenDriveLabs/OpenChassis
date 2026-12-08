@@ -44,3 +44,6 @@ jobs:
 
       - name: Run pure physics & multi-FPS invariance tests (Lune)
         run: lune run packages/physics/tests/run.luau
+
+      - name: Verify docs, version & line-limit sync
+        run: lune run scripts/check-docs-sync.luau

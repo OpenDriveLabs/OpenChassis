@@ -28,7 +28,7 @@ local function getTotalMassRmu(root: Instance): number
 	return mass
 end
 
-local function createWeightBrick(rig: ResolvedRig, tune: VehicleTune)
+local function createWeightBrick(rig: ResolvedRig, tune: VehicleTune): BasePart
 	local currentMassRmu = getTotalMassRmu(rig.model)
 	local targetMassRmu = Units.kgToRmu(tune.Weight)
 
@@ -41,7 +41,7 @@ local function createWeightBrick(rig: ResolvedRig, tune: VehicleTune)
 				targetMassRmu
 			)
 		)
-		return
+		return rig.driveSeat
 	end
 
 	local centerF = Vector3.zero
@@ -81,6 +81,7 @@ local function createWeightBrick(rig: ResolvedRig, tune: VehicleTune)
 	weightBrick.CFrame = (rig.driveSeat.CFrame - rig.driveSeat.Position + center)
 		* CFrame.new(0, tune.CGHeight, 0)
 	weightBrick.Parent = rig.body
+	return weightBrick
 end
 
 local function applyGravityComp(model: Model, gravComp: number)
@@ -142,11 +143,7 @@ local function createFlipController(driveSeat: VehicleSeat, flipType: TuneTypes.
 	end
 end
 
-local function connectSeatHandlers(
-	rig: ResolvedRig,
-	tune: VehicleTune,
-	connections: { RBXScriptConnection }
-)
+local function connectSeatHandlers(rig: ResolvedRig, connections: { RBXScriptConnection })
 	for _, desc in rig.model:GetDescendants() do
 		if not (desc:IsA("VehicleSeat") or desc:IsA("Seat")) then
 			continue
@@ -212,33 +209,9 @@ local function connectSeatHandlers(
 				end
 			end
 
-			local pBrakeBase =
-				Units.newtonsToRobloxForce(tune.PBrakeForce * Units.GRAVITY_EARTH_MS2)
-			for _, wheel in rig.wheels do
-				local bv = wheel:FindFirstChild("#BV")
-				if bv ~= nil and bv:IsA("HingeConstraint") and tune.ExitBrake then
-					local isFront = VehicleRig.isFrontWheelName(wheel.Name)
-					bv.MotorMaxTorque = pBrakeBase
-						* (if isFront then tune.PBrakeBias else 1 - tune.PBrakeBias)
-				end
-				local av = wheel:FindFirstChild("#AV")
-				if av ~= nil and av:IsA("HingeConstraint") then
-					av.MotorMaxTorque = 0
-					av.AngularVelocity = 0
-				end
-				local arm = wheel:FindFirstChild("Arm")
-				local base = wheel:FindFirstChild("Base")
-				local rotate = if base ~= nil then base:FindFirstChild("Rotate") else nil
-				local steer = if arm ~= nil then arm:FindFirstChild("Steer") else nil
-				if steer ~= nil and rotate ~= nil and rotate:IsA("HingeConstraint") then
-					if steer:IsA("AlignOrientation") and steer.Attachment0 ~= nil then
-						steer.Attachment0.Orientation = Vector3.new(0, -rotate.CurrentAngle, 0)
-					elseif steer:IsA("BodyGyro") and base ~= nil and base:IsA("BasePart") then
-						steer.CFrame = base.CFrame
-							* CFrame.Angles(0, math.rad(rotate.CurrentAngle), 0)
-					end
-				end
-			end
+			pcall(function()
+				driveSeat:SetNetworkOwner(nil)
+			end)
 		end)
 	)
 end
@@ -261,12 +234,17 @@ function ChassisInitializer.initialize(rig: ResolvedRig, tune: VehicleTune): () 
 		end
 	end
 
-	local carCenter = VehicleRig.computeCenter(rig.wheels)
 	for _, wheel in rig.wheels do
-		WheelRigBuilder.buildWheel(rig, tune, wheel, carCenter)
+		WheelRigBuilder.buildWheel(rig, tune, wheel)
 	end
 
-	createWeightBrick(rig, tune)
+	local weightBrick = createWeightBrick(rig, tune)
+	for _, wheel in rig.wheels do
+		wheel:SetAttribute(
+			"OpenChassisDesignLocalPos",
+			weightBrick.CFrame:PointToObjectSpace(wheel.Position)
+		)
+	end
 	applyGravityComp(rig.model, tune.GravComp)
 	createFlipController(rig.driveSeat, tune.FlipType)
 
@@ -276,7 +254,7 @@ function ChassisInitializer.initialize(rig: ResolvedRig, tune: VehicleTune): () 
 	end
 	WeldUtils.unanchorModel(rig.model)
 
-	connectSeatHandlers(rig, tune, connections)
+	connectSeatHandlers(rig, connections)
 
 	rig.driveSeat.Disabled = false
 	rig.model:SetAttribute(INITIALIZED_ATTR, true)

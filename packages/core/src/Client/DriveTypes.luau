@@ -2,29 +2,6 @@
 
 local TuneTypes = require("../Shared/TuneTypes")
 
-export type WheelRuntime = {
-	part: BasePart,
-	name: string,
-	isFront: boolean,
-	driven: boolean,
-	canSteer: number,
-	oppositeWheel: WheelRuntime?,
-	size: Vector3,
-	base: BasePart?,
-	arm: BasePart?,
-	steer: Instance?,
-	steerAttach0: Attachment?,
-	av: HingeConstraint?,
-	bv: HingeConstraint?,
-	speedSamples: { number },
-	avgRotSpeed: number,
-	rotVelocityMag: number,
-	wheelVelocityMag: number,
-	tcsRatio: number,
-	absRatio: number,
-	escRatio: number,
-}
-
 export type InputState = {
 	rawThrottle: number,
 	rawBrake: number,

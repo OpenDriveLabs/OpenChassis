@@ -13,6 +13,21 @@ export type AutoShiftType = "DCT" | "Rev"
 export type AutoShiftVers = "New" | "Old"
 export type FourWheelSteerMode = "None" | "Static" | "Speed" | "Both"
 
+export type ShapecastSuspensionTune = {
+	FrontFrequencyHz: number,
+	RearFrequencyHz: number,
+	FrontDampingBump: number,
+	FrontDampingRebound: number,
+	RearDampingBump: number,
+	RearDampingRebound: number,
+	FrontRestLengthMeters: number,
+	RearRestLengthMeters: number,
+	BumpStopRatio: number,
+	BumpStopStiffnessRatio: number,
+	CastStartMarginMeters: number,
+	VisualGripMu: number,
+}
+
 export type TunePeripherals = {
 	MSteerWidth: number,
 	MSteerDZone: number,
@@ -63,27 +78,23 @@ export type VehicleTune = {
 	AutoFlip: boolean,
 	Mobile: boolean,
 	FlipType: FlipType,
-
 	FCamber: number,
 	RCamber: number,
 	FCaster: number,
 	RCaster: number,
 	FToe: number,
 	RToe: number,
-
 	Weight: number,
 	WeightBSize: Vec3Tuple,
 	WeightDist: number,
 	CGHeight: number,
 	WBVisible: boolean,
 	GravComp: number,
-
 	FWheelWeight: number,
 	RWheelWeight: number,
 	AxleSize: number,
 	AxleDensity: number,
 	CustomSuspensionDensity: number,
-
 	SuspensionEnabled: boolean,
 	FSusStiffness: number,
 	FSusDamping: number,
@@ -110,14 +121,13 @@ export type VehicleTune = {
 	RWsBoneAngle: number,
 	RAnchorOffset: Vec3Tuple,
 	RSpringOffset: Vec3Tuple,
-
 	SusVisible: boolean,
 	SpringsVisible: boolean,
 	SusRadius: number,
 	SusThickness: number,
 	SusColor: string,
 	SusCoilCount: number,
-
+	ShapecastSuspension: ShapecastSuspensionTune,
 	SteeringType: SteeringType,
 	SteerRatio: number,
 	LockToLock: number,
@@ -151,7 +161,6 @@ export type VehicleTune = {
 	SteerD: number,
 	SteerP: number,
 	SteerMaxTorque: number,
-
 	Engine: boolean,
 	PeakTorque: number,
 	PeakTorqueRPM: number,
@@ -167,14 +176,12 @@ export type VehicleTune = {
 	VVLTime: number,
 	VVLCurve: number,
 	HPLimit: number,
-
 	Electric: boolean,
 	E_Torque: number,
 	E_TransitionRPM: number,
 	E_Redline: number,
 	E_RedlineTorque: number,
 	E_Curve: number,
-
 	Turbochargers: number,
 	T_Boost: number,
 	T_PeakRPM: number,
@@ -184,7 +191,6 @@ export type VehicleTune = {
 	T_Size: number,
 	T_SpoolIncrease: number,
 	T_SpoolDecrease: number,
-
 	Superchargers: number,
 	S_Boost: number,
 	S_PeakRPM: number,
@@ -194,7 +200,6 @@ export type VehicleTune = {
 	S_RedlineCurve: number,
 	S_Efficiency: number,
 	S_Response: number,
-
 	IgnitionRPM: number,
 	IgnitionAccel: number,
 	IgnitionMinRPM: number,
@@ -214,7 +219,6 @@ export type VehicleTune = {
 	IdlePadding: number,
 	RemoveCreep: boolean,
 	InclineComp: number,
-
 	Config: DrivetrainConfig,
 	TorqueVector: number,
 	FDiffPower: number,
@@ -233,7 +237,6 @@ export type VehicleTune = {
 	ESCSpeed: number,
 	ESCThrottle: number,
 	ESCBrake: number,
-
 	Clutch: boolean,
 	TransModes: { TransmissionMode },
 	ClutchMode: ClutchMode,
@@ -266,7 +269,6 @@ export type VehicleTune = {
 	ReverseSpeed: number,
 	SLimitGradient: number,
 	SLimitBrake: boolean,
-
 	ExitBrake: boolean,
 	ABSEnabled: boolean,
 	ABSThreshold: number,

@@ -2,6 +2,7 @@
 
 local Harness = require("./Harness")
 local Physics = require("../src")
+local SuspensionTests = require("./SuspensionTests")
 local Units = require("../src/Units")
 local Version = require("../../core/src/Shared/Version")
 
@@ -80,15 +81,15 @@ end)
 
 Harness.test("Version: SemVer parse, compare, and minCoreVersion checks", function()
 	local current = Version.parse(Version.STRING)
-	local prev = Version.parse("0.1.0")
-	local nextStable = Version.parse("0.3.0")
+	local prev = Version.parse("0.2.1")
+	local nextStable = Version.parse("0.4.0")
 	Harness.assertTrue(current ~= nil, "current Version.STRING parses")
 	Harness.assertTrue(prev ~= nil and nextStable ~= nil, "reference versions parse")
 	if current ~= nil and prev ~= nil and nextStable ~= nil then
-		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.1 > 0.1.0")
-		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.1 < 0.3.0")
+		Harness.assertEqual(Version.compare(current, prev), 1, "0.3.0 > 0.2.1")
+		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.3.0 < 0.4.0")
 	end
-	Harness.assertTrue(Version.satisfiesMinVersion("0.2.0"), "satisfies 0.2.0")
+	Harness.assertTrue(Version.satisfiesMinVersion("0.3.0"), "satisfies 0.3.0")
 	Harness.assertTrue(not Version.satisfiesMinVersion("1.0.0"), "does not satisfy 1.0.0")
 end)
 
@@ -159,5 +160,7 @@ Harness.test(
 		)
 	end
 )
+
+SuspensionTests.register(Harness)
 
 Harness.runAll()

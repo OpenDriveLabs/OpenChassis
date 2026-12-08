@@ -44,6 +44,9 @@ jobs:
       - name: Run physics tests (Lune)
         run: lune run packages/physics/tests/run.luau
 
+      - name: Verify docs, version & line-limit sync
+        run: lune run scripts/check-docs-sync.luau
+
       - name: Build OpenChassis.rbxm
         run: umbilical build default.project.json -o OpenChassis.rbxm
 

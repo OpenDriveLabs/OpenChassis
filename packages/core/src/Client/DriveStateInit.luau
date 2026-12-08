@@ -3,108 +3,45 @@
 local Workspace = game:GetService("Workspace")
 
 local DriveTypes = require("./DriveTypes")
+local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
 local VehicleRig = require("../Shared/VehicleRig")
 
 type VehicleTune = TuneTypes.VehicleTune
 type ResolvedRig = VehicleRig.ResolvedRig
 type DriveState = DriveTypes.DriveState
-type WheelRuntime = DriveTypes.WheelRuntime
+type WheelCornerState = SuspensionRuntime.WheelCornerState
 
 local DriveStateInit = {}
-
-function DriveStateInit.buildWheelRuntimes(
-	rig: ResolvedRig,
-	tune: VehicleTune
-): ({ WheelRuntime }, number, number, number)
-	local runtimes: { WheelRuntime } = {}
-	local byName: { [string]: WheelRuntime } = {}
-	local frontCount = 0
-	local rearCount = 0
-	local maxDia = 0
-
-	for _, wheel in rig.wheels do
-		local isFront = VehicleRig.isFrontWheelName(wheel.Name)
-		local driven = ((tune.Config == "FWD" or tune.Config == "AWD") and isFront)
-			or ((tune.Config == "RWD" or tune.Config == "AWD") and not isFront)
-
-		if isFront then
-			frontCount += 1
-		else
-			rearCount += 1
-		end
-		maxDia = math.max(maxDia, wheel.Size.Y)
-
-		local arm = wheel:FindFirstChild("Arm")
-		local base = wheel:FindFirstChild("Base")
-		local steer = if arm ~= nil then arm:FindFirstChild("Steer") else nil
-		local steerAttach0: Attachment? = if tune.PowerSteeringType == "New"
-				and steer ~= nil
-				and steer:IsA("AlignOrientation")
-			then steer.Attachment0
-			else nil
-
-		local avInst = wheel:FindFirstChild("#AV")
-		local bvInst = wheel:FindFirstChild("#BV")
-		local canSteer = if arm ~= nil and steer ~= nil
-			then (if wheel:GetAttribute("SteerDisabled") then 1 else 2)
-			else 0
-
-		local rt: WheelRuntime = {
-			part = wheel,
-			name = wheel.Name,
-			isFront = isFront,
-			driven = driven,
-			canSteer = canSteer,
-			oppositeWheel = nil,
-			size = wheel.Size,
-			base = if base ~= nil and base:IsA("BasePart") then base else nil,
-			arm = if arm ~= nil and arm:IsA("BasePart") then arm else nil,
-			steer = steer,
-			steerAttach0 = steerAttach0,
-			av = if avInst ~= nil and avInst:IsA("HingeConstraint") then avInst else nil,
-			bv = if bvInst ~= nil and bvInst:IsA("HingeConstraint") then bvInst else nil,
-			speedSamples = {},
-			avgRotSpeed = 0,
-			rotVelocityMag = 0,
-			wheelVelocityMag = 0,
-			tcsRatio = 0,
-			absRatio = 0,
-			escRatio = 0,
-		}
-		byName[wheel.Name] = rt
-		table.insert(runtimes, rt)
-	end
-
-	if byName["FL"] ~= nil and byName["FR"] ~= nil then
-		byName["FL"].oppositeWheel = byName["FR"]
-		byName["FR"].oppositeWheel = byName["FL"]
-	end
-	if byName["RL"] ~= nil and byName["RR"] ~= nil then
-		byName["RL"].oppositeWheel = byName["RR"]
-		byName["RR"].oppositeWheel = byName["RL"]
-	end
-
-	return runtimes, frontCount, rearCount, math.max(maxDia, 0.01)
-end
 
 function DriveStateInit.createState(
 	rig: ResolvedRig,
 	tune: VehicleTune,
-	runtimes: { WheelRuntime },
-	frontCount: number,
-	rearCount: number,
-	maxDia: number
+	corners: { WheelCornerState }
 ): (DriveState, VehicleTune)
-	local parkEnabled = tune.Ratios[1] == 0
-	local parkOffset = if parkEnabled then 1 else 0
-	local startGear = if parkOffset == 1 then -2 else 0
+	local frontCount = 0
+	local rearCount = 0
 	local drivenCount = 0
-	for _, rt in runtimes do
-		if rt.driven then
+	local maxDia = 0
+	for _, corner in corners do
+		if corner.isFront then
+			frontCount += 1
+		else
+			rearCount += 1
+		end
+		if corner.driven then
 			drivenCount += 1
 		end
+		maxDia = math.max(maxDia, corner.part.Size.Y)
 	end
+	maxDia = math.max(maxDia, 0.01)
+
+	local parkEnabled = tune.Ratios[1] == 0
+	local parkOffset = if parkEnabled then 1 else 0
+	local startGear = if tune.AutoShiftVers == "Old" and tune.TransModes[1] == "Auto"
+		then 1
+		elseif parkOffset == 1 then -2
+		else 0
 
 	local effectiveTune = tune
 	if not tune.Engine and tune.Electric then

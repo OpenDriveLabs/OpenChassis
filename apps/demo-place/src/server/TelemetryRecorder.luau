@@ -20,6 +20,7 @@ export type ManeuverMetrics = {
 	peakSteerDeg: number,
 	finalVerticalVelMs: number,
 	settledY: number,
+	maxY: number,
 }
 
 local TelemetryRecorder = {}
@@ -74,6 +75,7 @@ function TelemetryRecorder.recordManeuver(
 	local peakSteerDeg = 0
 	local finalVerticalVelMs = 0
 	local settledY = 0
+	local maxY = Units.studsToMeters(prevPos.Y)
 	local prevHorizVel =
 		Vector3.new(refPart.AssemblyLinearVelocity.X, 0, refPart.AssemblyLinearVelocity.Z)
 
@@ -96,6 +98,7 @@ function TelemetryRecorder.recordManeuver(
 		minForwardSpeedKmh = math.min(minForwardSpeedKmh, forwardSpeedKmh)
 		finalVerticalVelMs = math.abs(Units.studsToMeters(velStuds.Y))
 		settledY = Units.studsToMeters(pos.Y)
+		maxY = math.max(maxY, settledY)
 
 		local accelWorldMs2 = (velStuds - prevHorizVel) * Units.METERS_PER_STUD / dt
 		prevHorizVel = velStuds
@@ -158,6 +161,7 @@ function TelemetryRecorder.recordManeuver(
 		peakSteerDeg = peakSteerDeg,
 		finalVerticalVelMs = finalVerticalVelMs,
 		settledY = settledY,
+		maxY = maxY,
 	}
 end
 

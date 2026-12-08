@@ -114,6 +114,101 @@
 					"totalMemoryMb": 2832.46
 				}
 			}
+		},
+		{
+			"version": "0.3.0",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 13,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00028,
+					"p95Ms": 0.00040,
+					"maxMs": 0.08400,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00137,
+					"p95Ms": 0.00150,
+					"maxMs": 0.24570,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"RestStability": {
+						"distanceMeters": 0.077,
+						"peakSpeedKmh": 1.31,
+						"minUpY": 1.0
+					},
+					"StraightAcceleration": {
+						"peakSpeedKmh": 131.68,
+						"distanceMeters": 76.37,
+						"peakRpm": 6972,
+						"maxGear": 3,
+						"peakLongG": 2.80
+					},
+					"StepSteerLeftRight": {
+						"leftYawDeltaDeg": -110.15,
+						"rightYawDeltaDeg": 51.42,
+						"peakLatG": 2.68,
+						"peakSteerDeg": 25.70
+					},
+					"BrakeAndReverse": {
+						"accelPeakKmh": 89.83,
+						"minForwardSpeedKmh": -14.66,
+						"peakDecelG": 2.57
+					},
+					"SuspensionDrop": {
+						"settledY": 0.394,
+						"finalVerticalVelMs": 0.087,
+						"minUpY": 1.0
+					},
+					"SuspensionBumps": {
+						"distanceMeters": 62.45,
+						"peakSpeedKmh": 100.02,
+						"minUpY": 0.999
+					},
+					"SuspensionSlope": {
+						"climbMeters": 12.71,
+						"peakSpeedKmh": 99.39,
+						"minUpY": 0.951
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.001046,
+						"p50Ms": 0.001000,
+						"p95Ms": 0.001200,
+						"p99Ms": 0.001300,
+						"maxMs": 0.004600
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 103,
+					"movingPrimitivesCount": 29,
+					"gcInfoKb": 987,
+					"totalMemoryMb": 2350.03
+				}
+			}
 		}
 	]
 }

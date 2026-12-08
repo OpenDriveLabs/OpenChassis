@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+- Authored verified Phase 2 research specification in `docs/specs/shapecast-suspension.md`.
+- Implemented pure SI `FixedTimestep` accumulator (`packages/physics/src/FixedTimestep.luau`) and mass-invariant quarter-car `Suspension` solver (`packages/physics/src/Suspension.luau`) with progressive soft bump stops and analytically energy-capped exponential damping (`--!strict --!native --!optimize 2`).
+- Added Lune unit, 20 FPS stutter energy-cap, 20 / 60 / 240 FPS drop-and-settle invariance, and hot-path benchmark tests (`packages/physics/tests/SuspensionTests.luau`).
+- Extended `TuneTypes` and `Tunes.Default` with `ShapecastSuspension` parameters (`FrontFrequencyHz`, `RearFrequencyHz`, `FrontDampingBump`/`Rebound`, `RearDampingBump`/`Rebound`, rest lengths, bump stops, cast margin, visual grip).
+- Implemented shared `packages/core/src/Shared/SuspensionRuntime.luau` (`Workspace:Spherecast` + `ApplyImpulseAtPosition` + `PreRender` `Motor6D` visual wheel interpolation + parked damping).
+- Implemented client `packages/core/src/Client/ContactTractionController.luau` bridging `EngineController`/`TransmissionController`/`SteeringController` to Shapecast normal loads.
+- Added `Phase2ShapecastCheck`, `SuspensionBumps`, and `SuspensionSlope` scenarios in `apps/demo-place/src/server/` (`DriveStaticChecks.luau`, `DriveBench.luau`, `DriveManeuvers.luau`).
+
+### Changed
+- Refactored `WheelRigBuilder.luau` and `ChassisInitializer.luau` to replace legacy `SpringConstraint`/`HingeConstraint` physical wheels with massless, non-collidable `Motor6D` (`WheelVisualMotor`) visual wheels and server-owned idle suspension (`Server/init.luau`).
+- Refactored `DriveSession.luau`, `DriveStateInit.luau`, `DriveTypes.luau`, and `SteeringController.luau` to step via `FixedTimestep` + `SuspensionRuntime` + `PreRender` visual sync.
+- Removed obsolete `packages/core/src/Server/SuspensionBuilder.luau` and `packages/core/src/Client/PowertrainController.luau`.
+- Bumped package and runtime version to `0.3.0` (`packages/core/src/Shared/Version.luau`, `pesde.toml`), closing Phase 2.
+
 ## [0.2.1] - 2026-12-08
 
 ### Added

@@ -1,0 +1,106 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+export type DriverBridge = {
+	setInput: (throttle: number, brake: number, steer: number, pBrake: boolean?) -> (),
+	clearInput: () -> (),
+	resetVehicle: (targetCf: CFrame?) -> (),
+	readTelemetry: () -> any,
+}
+
+local VirtualDriverBridge = {}
+
+function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string?)
+	local deadline = os.clock() + 10
+	while car:GetAttribute("OpenChassisInitialized") ~= true and os.clock() < deadline do
+		task.wait(0.05)
+	end
+	if car:GetAttribute("OpenChassisInitialized") ~= true then
+		return nil, function() end, "Timed out waiting for DemoCar initialization"
+	end
+
+	local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	local character = player.Character or player.CharacterAdded:Wait()
+	while not character:IsDescendantOf(Workspace) and os.clock() < deadline + 5 do
+		task.wait(0.05)
+	end
+	local humanoid = character:WaitForChild("Humanoid", 5)
+	local seat = car:FindFirstChild("DriveSeat")
+	if not (humanoid and humanoid:IsA("Humanoid") and seat and seat:IsA("VehicleSeat")) then
+		return nil, function() end, "Missing Humanoid or DriveSeat for VirtualDriver"
+	end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "OpenChassisDriveBench"
+	local inputEvent = Instance.new("RemoteEvent")
+	inputEvent.Name = "SetInput"
+	inputEvent.Parent = folder
+	local telemetryFn = Instance.new("RemoteFunction")
+	telemetryFn.Name = "GetTelemetry"
+	telemetryFn.Parent = folder
+	local resetFn = Instance.new("RemoteFunction")
+	resetFn.Name = "ResetVehicle"
+	resetFn.Parent = folder
+	folder.Parent = ReplicatedStorage
+
+	local sessionReady = false
+	local lastDiag = "none"
+	local readyDeadline = os.clock() + 8
+	while os.clock() < readyDeadline do
+		if seat.Occupant ~= humanoid then
+			seat:Sit(humanoid)
+		end
+		local ok, res = pcall(function()
+			return telemetryFn:InvokeClient(player)
+		end)
+		if ok and typeof(res) == "table" then
+			lastDiag = string.format(
+				"clientRun=%s reg=%s sess=%s occ=%s",
+				tostring(res.clientRunning),
+				tostring(res.registryCount),
+				tostring(res.sessionActive),
+				tostring(seat.Occupant == humanoid)
+			)
+			if res.sessionActive == true then
+				sessionReady = true
+				break
+			end
+		else
+			lastDiag = "invokeErr:" .. tostring(res)
+		end
+		task.wait(0.1)
+	end
+	if not sessionReady then
+		folder:Destroy()
+		return nil, function() end, "Timed out waiting for client DriveSession (" .. lastDiag .. ")"
+	end
+
+	local bridge: DriverBridge = {
+		setInput = function(throttle: number, brake: number, steer: number, pBrake: boolean?)
+			inputEvent:FireClient(
+				player,
+				{ throttle = throttle, brake = brake, steer = steer, pBrake = pBrake }
+			)
+		end,
+		clearInput = function()
+			inputEvent:FireClient(player, nil)
+		end,
+		resetVehicle = function(targetCf: CFrame?)
+			pcall(function()
+				resetFn:InvokeClient(player, targetCf)
+			end)
+		end,
+		readTelemetry = function(): any
+			return telemetryFn:InvokeClient(player)
+		end,
+	}
+	return bridge, function()
+		bridge.clearInput()
+		folder:Destroy()
+	end, nil
+end
+
+return table.freeze(VirtualDriverBridge)

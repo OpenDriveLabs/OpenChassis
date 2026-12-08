@@ -6,10 +6,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
 local DriveTypes = require("./DriveTypes")
+local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
 
 type DriveState = DriveTypes.DriveState
-type WheelRuntime = DriveTypes.WheelRuntime
+type WheelCornerState = SuspensionRuntime.WheelCornerState
 type VehicleTune = TuneTypes.VehicleTune
 
 local SteeringController = {}
@@ -38,7 +39,7 @@ end
 function SteeringController.stepSteering(
 	state: DriveState,
 	tune: VehicleTune,
-	wheels: { WheelRuntime },
+	corners: { WheelCornerState },
 	dt: number
 ): number
 	local deltaTime = dt * 60
@@ -117,8 +118,9 @@ function SteeringController.stepSteering(
 	local frontAvgAngleDeg = 0
 	local frontSteerCount = 0
 
-	for _, data in wheels do
-		if data.canSteer == 0 or data.steer == nil then
+	for _, data in corners do
+		if data.canSteer == 0 then
+			data.steerAngleRad = 0
 			continue
 		end
 
@@ -160,13 +162,7 @@ function SteeringController.stepSteering(
 			frontSteerCount += 1
 		end
 
-		if tune.PowerSteeringType == "New" then
-			if data.steerAttach0 ~= nil then
-				data.steerAttach0.Orientation = Vector3.new(0, targetAngleDeg, 0)
-			end
-		elseif data.steer:IsA("BodyGyro") and data.base ~= nil then
-			data.steer.CFrame = data.base.CFrame * CFrame.Angles(0, -math.rad(targetAngleDeg), 0)
-		end
+		data.steerAngleRad = math.rad(targetAngleDeg)
 	end
 
 	if frontSteerCount > 0 then

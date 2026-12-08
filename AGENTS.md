@@ -29,10 +29,10 @@ This file defines mandatory rules for every contributor and coding agent working
 - Remote vehicles use `UnreliableRemoteEvent` + binary `buffer` snapshots (`workspace:GetServerTimeNow()`) interpolated in `PreRender` via `workspace:BulkMoveTo`.
 
 ## 5. Governance, Versioning & Quality Gate
-- **Branching**: Trunk-Based Development (`main` always green; short-lived `feat/`, `fix/`, `refactor/`, `docs/` branches; Squash Merge).
-- **Commits**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `test:`, `chore:`, `ci:`).
-- **Versioning**: Strict SemVer 2.0.0 per Phase (`v0.X.0` closes a phase, `v0.X.0-alpha.N`/`beta.N`/`rc.N` for incremental pre-releases, `v0.X.Y` for hotfixes; `Version.luau` + `pesde.toml` kept in sync with `vX.Y.Z` tags) and `CHANGELOG.md` (Keep a Changelog).
+- **Autonomous Trunk-Based Delivery (`main`)**: Commit directly to `main` (or squash-merge PRs) using Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `test:`, `chore:`, `ci:`) and **automatically push `main` after every verified task** without waiting for user prompting.
+- **Autonomous Releases & Milestone Closure**: When closing a phase (`v0.X.0`) or hotfix (`v0.X.Y`), synchronize `Version.luau`, `pesde.toml`, `README.md`, `docs/STATUS.md`, `CHANGELOG.md`, `docs/index.md`, and `docs/benchmarks/baselines.json`, pass all gates, push `main`, create and push tag `vX.Y.Z` (triggering `.github/workflows/release.yml`), and close the corresponding GitHub Milestone via `gh`.
+- **Versioning**: Strict SemVer 2.0.0 per Phase (`v0.X.0` closes a phase, `v0.X.0-alpha.N`/`beta.N`/`rc.N` for incremental pre-releases, `v0.X.Y` for hotfixes) and `CHANGELOG.md` (Keep a Changelog).
 - **GitHub Tracking**: Organize work with phase Milestones (`Phase 0`–`Phase 7`) and standardized labels (`phase:*`, `spec-required`, and `.github/release.yml` categories).
 - **ADRs**: Any architectural or physics model change requires an ADR under `docs/adr/` and an update to `docs/STATUS.md`.
-- **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `umbilical sourcemap`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.
+- **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `umbilical sourcemap`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`, and `lune run scripts/check-docs-sync.luau`) before completing any code change.
 - **Mandatory Studio Drive Test (Umbilical-First)**: Never report a vehicle/runtime feature as working or complete without running the full Virtual Driver Proving Ground suite (`umbilical test apps/demo-place/default.project.json --hidden ...`) in a single headless pass and confirming zero errors + real maneuver telemetry (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`). Capture a final `screen_capture` via Studio MCP only when closing a phase milestone.

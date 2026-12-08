@@ -48,6 +48,7 @@ if (Get-Command luau-lsp -ErrorAction SilentlyContinue) {
 
 if (Get-Command lune -ErrorAction SilentlyContinue) {
 	Invoke-GateStep "Lune physics & harness tests" { lune run packages/physics/tests/run.luau }
+	Invoke-GateStep "Docs, version & line-limit sync check" { lune run scripts/check-docs-sync.luau }
 } else {
 	Write-Host "SKIPPED: lune not found (run 'rokit install')" -ForegroundColor DarkYellow
 }

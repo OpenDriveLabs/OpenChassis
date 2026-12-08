@@ -5,14 +5,16 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
-local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
+local FixedTimestep = Physics.FixedTimestep
+local Units = Physics.Units
 
+local ContactTractionController = require("./ContactTractionController")
 local DriveStateInit = require("./DriveStateInit")
 local DriveTypes = require("./DriveTypes")
 local InputController = require("./InputController")
-local PowertrainController = require("./PowertrainController")
 local Profiler = require("../Shared/Profiler")
 local SteeringController = require("./SteeringController")
+local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TransmissionController = require("./TransmissionController")
 local TuneTypes = require("../Shared/TuneTypes")
 local Types = require("../Shared/Types")
@@ -73,38 +75,30 @@ local function stepAutoFlip(state: DriveState, rig: ResolvedRig, tune: VehicleTu
 end
 
 function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
-	local runtimes, frontCount, rearCount, maxDia = DriveStateInit.buildWheelRuntimes(rig, tune)
-	local state, effectiveTune =
-		DriveStateInit.createState(rig, tune, runtimes, frontCount, rearCount, maxDia)
-
 	local weightBrickInst = rig.body:FindFirstChild("#Weight")
 	local weightBrick: BasePart = if weightBrickInst ~= nil and weightBrickInst:IsA("BasePart")
 		then weightBrickInst
 		else rig.driveSeat
 
+	local susState = SuspensionRuntime.create(rig, tune, weightBrick)
+	local state, effectiveTune = DriveStateInit.createState(rig, tune, susState.corners)
+
 	local disconnectInput = InputController.connect(state, effectiveTune)
-	local fixedDt = Physics.DEFAULT_TIMESTEP.stepSeconds
-	local maxFrameDt = Physics.DEFAULT_TIMESTEP.maxFrameDt
-	local maxSubsteps = Physics.DEFAULT_TIMESTEP.maxSubstepsPerFrame
-	local simAccum = 0
+	local stepConfig = Physics.DEFAULT_TIMESTEP
+	local timestep = FixedTimestep.create()
 	local slowAccum = 0
 	local lastSteerRad = 0
 	local virtualInput: VirtualInput? = nil
 
 	local preSimConn = RunService.PreSimulation:Connect(function(dtSim: number)
 		Profiler.beginScope("LocalVehicleStep")
-		simAccum += math.min(dtSim, maxFrameDt)
-		slowAccum += math.min(dtSim, maxFrameDt)
+		slowAccum += math.min(dtSim, stepConfig.maxFrameDt)
 
-		local substeps = 0
-		while simAccum >= fixedDt and substeps < maxSubsteps do
-			simAccum -= fixedDt
-			substeps += 1
-
+		FixedTimestep.advance(timestep, stepConfig, dtSim, function(fixedDt: number)
 			state.velocity = weightBrick.AssemblyLinearVelocity
 			state.acceleration = (state.velocity - state.oldVelocity) / fixedDt
 			state.oldVelocity = state.velocity
-			state.centerCFrame = VehicleRig.computeCenter(rig.wheels)
+			state.centerCFrame = weightBrick.CFrame
 
 			if virtualInput ~= nil then
 				state.input.rawThrottle = virtualInput.throttle
@@ -115,12 +109,14 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 				end
 			end
 
-			PowertrainController.updateWheelMetrics(state, runtimes)
+			SuspensionRuntime.step(susState, fixedDt)
+			ContactTractionController.updateWheelMetrics(state, susState)
 			SteeringController.stepInputs(state, effectiveTune, fixedDt)
-			lastSteerRad = SteeringController.stepSteering(state, effectiveTune, runtimes, fixedDt)
+			lastSteerRad =
+				SteeringController.stepSteering(state, effectiveTune, susState.corners, fixedDt)
 			TransmissionController.stepGear(state, effectiveTune, fixedDt)
-			PowertrainController.step(state, effectiveTune, runtimes, weightBrick, fixedDt)
-		end
+			ContactTractionController.step(state, effectiveTune, susState, weightBrick, fixedDt)
+		end)
 
 		if slowAccum >= 0.125 then
 			slowAccum %= 0.125
@@ -132,6 +128,10 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 				or 22
 		end
 		Profiler.endScope("LocalVehicleStep")
+	end)
+
+	local preRenderConn = RunService.PreRender:Connect(function()
+		SuspensionRuntime.updateVisualWheels(susState, timestep.alpha)
 	end)
 
 	local destroyed = false
@@ -161,11 +161,20 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 		end,
 		resetState = function()
+			FixedTimestep.reset(timestep)
+			SuspensionRuntime.reset(susState)
 			state.throttleSmoothed = 0
 			state.throttleOut = 0
 			state.brakeSmoothed = 0
 			state.brakeOut = 0
 			state.steerCurrent = 0
+			state.clutchValue = 0
+			state.clutchPressing = false
+			state.playerClutch = false
+			state.clutchKick = 0
+			state.clutchModulate = 0
+			state.revLimiting = false
+			state.pBrake = false
 			state.input.rawThrottle = 0
 			state.input.rawBrake = 0
 			state.input.steerTarget = 0
@@ -177,22 +186,11 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			state.goalRpm = state.rpm
 			state.turboBoost = 0
 			state.superBoost = 0
+			state.flywheelEnergy = 0
+			state.outTorque = 0
 			state.velocity = Vector3.zero
 			state.oldVelocity = Vector3.zero
 			state.acceleration = Vector3.zero
-			for _, rt in runtimes do
-				table.clear(rt.speedSamples)
-				rt.avgRotSpeed = 0
-				rt.rotVelocityMag = 0
-				rt.wheelVelocityMag = 0
-				if rt.av ~= nil then
-					rt.av.MotorMaxTorque = 0
-					rt.av.AngularVelocity = 0
-				end
-				if rt.bv ~= nil then
-					rt.bv.MotorMaxTorque = 0
-				end
-			end
 		end,
 		destroy = function()
 			if destroyed then
@@ -200,6 +198,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 			destroyed = true
 			preSimConn:Disconnect()
+			preRenderConn:Disconnect()
 			disconnectInput()
 
 			local flip = rig.driveSeat:FindFirstChild("Flip")
@@ -208,24 +207,6 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 					flip.Enabled = false
 				elseif flip:IsA("BodyGyro") then
 					flip.MaxTorque = Vector3.zero
-				end
-			end
-
-			local pBrakeBase =
-				Units.newtonsToRobloxForce(effectiveTune.PBrakeForce * Units.GRAVITY_EARTH_MS2)
-			for _, rt in runtimes do
-				if rt.av ~= nil then
-					rt.av.MotorMaxTorque = 0
-					rt.av.AngularVelocity = 0
-				end
-				if rt.bv ~= nil then
-					local pBrakeTorque = pBrakeBase
-						* (
-							if rt.isFront
-								then effectiveTune.PBrakeBias
-								else 1 - effectiveTune.PBrakeBias
-						)
-					rt.bv.MotorMaxTorque = if effectiveTune.ExitBrake then pBrakeTorque else 0
 				end
 			end
 		end,
