@@ -1,13 +1,171 @@
 --!strict
 
+local Players = game:GetService("Players")
+
+local DriveSession = require("@self/DriveSession")
+local Types = require("./Shared/Types")
+local VehicleRegistry = require("./Shared/VehicleRegistry")
+
+type TelemetrySnapshot = Types.TelemetrySnapshot
+type RegisteredVehicle = VehicleRegistry.RegisteredVehicle
+
 local Client = {}
 local running = false
+local registry: VehicleRegistry.RegistryHandle? = nil
+local activeSession: DriveSession.SessionHandle? = nil
+local activeModel: Model? = nil
+local seatConnections: { [Model]: RBXScriptConnection } = {}
+local characterConnections: { RBXScriptConnection } = {}
+local seatWatcherToken = 0
+
+local function destroyActiveSession()
+	if activeSession ~= nil then
+		activeSession.destroy()
+		activeSession = nil
+	end
+	activeModel = nil
+end
+
+local function waitForInitialized(model: Model): boolean
+	local deadline = os.clock() + 5.0
+	while running and model.Parent ~= nil and os.clock() < deadline do
+		if model:GetAttribute("OpenChassisInitialized") == true then
+			return true
+		end
+		task.wait(0.05)
+	end
+	return running and model.Parent ~= nil and model:GetAttribute("OpenChassisInitialized") == true
+end
+
+local function attachSessionForVehicle(vehicle: RegisteredVehicle)
+	local model = vehicle.rig.model
+	if activeModel == model and activeSession ~= nil then
+		return
+	end
+
+	destroyActiveSession()
+	seatWatcherToken += 1
+	local myToken = seatWatcherToken
+
+	task.spawn(function()
+		if not waitForInitialized(model) then
+			return
+		end
+		if not running or myToken ~= seatWatcherToken then
+			return
+		end
+		local localPlayer = Players.LocalPlayer
+		local character = if localPlayer ~= nil then localPlayer.Character else nil
+		local humanoid = if character ~= nil
+			then character:FindFirstChildOfClass("Humanoid")
+			else nil
+		if humanoid == nil or vehicle.rig.driveSeat.Occupant ~= humanoid then
+			return
+		end
+		activeModel = model
+		activeSession = DriveSession.create(vehicle.rig, vehicle.tune)
+	end)
+end
+
+local function isLocalHumanoid(occupant: Humanoid?): boolean
+	if occupant == nil then
+		return false
+	end
+	local localPlayer = Players.LocalPlayer
+	return localPlayer ~= nil
+		and localPlayer.Character ~= nil
+		and occupant.Parent == localPlayer.Character
+end
+
+local function evaluateSeat(vehicle: RegisteredVehicle)
+	local occupant = vehicle.rig.driveSeat.Occupant
+	if isLocalHumanoid(occupant) then
+		attachSessionForVehicle(vehicle)
+	elseif activeModel == vehicle.rig.model then
+		destroyActiveSession()
+	end
+end
+
+local function bindVehicle(vehicle: RegisteredVehicle): () -> ()
+	local model = vehicle.rig.model
+	local conn = vehicle.rig.driveSeat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		evaluateSeat(vehicle)
+	end)
+	seatConnections[model] = conn
+	evaluateSeat(vehicle)
+
+	return function()
+		local connToDisconnect = seatConnections[model]
+		if connToDisconnect then
+			connToDisconnect:Disconnect()
+			seatConnections[model] = nil
+		end
+		if activeModel == model then
+			destroyActiveSession()
+		end
+	end
+end
+
+local function bindCharacter(character: Model)
+	for _, conn in characterConnections do
+		conn:Disconnect()
+	end
+	table.clear(characterConnections)
+
+	local humanoid = character:WaitForChild("Humanoid", 5)
+	if humanoid == nil or not humanoid:IsA("Humanoid") then
+		return
+	end
+
+	table.insert(
+		characterConnections,
+		humanoid.Seated:Connect(function(active: boolean, seatPart: BasePart?)
+			if not active or seatPart == nil then
+				destroyActiveSession()
+				return
+			end
+			if registry == nil then
+				return
+			end
+			for _, vehicle in registry.getAll() do
+				if vehicle.rig.driveSeat == seatPart then
+					attachSessionForVehicle(vehicle)
+					return
+				end
+			end
+		end)
+	)
+end
 
 function Client.start()
 	if running then
 		return
 	end
 	running = true
+
+	local handle = VehicleRegistry.create()
+	handle.onAdded(bindVehicle)
+	handle.start()
+	registry = handle
+
+	local localPlayer = Players.LocalPlayer
+	if localPlayer ~= nil then
+		if localPlayer.Character ~= nil then
+			task.spawn(bindCharacter, localPlayer.Character)
+		end
+		table.insert(
+			characterConnections,
+			localPlayer.CharacterAdded:Connect(function(char)
+				bindCharacter(char)
+			end)
+		)
+		table.insert(
+			characterConnections,
+			localPlayer.CharacterRemoving:Connect(function()
+				destroyActiveSession()
+			end)
+		)
+	end
 end
 
 function Client.stop()
@@ -15,10 +173,38 @@ function Client.stop()
 		return
 	end
 	running = false
+	seatWatcherToken += 1
+	destroyActiveSession()
+
+	for _, conn in characterConnections do
+		conn:Disconnect()
+	end
+	table.clear(characterConnections)
+
+	for model, conn in seatConnections do
+		conn:Disconnect()
+		seatConnections[model] = nil
+	end
+
+	if registry ~= nil then
+		registry.stop()
+		registry = nil
+	end
 end
 
 function Client.isRunning(): boolean
 	return running
+end
+
+function Client.getActiveTelemetry(): TelemetrySnapshot?
+	if activeSession == nil then
+		return nil
+	end
+	return activeSession.getTelemetry()
+end
+
+function Client.getRegistry(): VehicleRegistry.RegistryHandle?
+	return registry
 end
 
 return table.freeze(Client)

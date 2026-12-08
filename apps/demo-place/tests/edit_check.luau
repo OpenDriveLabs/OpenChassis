@@ -1,5 +1,6 @@
 --!strict
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -22,9 +23,19 @@ assert(clientFolder:FindFirstChild("Bootstrap") ~= nil, "Missing client Bootstra
 
 local vehicles = Workspace:FindFirstChild("Vehicles")
 assert(vehicles ~= nil, "Missing Workspace.Vehicles")
+local demoCar = vehicles:FindFirstChild("DemoCar")
+assert(demoCar ~= nil, "Missing Workspace.Vehicles.DemoCar")
 assert(
-	vehicles:FindFirstChild("A-Chassis-1.7.2") ~= nil,
-	"Missing Workspace.Vehicles.A-Chassis-1.7.2"
+	CollectionService:HasTag(demoCar, "Vehicle"),
+	"DemoCar missing CollectionService 'Vehicle' tag"
 )
+assert(demoCar:GetAttribute("TuneId") == "Default", "DemoCar missing TuneId='Default' attribute")
+
+for _, descendant in demoCar:GetDescendants() do
+	assert(
+		not descendant:IsA("LuaSourceContainer"),
+		string.format("DemoCar must have zero scripts, found: %s", descendant:GetFullName())
+	)
+end
 
 return "edit_check ok"

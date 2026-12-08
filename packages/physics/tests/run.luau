@@ -28,6 +28,39 @@ Harness.test("Units: RPM <-> rad/s round-trip", function()
 	Harness.assertNear(Units.radPerSecToRpm(radPerSec), rpm, EPSILON, "radPerSecToRpm")
 end)
 
+Harness.test("Units: kg <-> RMU and Roblox force/torque/spring conversions", function()
+	local kg = 1440
+	local rmu = Units.kgToRmu(kg)
+	Harness.assertNear(rmu, kg / 21.952, EPSILON, "kgToRmu")
+	Harness.assertNear(Units.rmuToKg(rmu), kg, EPSILON, "rmuToKg")
+
+	local expectedForce = 100 * (1 / 21.952) * (1 / 0.28)
+	Harness.assertNear(
+		Units.newtonsToRobloxForce(100),
+		expectedForce,
+		EPSILON,
+		"newtonsToRobloxForce"
+	)
+	Harness.assertNear(
+		Units.nmToRobloxTorque(100),
+		expectedForce * (1 / 0.28),
+		EPSILON,
+		"nmToRobloxTorque"
+	)
+	Harness.assertNear(
+		Units.kgfMmToRobloxStiffness(10),
+		10 * 9806.65 / 21.952,
+		EPSILON,
+		"kgfMmToRobloxStiffness"
+	)
+	Harness.assertNear(
+		Units.thousandsKgSToRobloxDamping(3.9),
+		3900 / 21.952,
+		EPSILON,
+		"thousandsKgSToRobloxDamping"
+	)
+end)
+
 Harness.test("Units: deterministic fuzz round-trip (1,000 samples, zero NaN/Inf)", function()
 	local rng = Harness.createRng(20261208)
 	for i = 1, 1000 do
@@ -48,14 +81,14 @@ end)
 Harness.test("Version: SemVer parse, compare, and minCoreVersion checks", function()
 	local current = Version.parse(Version.STRING)
 	local prev = Version.parse("0.1.0")
-	local nextStable = Version.parse("0.2.0")
+	local nextStable = Version.parse("0.3.0")
 	Harness.assertTrue(current ~= nil, "current Version.STRING parses")
 	Harness.assertTrue(prev ~= nil and nextStable ~= nil, "reference versions parse")
 	if current ~= nil and prev ~= nil and nextStable ~= nil then
-		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.0-alpha.1 > 0.1.0")
-		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.0-alpha.1 < 0.2.0")
+		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.0 > 0.1.0")
+		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.0 < 0.3.0")
 	end
-	Harness.assertTrue(Version.satisfiesMinVersion("0.1.0"), "satisfies 0.1.0")
+	Harness.assertTrue(Version.satisfiesMinVersion("0.2.0"), "satisfies 0.2.0")
 	Harness.assertTrue(not Version.satisfiesMinVersion("1.0.0"), "does not satisfy 1.0.0")
 end)
 

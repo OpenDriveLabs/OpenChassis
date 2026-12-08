@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+- Authored verified Phase 1 research specification in `docs/specs/phase1-clean-car.md`.
+- Extended `packages/physics/src/Units.luau` with `KG_PER_RMU`, `RMU_PER_KG`, `GRAVITY_EARTH_MS2`, `LBFT_TO_NM`, Roblox force/torque/stiffness/damping conversions, and matching Lune unit tests.
+- Implemented typed `--!strict` vehicle tune schema and registry (`packages/core/src/Shared/TuneTypes.luau`, `Tunes/Default.luau`, `Tunes/init.luau`).
+- Implemented `packages/core/src/Shared/VehicleRig.luau` and `VehicleRegistry.luau` (`CollectionService` `"Vehicle"` tag, `"TuneId"` attribute validation, deterministic cleanup, and `DescendantAdded` streaming/replication retry).
+- Implemented decoupled server chassis initialization (`packages/core/src/Server/`: `WeldUtils.luau`, `SuspensionBuilder.luau`, `WheelRigBuilder.luau`, `ChassisInitializer.luau`, `Server/init.luau`).
+- Implemented decoupled DOD client driving runtime (`packages/core/src/Client/`: `DriveTypes.luau`, `DriveStateInit.luau`, `InputController.luau`, `SteeringController.luau`, `TransmissionController.luau`, `ClutchController.luau`, `EngineController.luau`, `PowertrainController.luau`, `DriveSession.luau`, `Client/init.luau`).
+- Added `scripts/build-demo-car.luau` to strip all scripts and RobloxScript-only `SourceAssetId` from `A-Chassis.1.7.2.rbxm` into zero-script `apps/demo-place/assets/DemoCar.rbxmx`.
+- Added `Phase1CleanCarCheck` scenario to `apps/demo-place/src/server/DriveBench.luau` and zero-script checks to `apps/demo-place/tests/edit_check.luau`.
+
+### Changed
+- Mounted `DemoCar.rbxmx` in `apps/demo-place/default.project.json` under `Workspace.Vehicles.DemoCar` (replacing inline-scripted `A-Chassis-1.7.2`).
+- Promoted package and runtime version from `0.2.0-alpha.1` to `0.2.0` (`packages/core/src/Shared/Version.luau`, `pesde.toml`), closing Phase 1.
+
 ## [0.2.0-alpha.1] - 2026-12-08
 
 ### Added
