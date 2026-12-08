@@ -1,8 +1,8 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.4.0` (Phase 3 — Basic Tires, Steering & Powertrain)
-- **Active Phase:** Phase 3 Completed — Ready for Phase 4 (`Simcade Physics Depth`)
-- **Target Next Milestone:** `v0.5.0` (Phase 4 — Simcade Physics Depth)
+- **Current Version:** `0.5.0` (Phase 4 — Simcade Physics Depth)
+- **Active Phase:** Phase 4 Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
+- **Target Next Milestone:** `v0.6.0` (Phase 5 — Smooth Multiplayer)
 
 ## Milestone Tracker
 
@@ -12,7 +12,7 @@
 | **Phase 1 — Clean Car via Umbilical** | `v0.2.0` -> `v0.2.1` | Completed | Verified spec (`phase1-clean-car.md`), `VehicleRegistry` (`CollectionService` `"Vehicle"` + `"TuneId"` + streaming retry), typed `--!strict` `Tune` schema, decoupled server/client runtime, zero-script `DemoCar.rbxmx`, infinite tiled Proving Ground + 5-maneuver Virtual Driver `DriveBench` (`v0.2.1`) |
 | **Phase 2 — Basic Shapecast Suspension** | `v0.3.0` | Completed | Verified spec (`shapecast-suspension.md`), pure SI `FixedTimestep` + `Suspension` solver in Lune (20/60/240 FPS), `Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual sync, `ContactTractionController`, Proving Ground `SuspensionBumps`/`SuspensionSlope` verified |
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Completed | Verified spec (`basic-tires-powertrain.md`), pure SI `Tire` + `Steering` (Ackermann) + `Powertrain` (3-point curve & 6-speed gearbox) in Lune (20/60/240 FPS), `VehicleDriveController` integration, legacy drive controllers removed |
-| **Phase 4 — Simcade Physics Depth** | `v0.5.0` | Planned | Spec + Pacejka Combined Slip, Load Sensitivity, wheel `ω`, Bump/Rebound, ARB, Camber/Ackermann, M/A/DCT + Turbo, `SurfaceMap`, ABS/TCS/ESC |
+| **Phase 4 — Simcade Physics Depth** | `v0.5.0` | Completed | Verified spec (`simcade-physics-depth.md`), pure SI `PacejkaTire` + Combined Slip + Load Sensitivity + wheel `ω`, `SurfaceMap` (6 compounds), `Suspension` ARB + Dynamic Camber, `ForcedInduction` (Turbo/Supercharger) + `DCT`, `Assists` (ABS/TCS/ESC/Launch), 15 `DriveBench` Proving Ground checks |
 | **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Planned | Spec + 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots, 100 ms playback buffer, `BulkMoveTo`, `CollisionMode` |
 | **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Planned | Spec + `Controls` -> IAS, `Sounds` -> Audio API, `PluginContext` SDK with controlled hooks & `minCoreVersion`, official plugins |
 | **Phase 7 — Public V1 Release** | `v1.0.0-rc.1` -> `v1.0.0` | Planned | Frozen public API, remove legacy `packages/achassis`, performance audit, public guides, `.rbxm`/`.rbxl` artifacts |
@@ -39,6 +39,13 @@
 - Extracted `PhysicsTuneTypes.luau` and `Tunes/DefaultPhysics.luau` and implemented `packages/core/src/Client/VehicleDriveController.luau`, removing legacy `ContactTractionController`, `EngineController`, `ClutchController`, `TransmissionController`, and `SteeringController`.
 - Added `Phase3TirePowertrainCheck` and verified all 13 `DriveBench` Proving Ground checks in headless Studio (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`, `SuspensionBumps`, `SuspensionSlope`).
 
+## Completed in Phase 4 (`v0.5.0`)
+- Authored verified specification in `docs/specs/simcade-physics-depth.md`.
+- Implemented pure SI `SurfaceMap`, `PacejkaTire` (Magic Formula `B, C, D, E`, Kamm combined slip, nonlinear load sensitivity, dynamic camber, semi-implicit wheel `ω`), `ForcedInduction` (Turbo spool + Supercharger), `PowertrainShift` (`Auto` / `DCT` / `Manual` + Launch Control), and `Assists` (ABS/TCS/ESC/Launch) plus `Suspension` ARB and dynamic camber (`--!strict --!native --!optimize 2`).
+- Added Lune unit, 20 / 60 / 240 FPS Simcade 4-corner invariance, and 5,000-iteration hot-path benchmark tests (`packages/physics/tests/SimcadePhysicsTests.luau`, 24/24 passing).
+- Integrated `Simcade` tune schema (`PhysicsTuneTypes.luau`, `Tunes/DefaultPhysics.luau`, `Tunes/Default.luau`), `SuspensionCornerInit.luau`, `SuspensionRuntime.luau` (ARB + `Wetness` attribute + visual camber), `CornerTractionStep.luau`, and `VehicleDriveController.luau`.
+- Added `Phase4SimcadeCheck` and `SurfaceGripComparison` (`DryStripPad` vs `IceStripPad`) and verified all 15 `DriveBench` Proving Ground checks in headless Studio (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`, `SuspensionBumps`, `SuspensionSlope`, `SurfaceGripComparison`).
+
 ## Next Actions
-1. Begin Phase 4 (`v0.5.0`): research & author `docs/specs/simcade-physics-depth.md` covering Simplified Pacejka (`B, C, D, E`), Combined Slip (Kamm ellipse), Load Sensitivity, wheel rotational inertia (`ω`), ARB, dynamic Camber, Turbo/Supercharger, `SurfaceMap`, and ABS/TCS/ESC.
-2. Extend `packages/physics` and `VehicleDriveController` with wheel `ω` integration, multi-surface grip, and stability assists.
+1. Begin Phase 5 (`v0.6.0`): research & author `docs/specs/snapshot-replication.md` covering 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots (`workspace:GetServerTimeNow()`), 100 ms playback buffer, `PreRender` `BulkMoveTo` interpolation, and `CollisionMode`.
+2. Implement `packages/core` network codecs and remote vehicle interpolator.

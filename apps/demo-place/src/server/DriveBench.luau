@@ -24,6 +24,7 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	SuspensionDrop = DriveManeuvers.suspensionDrop,
 	SuspensionBumps = DriveManeuvers.suspensionBumps,
 	SuspensionSlope = DriveManeuvers.suspensionSlope,
+	SurfaceGripComparison = DriveManeuvers.surfaceGripComparison,
 }
 
 function DriveBench.tryRun()

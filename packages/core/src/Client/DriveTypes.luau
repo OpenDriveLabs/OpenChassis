@@ -60,6 +60,8 @@ export type DriveState = {
 
 	powertrain: Physics.PowertrainState,
 	powertrainOut: Physics.PowertrainOutput,
+	assistsOut: Physics.AssistsOutput,
+	boostBar: number,
 	input: InputState,
 }
 

@@ -185,4 +185,27 @@ function Suspension.solveCorner(
 	return out
 end
 
+function Suspension.computeArbForceN(
+	leftCompressionMeters: number,
+	rightCompressionMeters: number,
+	arbStiffnessNm: number
+): number
+	if arbStiffnessNm <= 0 then
+		return 0
+	end
+	return arbStiffnessNm * (leftCompressionMeters - rightCompressionMeters)
+end
+
+function Suspension.computeDynamicCamberRad(
+	staticCamberDeg: number,
+	camberGainDegPerM: number,
+	compressionMeters: number,
+	staticSagMeters: number,
+	isLeftWheel: boolean
+): number
+	local camberDeg = staticCamberDeg + camberGainDegPerM * (compressionMeters - staticSagMeters)
+	local camberRad = math.rad(camberDeg)
+	return if isLeftWheel then -camberRad else camberRad
+end
+
 return table.freeze(Suspension)

@@ -19,6 +19,7 @@ export type ShapecastSuspensionTune = PhysicsTuneTypes.ShapecastSuspensionTune
 export type BasicTireTune = PhysicsTuneTypes.BasicTireTune
 export type BasicSteeringTune = PhysicsTuneTypes.BasicSteeringTune
 export type BasicPowertrainTune = PhysicsTuneTypes.BasicPowertrainTune
+export type SimcadeTune = PhysicsTuneTypes.SimcadeTune
 
 export type TunePeripherals = {
 	MSteerWidth: number,
@@ -123,6 +124,7 @@ export type VehicleTune = {
 	BasicTire: BasicTireTune,
 	BasicSteering: BasicSteeringTune,
 	BasicPowertrain: BasicPowertrainTune,
+	Simcade: SimcadeTune,
 	SteeringType: SteeringType,
 	SteerRatio: number,
 	LockToLock: number,

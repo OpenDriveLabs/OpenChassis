@@ -205,6 +205,8 @@ local function buildSkidpadAndMaterials(track: Folder, pads: Folder)
 			def.wetness
 		)
 	end
+	createSpawnPad(pads, "DryStripPad", Vector3.new(72, 0.06, -15), 0)
+	createSpawnPad(pads, "IceStripPad", Vector3.new(105, 0.06, -15), 0)
 end
 
 function TestTrackBuilder.computePadCFrame(

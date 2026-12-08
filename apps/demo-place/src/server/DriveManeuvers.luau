@@ -211,4 +211,33 @@ function DriveManeuvers.suspensionSlope(car: Model, bridge: DriverBridge): Maneu
 	)
 end
 
+function DriveManeuvers.surfaceGripComparison(car: Model, bridge: DriverBridge): ManeuverResult
+	settleOnPad(car, bridge, "DryStripPad", 0)
+	bridge.setInput(1, 0, 0, false)
+	local dryM = TelemetryRecorder.recordManeuver(car, 2.0, SAMPLE_HZ, bridge.readTelemetry)
+
+	settleOnPad(car, bridge, "IceStripPad", 0)
+	bridge.setInput(1, 0, 0, false)
+	local iceM = TelemetryRecorder.recordManeuver(car, 2.0, SAMPLE_HZ, bridge.readTelemetry)
+	bridge.clearInput()
+
+	local minUpY = math.min(dryM.minUpY, iceM.minUpY)
+	local passed = dryM.peakSpeedKmh > iceM.peakSpeedKmh + 5
+		and dryM.distanceMeters > iceM.distanceMeters
+		and minUpY > 0.95
+	return makeResult(
+		"SurfaceGripComparison",
+		passed,
+		string.format(
+			"dryPeak=%.1fkm/h (%.1fm) vs icePeak=%.1fkm/h (%.1fm) minUpY=%.3f",
+			dryM.peakSpeedKmh,
+			dryM.distanceMeters,
+			iceM.peakSpeedKmh,
+			iceM.distanceMeters,
+			minUpY
+		),
+		{ dry = dryM, ice = iceM }
+	)
+end
+
 return table.freeze(DriveManeuvers)

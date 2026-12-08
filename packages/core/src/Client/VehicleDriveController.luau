@@ -4,11 +4,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
+local Assists = Physics.Assists
 local Powertrain = Physics.Powertrain
 local Steering = Physics.Steering
-local Tire = Physics.Tire
 local Units = Physics.Units
 
+local CornerTractionStep = require("./CornerTractionStep")
 local DriveTypes = require("./DriveTypes")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
@@ -19,24 +20,30 @@ type SuspensionState = SuspensionRuntime.SuspensionState
 
 local VehicleDriveController = {}
 
-local tireInput: Physics.TireCornerInput = {
-	grounded = false,
-	normalForceN = 0,
-	cornerMassKg = 0,
-	wheelRadiusMeters = 0,
-	vLongMs = 0,
-	vLatMs = 0,
-	driveTorqueNm = 0,
-	brakeTorqueNm = 0,
-}
+local cornerGrounded = table.create(8, false)
+local cornerIsFront = table.create(8, false)
+local cornerIsLeft = table.create(8, false)
+local cornerDriven = table.create(8, false)
+local cornerSlipRatio = table.create(8, 0)
 
-local tireOut: Physics.TireCornerOutput = {
-	fxN = 0,
-	fyN = 0,
-	impulseLongNs = 0,
-	impulseLatNs = 0,
-	slipAngleRad = 0,
-	gripUtilization = 0,
+local assistsInput: Physics.AssistsInput = {
+	speedMs = 0,
+	forwardSpeedMs = 0,
+	yawRateRadSec = 0,
+	steerAngleRad = 0,
+	wheelbaseMeters = 2.6,
+	throttleInput = 0,
+	brakeInput = 0,
+	gear = 1,
+	absOverrideEnabled = true,
+	tcsOverrideEnabled = true,
+	escOverrideEnabled = true,
+	cornerCount = 0,
+	cornerGrounded = cornerGrounded,
+	cornerIsFront = cornerIsFront,
+	cornerIsLeft = cornerIsLeft,
+	cornerDriven = cornerDriven,
+	cornerSlipRatio = cornerSlipRatio,
 }
 
 local ptInput: Physics.PowertrainInput = {
@@ -45,6 +52,10 @@ local ptInput: Physics.PowertrainInput = {
 	forwardSpeedMs = 0,
 	driveWheelAvgRadSec = 0,
 	autoMode = true,
+	transMode = "Auto",
+	torqueMultiplier = 1,
+	launchControlActive = false,
+	launchRpm = 4200,
 	pBrake = false,
 	clutchHeld = false,
 	shiftUpQueued = false,
@@ -125,51 +136,60 @@ function VehicleDriveController.step(
 	end
 
 	local chassisCf = weightBrick.CFrame
-	local chassisUp = chassisCf.UpVector
 	local chassisLook = chassisCf.LookVector
 	local vChassisMs = weightBrick.AssemblyLinearVelocity * Units.METERS_PER_STUD
 	local forwardSpeedMs = vChassisMs:Dot(chassisLook)
 	local speedMs = vChassisMs.Magnitude
 
-	local speedSum = 0
-	local wheelCount = 0
 	local driveSum = 0
 	local driveCount = 0
-	local maxSpin = 0
-
-	for _, corner in susState.corners do
-		wheelCount += 1
-		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-		local wheelWorld = mountWorld - chassisUp * Units.metersToStuds(corner.currTravelMeters)
-		local vWheelMs = weightBrick:GetVelocityAtPosition(wheelWorld) * Units.METERS_PER_STUD
-		local vWheelLong = vWheelMs:Dot(chassisLook)
-		local radiusM = math.max(corner.wheelRadiusMeters, 0.05)
-		local signedAngSpeed = vWheelLong / radiusM
-		local absAngSpeed = math.abs(signedAngSpeed)
-
-		corner.spinAngleRad = (corner.spinAngleRad + signedAngSpeed * dt) % Units.TWO_PI
-		speedSum += math.abs(vWheelLong)
+	local count = #susState.corners
+	for i, corner in susState.corners do
+		cornerGrounded[i] = corner.output.grounded and corner.output.normalForceN > 0
+		cornerIsFront[i] = corner.isFront
+		cornerIsLeft[i] = corner.isLeft
+		cornerDriven[i] = corner.driven
+		cornerSlipRatio[i] = corner.slipRatio
 		if corner.driven then
-			driveSum += absAngSpeed
+			driveSum += math.abs(corner.wheelOmegaRadSec)
 			driveCount += 1
-			if absAngSpeed > maxSpin then
-				maxSpin = absAngSpeed
-			end
 		end
 	end
 
 	local driveWheelAvgRadSec = if driveCount > 0 then driveSum / driveCount else 0
-	state.driveWheelSpeed = driveWheelAvgRadSec
-	state.avgWheelSpeed = if wheelCount > 0 then speedSum / wheelCount else 0
-	state.maxWheelSpin = maxSpin
-
 	local centerSteerRad = stepSteering(state, tune, susState, speedMs, dt)
 
+	assistsInput.speedMs = speedMs
+	assistsInput.forwardSpeedMs = forwardSpeedMs
+	assistsInput.yawRateRadSec = -weightBrick.AssemblyAngularVelocity.Y
+	assistsInput.steerAngleRad = centerSteerRad
+	assistsInput.wheelbaseMeters = state.wheelbaseMeters
+	assistsInput.throttleInput = state.input.rawThrottle
+	assistsInput.brakeInput = state.input.rawBrake
+	assistsInput.gear = state.powertrain.gear
+	assistsInput.absOverrideEnabled = state.absEnabled
+	assistsInput.tcsOverrideEnabled = state.tcsEnabled
+	assistsInput.escOverrideEnabled = state.escEnabled
+	assistsInput.cornerCount = count
+	Assists.evaluateInto(tune.Simcade.assists, assistsInput, state.assistsOut)
+
+	state.absActive = state.assistsOut.absActive
+	state.tcsActive = state.assistsOut.tcsActive
+	state.escActive = state.assistsOut.escActive
+
+	local ptMode: Physics.TransmissionMode = if state.transMode == "Semi"
+		then "DCT"
+		elseif state.transMode == "Manual" then "Manual"
+		else "Auto"
 	ptInput.rawThrottle = state.input.rawThrottle
 	ptInput.rawBrake = state.input.rawBrake
 	ptInput.forwardSpeedMs = forwardSpeedMs
 	ptInput.driveWheelAvgRadSec = driveWheelAvgRadSec
-	ptInput.autoMode = state.transMode == "Auto"
+	ptInput.autoMode = ptMode ~= "Manual"
+	ptInput.transMode = ptMode
+	ptInput.torqueMultiplier = state.assistsOut.throttleScale
+	ptInput.launchControlActive = state.assistsOut.launchActive
+	ptInput.launchRpm = tune.Simcade.assists.launchRpm
 	ptInput.pBrake = state.pBrake
 	ptInput.clutchHeld = state.input.clutchHeld or state.clutchPressing
 	ptInput.shiftUpQueued = state.input.shiftUpQueued
@@ -189,74 +209,14 @@ function VehicleDriveController.step(
 	state.currentRatio = ptOut.currentRatio
 	state.torqueTotal = ptOut.engineTorqueNm
 	state.outTorque = ptOut.wheelDriveTorqueNm
-	state.tcsActive = false
-	state.absActive = false
-	state.escActive = false
+	state.boostBar = ptOut.boostBar
 
 	if math.abs(ptOut.aeroDragN) > 1e-4 then
 		local aeroImpulse = chassisLook * (ptOut.aeroDragN * dt * Units.FORCE_N_TO_ROBLOX)
 		weightBrick:ApplyImpulseAtPosition(aeroImpulse, chassisCf.Position)
 	end
 
-	local effectiveDriveBias = if tune.Config == "FWD"
-		then 0
-		elseif tune.Config == "RWD" then 1
-		else math.clamp(tune.BasicPowertrain.driveBias, 0, 1)
-	local brakeBias = math.clamp(tune.BasicPowertrain.brakeBias, 0, 1)
-	local pBrakeBias = math.clamp(tune.BasicPowertrain.pBrakeBias, 0, 1)
-	local frontCount = math.max(susState.frontCount, 1)
-	local rearCount = math.max(susState.rearCount, 1)
-
-	for _, corner in susState.corners do
-		if not corner.output.grounded or corner.output.normalForceN <= 0 then
-			continue
-		end
-
-		local normal = corner.contactNormal
-		local baseForward = (chassisCf * CFrame.Angles(0, -corner.steerAngleRad, 0)).LookVector
-		local wForward = baseForward - normal * baseForward:Dot(normal)
-		if wForward.Magnitude < 1e-4 then
-			continue
-		end
-		wForward = wForward.Unit
-		local wRight = wForward:Cross(normal)
-		if wRight.Magnitude < 1e-4 then
-			continue
-		end
-		wRight = wRight.Unit
-
-		local vContactMs = weightBrick:GetVelocityAtPosition(corner.contactPos)
-			* Units.METERS_PER_STUD
-		local axleCount = if corner.isFront then frontCount else rearCount
-		local axleShare = if corner.isFront then (1 - effectiveDriveBias) else effectiveDriveBias
-
-		local cornerDriveNm = if corner.driven
-			then (ptOut.wheelDriveTorqueNm * axleShare) / axleCount
-			else 0
-		local serviceBrakeShare = if corner.isFront then brakeBias else (1 - brakeBias)
-		local pBrakeShare = if corner.isFront then pBrakeBias else (1 - pBrakeBias)
-		local engineBrakeShare = if corner.driven then axleShare / axleCount else 0
-		local cornerBrakeNm = (ptOut.serviceBrakeTorqueNm * serviceBrakeShare) / axleCount
-			+ (ptOut.pBrakeTorqueNm * pBrakeShare) / axleCount
-			+ ptOut.engineBrakeTorqueNm * engineBrakeShare
-
-		tireInput.grounded = true
-		tireInput.normalForceN = corner.output.normalForceN
-		tireInput.cornerMassKg = corner.calibration.cornerMassKg
-		tireInput.wheelRadiusMeters = corner.wheelRadiusMeters
-		tireInput.vLongMs = vContactMs:Dot(wForward)
-		tireInput.vLatMs = vContactMs:Dot(wRight)
-		tireInput.driveTorqueNm = cornerDriveNm
-		tireInput.brakeTorqueNm = cornerBrakeNm
-
-		Tire.solveCornerInto(tune.BasicTire, tireInput, dt, tireOut)
-
-		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-		local wheelWorld = mountWorld - chassisUp * Units.metersToStuds(corner.currTravelMeters)
-		local horizImpulse = (wForward * tireOut.impulseLongNs + wRight * tireOut.impulseLatNs)
-			* Units.FORCE_N_TO_ROBLOX
-		weightBrick:ApplyImpulseAtPosition(horizImpulse, wheelWorld)
-	end
+	CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt)
 
 	return centerSteerRad
 end

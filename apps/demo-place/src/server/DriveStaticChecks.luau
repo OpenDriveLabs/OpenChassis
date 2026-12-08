@@ -9,6 +9,7 @@ local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local Units = Physics.Units
 
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
+local DrivePhaseChecks = require(script.Parent.DrivePhaseChecks)
 
 local Profiler = OpenChassisCore.Profiler
 
@@ -21,6 +22,8 @@ local EXPECTED_PADS = {
 	"StraightPad",
 	"BumpPad",
 	"SkidpadPad",
+	"DryStripPad",
+	"IceStripPad",
 }
 
 local function fail(name: string, details: string): ScenarioResult
@@ -283,5 +286,6 @@ return table.freeze({
 	Phase1CleanCarCheck = runPhase1CleanCarCheck,
 	Phase2ShapecastCheck = runPhase2ShapecastCheck,
 	Phase3TirePowertrainCheck = runPhase3TirePowertrainCheck,
+	Phase4SimcadeCheck = DrivePhaseChecks.Phase4SimcadeCheck,
 	ProfilerSanity = runProfilerSanity,
 })

@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
+local Assists = Physics.Assists
 local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
@@ -115,6 +116,8 @@ function DriveStateInit.createState(
 		flipResetClock = os.clock(),
 		powertrain = ptState,
 		powertrainOut = ptOut,
+		assistsOut = Assists.createOutput(#corners),
+		boostBar = 0,
 		input = {
 			rawThrottle = 0,
 			rawBrake = 0,

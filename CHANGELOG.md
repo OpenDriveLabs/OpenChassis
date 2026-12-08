@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+### Added
+- Authored verified Phase 4 research specification in `docs/specs/simcade-physics-depth.md`.
+- Implemented pure SI `SurfaceMap` (`packages/physics/src/SurfaceMap.luau`), `PacejkaTire` (`packages/physics/src/PacejkaTire.luau`), `ForcedInduction` (`packages/physics/src/ForcedInduction.luau`), `PowertrainShift` (`packages/physics/src/PowertrainShift.luau`), and `Assists` (`packages/physics/src/Assists.luau`) modules (`--!strict --!native --!optimize 2`) exported via `packages/physics/src/init.luau`.
+- Extended `Suspension.luau` with `computeArbForceN` and `computeDynamicCamberRad`, and extended `PowertrainTypes.luau` / `Powertrain.luau` with `DCT` shifting, forced induction boost, Launch Control RPM hold, and external `torqueMultiplier`.
+- Added Lune unit, 20 / 60 / 240 FPS Simcade invariance, and 5,000-iteration hot-path benchmark tests (`packages/physics/tests/SimcadePhysicsTests.luau`).
+- Extracted `SuspensionCornerInit.luau` and `CornerTractionStep.luau` to keep all micro-modules `<= 300 lines`, and added `Simcade` tune defaults (`PhysicsTuneTypes.luau`, `Tunes/DefaultPhysics.luau`, `Tunes/Default.luau`).
+- Added `DryStripPad`/`IceStripPad` (`TestTrackBuilder.luau`), `DrivePhaseChecks.luau` (`Phase4SimcadeCheck`), and `SurfaceGripComparison` maneuver (`DriveManeuvers.luau`, `DriveBench.luau`).
+
+### Changed
+- Upgraded `SuspensionRuntime.luau` with front/rear Anti-Roll Bar load transfer, `Wetness` attribute sampling, and dynamic camber (`Motor6D.C0`), and upgraded `VehicleDriveController.luau`, `DriveTypes.luau`, `DriveStateInit.luau`, and `DriveSession.luau` to integrate real wheel `ω`, Pacejka tires, Turbo boost, and ABS/TCS/ESC/Launch Control.
+- Bumped package and runtime version to `0.5.0` (`packages/core/src/Shared/Version.luau`, `pesde.toml`), closing Phase 4.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added

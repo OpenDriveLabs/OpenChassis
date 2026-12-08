@@ -312,6 +312,125 @@
 					"totalMemoryMb": 2352.41
 				}
 			}
+		},
+		{
+			"version": "0.5.0",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 24,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00010,
+					"p95Ms": 0.00010,
+					"maxMs": 0.00040,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00071,
+					"p95Ms": 0.00100,
+					"maxMs": 0.03630,
+					"gcDeltaKb": 0.0
+				},
+				"TirePowertrain4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00175,
+					"p95Ms": 0.00170,
+					"maxMs": 0.08100,
+					"gcDeltaKb": 0.0
+				},
+				"Simcade4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00456,
+					"p95Ms": 0.00480,
+					"maxMs": 0.03970,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"Phase3TirePowertrainCheck",
+					"Phase4SimcadeCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"SurfaceGripComparison",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"RestStability": {
+						"distanceMeters": 0.077,
+						"peakSpeedKmh": 1.49,
+						"minUpY": 1.0
+					},
+					"StraightAcceleration": {
+						"peakSpeedKmh": 96.12,
+						"distanceMeters": 49.31,
+						"peakRpm": 6916,
+						"maxGear": 2,
+						"peakLongG": 1.66
+					},
+					"StepSteerLeftRight": {
+						"leftYawDeltaDeg": -38.11,
+						"rightYawDeltaDeg": 83.05,
+						"peakLatG": 2.08,
+						"peakSteerDeg": 23.77
+					},
+					"BrakeAndReverse": {
+						"accelPeakKmh": 56.08,
+						"minForwardSpeedKmh": -14.36,
+						"peakDecelG": 1.84
+					},
+					"SuspensionDrop": {
+						"settledY": 0.394,
+						"finalVerticalVelMs": 0.062,
+						"minUpY": 1.0
+					},
+					"SuspensionBumps": {
+						"distanceMeters": 31.16,
+						"peakSpeedKmh": 62.03,
+						"minUpY": 0.998
+					},
+					"SuspensionSlope": {
+						"climbMeters": 7.55,
+						"peakSpeedKmh": 84.02,
+						"minUpY": 0.949
+					},
+					"SurfaceGripComparison": {
+						"dryPeakKmh": 56.15,
+						"dryDistanceMeters": 16.14,
+						"icePeakKmh": 12.91,
+						"iceDistanceMeters": 4.87,
+						"minUpY": 1.0
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000383,
+						"p50Ms": 0.000300,
+						"p95Ms": 0.000500,
+						"p99Ms": 0.001800,
+						"maxMs": 0.004000
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 105,
+					"movingPrimitivesCount": 29,
+					"gcInfoKb": 1052,
+					"totalMemoryMb": 2397.14
+				}
+			}
 		}
 	]
 }

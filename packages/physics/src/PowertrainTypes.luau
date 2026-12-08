@@ -2,6 +2,10 @@
 --!native
 --!optimize 2
 
+local ForcedInduction = require("./ForcedInduction")
+
+export type TransmissionMode = "Auto" | "DCT" | "Manual"
+
 export type BasicPowertrainTune = {
 	idleRpm: number,
 	peakTorqueRpm: number,
@@ -31,6 +35,9 @@ export type BasicPowertrainTune = {
 	throttleFallRate: number,
 	brakeRiseRate: number,
 	brakeFallRate: number,
+	dctShiftDurationSec: number?,
+	dctTorqueRetention: number?,
+	forcedInduction: ForcedInduction.ForcedInductionTune?,
 }
 
 export type PowertrainState = {
@@ -47,6 +54,7 @@ export type PowertrainState = {
 	torqueNm: number,
 	currentRatio: number,
 	clutchEngage: number,
+	forcedInduction: ForcedInduction.ForcedInductionState,
 }
 
 export type PowertrainInput = {
@@ -60,6 +68,10 @@ export type PowertrainInput = {
 	shiftUpQueued: boolean,
 	shiftDownQueued: boolean,
 	isOn: boolean,
+	transMode: TransmissionMode?,
+	torqueMultiplier: number?,
+	launchControlActive: boolean?,
+	launchRpm: number?,
 }
 
 export type PowertrainOutput = {
@@ -75,6 +87,7 @@ export type PowertrainOutput = {
 	throttleOut: number,
 	brakeOut: number,
 	currentRatio: number,
+	boostBar: number,
 }
 
 return table.freeze({})

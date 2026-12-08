@@ -172,6 +172,10 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			state.currentRatio = state.powertrain.currentRatio
 			state.torqueTotal = state.powertrain.torqueNm
 			state.outTorque = 0
+			state.boostBar = 0
+			state.absActive = false
+			state.tcsActive = false
+			state.escActive = false
 			state.velocity = Vector3.zero
 			state.oldVelocity = Vector3.zero
 			state.acceleration = Vector3.zero

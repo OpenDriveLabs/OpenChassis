@@ -70,6 +70,7 @@ local Default: VehicleTune = {
 	BasicTire = DefaultPhysics.BasicTire,
 	BasicSteering = DefaultPhysics.BasicSteering,
 	BasicPowertrain = DefaultPhysics.BasicPowertrain,
+	Simcade = DefaultPhysics.Simcade,
 
 	SteeringType = "Auto",
 	SteerRatio = 18,
