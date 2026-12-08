@@ -31,6 +31,7 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	HighDropNoPenetration = DriveStabilityManeuvers.highDropNoPenetration,
 	HighSpeedWallImpact = DriveStabilityManeuvers.highSpeedWallImpact,
 	ObstacleCurbCheck = DriveStabilityManeuvers.obstacleCurbCheck,
+	ObstacleCoastNoBoost = DriveStabilityManeuvers.obstacleCoastNoBoost,
 }
 
 function DriveBench.tryRun()

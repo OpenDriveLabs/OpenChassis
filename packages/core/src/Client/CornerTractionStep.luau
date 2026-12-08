@@ -102,7 +102,9 @@ function CornerTractionStep.stepCorners(
 		local vLatMs = 0
 
 		if grounded then
-			local normal = corner.contactNormal
+			local normal = if corner.contactNormal:Dot(chassisUp) >= 0.80
+				then corner.contactNormal
+				else chassisUp
 			local baseForward = (chassisCf * CFrame.Angles(0, -corner.steerAngleRad, 0)).LookVector
 			local projForward = baseForward - normal * baseForward:Dot(normal)
 			if projForward.Magnitude >= 1e-4 then

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-08
+
+### Added
+- Added `ObstacleCoastNoBoost` energy-conservation scenario in `apps/demo-place/src/server/DriveStabilityManeuvers.luau` and `DriveBench.luau` verifying coasting over `BumpField` does not inject obstacle speed boosts (`gain <= 2.0 km/h`).
+- Added steep-edge rejection (`dotUp = 0.25`) and `45°` attenuation tests in `packages/physics/tests/SuspensionTests.luau`.
+
+### Changed
+- Raised `MIN_SURFACE_NORMAL_DOT_UP` to `0.35` and scaled unilateral normal force by `surfaceNormalDotUp` in `packages/physics/src/Suspension.luau`.
+- Projected `compressionVelocityMs` along chassis `UpVector`, computed `surfaceNormalDotUp` relative to `up`, and applied suspension impulses strictly along `up` at `mountWorld` in `packages/core/src/Shared/SuspensionRuntime.luau` (eliminating horizontal catapult impulses off bump/curb edges).
+- Added tire contact-normal fallback to `chassisUp` when `contactNormal:Dot(chassisUp) < 0.80` in `packages/core/src/Client/CornerTractionStep.luau`.
+- Updated `docs/specs/collision-stability-auditor.md`, `docs/learnings/0001-shapecast-collision-and-handover.md`, `docs/benchmarks/baselines.json`, and bumped version to `0.5.2` (`Version.luau`, `pesde.toml`).
+
 ## [0.5.1] - 2026-12-08
 
 ### Added

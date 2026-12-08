@@ -46,7 +46,7 @@ export type CornerOutput = {
 }
 
 local TWO_PI = Units.TWO_PI
-local MIN_SURFACE_NORMAL_DOT_UP = 0.1
+local MIN_SURFACE_NORMAL_DOT_UP = 0.35
 
 local Suspension = {}
 
@@ -159,7 +159,8 @@ function Suspension.solveCornerInto(
 	local expFactor = 1 - math.exp(-exponent)
 	local damperForceN = (cal.cornerMassKg / dt) * expFactor * compVel
 
-	local normalForceN = math.max(0, springForceN + bumpStopForceN + damperForceN)
+	local normalScale = math.clamp(input.surfaceNormalDotUp, 0, 1)
+	local normalForceN = math.max(0, springForceN + bumpStopForceN + damperForceN) * normalScale
 
 	out.grounded = true
 	out.bottomedOut = bottomedOut

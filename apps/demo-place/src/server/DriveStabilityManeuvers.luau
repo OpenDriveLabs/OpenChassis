@@ -1,5 +1,9 @@
 --!strict
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
+
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
 local PhysicsAuditor = require(script.Parent.PhysicsAuditor)
 local TestTrackBuilder = require(script.Parent.TestTrackBuilder)
@@ -205,6 +209,51 @@ function DriveStabilityManeuvers.obstacleCurbCheck(car: Model, bridge: DriverBri
 			report.maxGroundPenetrationM,
 			report.minUpY,
 			report.maxWheelJitterMm
+		),
+		report
+	)
+end
+
+function DriveStabilityManeuvers.obstacleCoastNoBoost(
+	car: Model,
+	bridge: DriverBridge
+): ScenarioResult
+	placeAndSettle(car, bridge, "BumpPad", 0)
+	bridge.setInput(0.75, 0, 0, false)
+	task.wait(2.2)
+	bridge.setInput(0, 0, 0, false)
+	task.wait(0.15)
+
+	local body = car:FindFirstChild("Body")
+	local weightInst = if body ~= nil then body:FindFirstChild("#Weight") else nil
+	local refPart = if weightInst ~= nil and weightInst:IsA("BasePart")
+		then weightInst
+		else car:FindFirstChild("DriveSeat") :: BasePart
+	local entrySpeedKmh =
+		Units.msToKmh(Units.studsToMeters(refPart.AssemblyLinearVelocity.Magnitude))
+
+	local stopAudit = PhysicsAuditor.start(car)
+	task.wait(2.5)
+	bridge.clearInput()
+	local report = stopAudit()
+
+	local speedGainKmh = report.maxSpeedKmh - entrySpeedKmh
+	local passed = not report.nanDetected
+		and entrySpeedKmh > 20
+		and report.maxMoveMeters > 10
+		and speedGainKmh <= 2.0
+		and report.minUpY > 0.90
+
+	return makeResult(
+		"ObstacleCoastNoBoost",
+		passed,
+		string.format(
+			"entry=%.1fkm/h peak=%.1fkm/h gain=%.2fkm/h dist=%.1fm minUpY=%.3f",
+			entrySpeedKmh,
+			report.maxSpeedKmh,
+			speedGainKmh,
+			report.maxMoveMeters,
+			report.minUpY
 		),
 		report
 	)

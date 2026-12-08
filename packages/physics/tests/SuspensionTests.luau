@@ -139,14 +139,25 @@ local function register(Harness: any)
 			)
 			Harness.assertTrue(reb.normalForceN >= 0, "unilateral rebound clamp")
 
-			-- Steep surface: ignored when normalDotUp <= 0.1
+			-- Steep surface: ignored when normalDotUp <= 0.35, attenuated at 45 deg
 			local wall = Suspension.solveCorner(
 				cal,
 				DEFAULT_CORNER_TUNE,
-				makeInput(true, eqHit, 0, 0.05),
+				makeInput(true, eqHit, 0, 0.25),
 				dt
 			)
 			Harness.assertEqual(wall.normalForceN, 0, "steep wall zero normal force")
+
+			local edge45 = Suspension.solveCorner(
+				cal,
+				DEFAULT_CORNER_TUNE,
+				makeInput(true, eqHit, 0, 0.7071),
+				dt
+			)
+			Harness.assertTrue(
+				edge45.normalForceN < eq.normalForceN * 0.75,
+				"45 deg edge normal attenuates suspension force"
+			)
 
 			-- Deep compression & bottomedOut flag
 			local deepHit = DEFAULT_CORNER_TUNE.restLengthMeters * 0.05

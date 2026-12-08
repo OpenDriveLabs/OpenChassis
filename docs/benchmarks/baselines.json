@@ -536,6 +536,113 @@
 					"totalMemoryMb": 2822.43
 				}
 			}
+		},
+		{
+			"version": "0.5.2",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 24,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00012,
+					"p95Ms": 0.00020,
+					"maxMs": 0.01130,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00065,
+					"p95Ms": 0.00070,
+					"maxMs": 0.03040,
+					"gcDeltaKb": 0.0
+				},
+				"TirePowertrain4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00168,
+					"p95Ms": 0.00170,
+					"maxMs": 0.06500,
+					"gcDeltaKb": 0.0
+				},
+				"Simcade4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00479,
+					"p95Ms": 0.00770,
+					"maxMs": 0.04390,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"Phase3TirePowertrainCheck",
+					"Phase4SimcadeCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"SurfaceGripComparison",
+					"SeatEntryStability",
+					"WheelJitterCheck",
+					"HighDropNoPenetration",
+					"HighSpeedWallImpact",
+					"ObstacleCurbCheck",
+					"ObstacleCoastNoBoost",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"SuspensionBumps": {
+						"distanceMeters": 33.7,
+						"peakSpeedKmh": 74.1,
+						"minUpY": 1.0
+					},
+					"SuspensionSlope": {
+						"climbMeters": 7.81,
+						"peakSpeedKmh": 74.6,
+						"minUpY": 0.961
+					},
+					"HighDropNoPenetration": {
+						"maxGroundPenetrationM": 0.000,
+						"minUpY": 1.0,
+						"finalVerticalVelMs": 0.086
+					},
+					"ObstacleCurbCheck": {
+						"distanceMeters": 29.9,
+						"maxGroundPenetrationM": 0.000,
+						"minUpY": 1.0
+					},
+					"ObstacleCoastNoBoost": {
+						"entrySpeedKmh": 29.3,
+						"peakSpeedKmh": 30.8,
+						"speedGainKmh": 1.49,
+						"distanceMeters": 20.2,
+						"minUpY": 0.999
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000259,
+						"p50Ms": 0.000200,
+						"p95Ms": 0.000300,
+						"p99Ms": 0.000400,
+						"maxMs": 0.003000
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 109,
+					"movingPrimitivesCount": 30,
+					"gcInfoKb": 1286,
+					"totalMemoryMb": 2868.01
+				}
+			}
 		}
 	]
 }

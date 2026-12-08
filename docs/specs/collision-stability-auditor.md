@@ -1,6 +1,6 @@
 # Spec: Hotfix v0.5.1 — Collision Hull, Seat-Entry Stability, Wheel Jitter Fix & PhysicsAuditor
 
-- **Phase / Target Version:** `v0.5.1` — Stability & Collision Hotfix (between Phase 4 and Phase 5)
+- **Phase / Target Version:** `v0.5.1` -> `v0.5.2` — Stability & Collision Hotfix (between Phase 4 and Phase 5)
 - **Status:** Verified
 - **Owner:** OpenDriveLabs
 
@@ -10,9 +10,9 @@ Resolve three Studio-observed physical bugs — (1) seat-entry impulse/jump, (2)
 Included in `v0.5.1`:
 - **`CollisionHullBuilder` (`packages/core/src/Server/CollisionHullBuilder.luau`):** Builds a frictionless `#CollisionHull` welded to `DriveSeat` with ground clearance above the lowest wheel bottom, and sets `CanCollide = false` on loose visual `Body`/`Misc` parts.
 - **Zero-Impulse Seat Entry (`ChassisInitializer.luau`, `Client/init.luau`, `DriveSession.luau`):** `NoCollisionConstraint` between `#CollisionHull` and occupant character parts, synchronous `DriveSession` attachment when initialized, initial `Spherecast` sync (`SuspensionRuntime.syncInitial`), and `0.25 s` entry rest-damping grace window.
-- **Elevated `Spherecast` & Hard Bottom-Out (`Suspension.luau`, `SuspensionRuntime.luau`, `DefaultPhysics.luau`):** `CastStartMarginMeters = 0.55`, `bottomedOut` flag with energy-capped stop impulse in `Suspension.solveCornerInto`, and exponential `PreRender` visual travel smoothing (`SuspensionRuntime.updateVisualWheels`).
+- **Elevated `Spherecast` & Hard Bottom-Out (`Suspension.luau`, `SuspensionRuntime.luau`, `CornerTractionStep.luau`, `DefaultPhysics.luau`):** `CastStartMarginMeters = 0.55`, `bottomedOut` flag with energy-capped stop impulse, uniaxial suspension impulse strictly along chassis `UpVector` (eliminating edge-normal obstacle boost), `MIN_SURFACE_NORMAL_DOT_UP = 0.35` with `surfaceNormalDotUp` scaling, tire contact-normal fallback (`normal:Dot(chassisUp) < 0.80`), and `PreRender` visual travel smoothing.
 - **`DebugOverlay` (`packages/core/src/Client/DebugOverlay.luau`):** `F8`-toggled 3D visualization of `#CollisionHull`, corner cast lines, and contact spheres.
-- **`PhysicsAuditor` & 5 Stability Scenarios (`apps/demo-place/`):** 60 Hz `Heartbeat` invariant auditor (`SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`).
+- **`PhysicsAuditor` & 6 Stability Scenarios (`apps/demo-place/`):** 60 Hz `Heartbeat` + `PreRender` invariant auditor (`SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`, `ObstacleCoastNoBoost`).
 
 **Out of scope for `v0.5.1`:**
 - Multiplayer snapshot networking (`Phase 5`, `v0.6.0`).

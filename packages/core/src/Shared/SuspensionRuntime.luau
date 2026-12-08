@@ -111,8 +111,8 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 			local wetAttr = res.Instance:GetAttribute("Wetness")
 			corner.input.grounded = true
 			corner.input.hitDistanceMeters = Units.studsToMeters(res.Distance) - marginM
-			corner.input.compressionVelocityMs = -pointVelMs:Dot(normal)
-			corner.input.surfaceNormalDotUp = normal:Dot(Vector3.yAxis)
+			corner.input.compressionVelocityMs = -pointVelMs:Dot(up)
+			corner.input.surfaceNormalDotUp = normal:Dot(up)
 			corner.contactPos, corner.contactNormal, corner.hitMaterial =
 				contactPos, normal, res.Material
 			corner.hitWetness = if typeof(wetAttr) == "number" then math.clamp(wetAttr, 0, 1) else 0
@@ -139,9 +139,10 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 
 	for _, corner in state.corners do
 		if corner.output.normalImpulseNs > 0 then
+			local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 			state.weightBrick:ApplyImpulseAtPosition(
-				corner.contactNormal * (corner.output.normalImpulseNs * Units.FORCE_N_TO_ROBLOX),
-				corner.contactPos
+				up * (corner.output.normalImpulseNs * Units.FORCE_N_TO_ROBLOX),
+				mountWorld
 			)
 		end
 		corner.currTravelMeters = corner.output.wheelTravelMeters
