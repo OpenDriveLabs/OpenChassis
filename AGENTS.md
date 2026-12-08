@@ -1,0 +1,32 @@
+# OpenChassis Engineering Contract
+
+This file defines mandatory rules for every contributor and coding agent working in `OpenDriveLabs/OpenChassis`.
+
+## 1. Language & Style
+- **100% English everywhere**: code, types, comments, docstrings, ADRs, documentation, issues, PRs, and commit messages.
+- **Authorship hygiene**: Never add AI `Co-Authored-By` trailers or AI attribution in commits, code, PRs, issues, or docs. Every commit belongs solely to the repository author.
+
+## 2. Luau Standards
+- Every `.luau` file MUST begin with `--!strict`.
+- Hot-path simulation and binary serialization modules in `packages/physics` and `packages/core` network codecs MUST also include `--!native` and `--!optimize 2`.
+- Use the modern Luau New Type Solver and native `vector` / `buffer` libraries where appropriate.
+- Follow `stylua.toml` and `selene.toml` with zero warnings or errors.
+
+## 3. Architectural Boundaries
+- `packages/physics` MUST remain pure Luau with zero Roblox `Instance` or engine service dependencies so it runs identically in **Lune** and **Roblox Studio**.
+- **Zero scripts inside vehicle `Model` instances**: vehicles are pure 3D assemblies tagged with `CollectionService` (`Vehicle`) and configured via `TuneId` attributes and centralized `Tune` modules.
+- **Git + Rojo** is the single source of truth for all code. Never treat Studio-only edits as canonical.
+- Official Roblox Studio MCP tools are reserved for **Studio Ops** (rig inspection, playtests, input simulation, console verification, telemetry probes, and captures).
+- Plugins MUST interact through `PluginContext` (`ctx.input`, `ctx.audio`, `ctx.network`, `ctx.telemetry`, `ctx.hooks`, `ctx.cleanup`) and declare `minCoreVersion` — never create standalone `RemoteEvent`, `Sound`, or raw input bindings.
+
+## 4. Physics & Multiplayer Invariants
+- All internal physics math uses **SI units** (`m`, `kg`, `N`, `N·m`, `rad/s`, `Hz`). Convert to/from Roblox `studs` strictly at boundaries via `Units`.
+- Gameplay physics MUST remain invariant across **20 / 60 / 240 FPS** using the fixed-timestep accumulator and energy-capped impulse suspension.
+- Remote vehicles use `UnreliableRemoteEvent` + binary `buffer` snapshots (`workspace:GetServerTimeNow()`) interpolated in `PreRender` via `workspace:BulkMoveTo`.
+
+## 5. Governance, Versioning & Quality Gate
+- **Branching**: Trunk-Based Development (`main` always green; short-lived `feat/`, `fix/`, `refactor/`, `docs/` branches; Squash Merge).
+- **Commits**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `test:`, `chore:`, `ci:`).
+- **Versioning**: Strict SemVer 2.0.0 (`Version.luau` + `pesde.toml` kept in sync with `vX.Y.Z` tags) and `CHANGELOG.md` (Keep a Changelog).
+- **ADRs**: Any architectural or physics model change requires an ADR under `docs/adr/` and an update to `docs/STATUS.md`.
+- **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.

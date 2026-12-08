@@ -1,0 +1,12 @@
+{
+	"name": "OpenChassis",
+	"tree": {
+		"$className": "Folder",
+		"Physics": {
+			"$path": "packages/physics/src"
+		},
+		"Core": {
+			"$path": "packages/core/src"
+		}
+	}
+}

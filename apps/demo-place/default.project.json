@@ -1,0 +1,22 @@
+{
+	"name": "OpenChassis-Demo",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"OpenChassis": {
+				"$className": "Folder",
+				"Physics": {
+					"$path": "../../packages/physics/src"
+				},
+				"Core": {
+					"$path": "../../packages/core/src"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"PhysicsSteppingMethod": "Fixed"
+			}
+		}
+	}
+}

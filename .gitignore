@@ -1,0 +1,29 @@
+# Roblox Studio & Rojo build outputs
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+globalTypes.d.luau
+
+# Package managers (Pesde / Wally / npm)
+roblox_packages/
+roblox_server_packages/
+lune_packages/
+luau_packages/
+ServerPackages/
+DevPackages/
+.pesde/
+pesde.lock
+node_modules/
+
+# Docs build & cache
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log

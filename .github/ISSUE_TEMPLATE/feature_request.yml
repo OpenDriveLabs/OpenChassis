@@ -1,0 +1,36 @@
+name: Feature Request
+description: Propose a new capability, plugin hook, or physics improvement for OpenChassis
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Target Subsystem
+      options:
+        - Physics Core
+        - Suspension & Geometry
+        - Tire & Surface Model
+        - Powertrain & Assists
+        - Multiplayer Replication
+        - Input Action System / Audio API
+        - Plugin SDK & Official Plugins
+        - Documentation & Tooling
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / Motivation
+      description: What real-world driving behavior or developer workflow problem does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      description: How should this work cleanly within OpenChassis's centralized, --!strict architecture?
+    validations:
+      required: true

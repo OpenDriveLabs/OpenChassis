@@ -1,0 +1,20 @@
+name = "opendrivelabs/openchassis"
+version = "0.1.0-alpha.1"
+description = "Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox."
+authors = ["OpenDriveLabs"]
+repository = "https://github.com/OpenDriveLabs/OpenChassis"
+license = "MPL-2.0"
+includes = [
+	"LICENSE",
+	"README.md",
+	"CHANGELOG.md",
+	"pesde.toml",
+	"packages/**",
+]
+
+[target]
+environment = "roblox"
+lib = "packages/core/src/init.luau"
+
+[engines]
+lune = "^0.11.2"

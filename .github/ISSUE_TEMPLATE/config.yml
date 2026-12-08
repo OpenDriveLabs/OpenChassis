@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OpenChassis Discussions & Q&A
+    url: https://github.com/OpenDriveLabs/OpenChassis/discussions
+    about: Ask questions, share tunes, or brainstorm ideas before opening an issue.

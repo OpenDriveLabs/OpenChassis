@@ -1,0 +1,13 @@
+{
+	"languageMode": "strict",
+	"lint": {
+		"*": true
+	},
+	"lintErrors": true,
+	"typeErrors": true,
+	"aliases": {
+		"physics": "./packages/physics/src",
+		"core": "./packages/core/src",
+		"plugins": "./packages/plugins"
+	}
+}
