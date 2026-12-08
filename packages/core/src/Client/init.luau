@@ -3,17 +3,20 @@
 local Players = game:GetService("Players")
 
 local DriveSession = require("@self/DriveSession")
+local DriveTypes = require("@self/DriveTypes")
 local Types = require("./Shared/Types")
 local VehicleRegistry = require("./Shared/VehicleRegistry")
 
 type TelemetrySnapshot = Types.TelemetrySnapshot
 type RegisteredVehicle = VehicleRegistry.RegisteredVehicle
+type VirtualInput = DriveTypes.VirtualInput
 
 local Client = {}
 local running = false
 local registry: VehicleRegistry.RegistryHandle? = nil
 local activeSession: DriveSession.SessionHandle? = nil
 local activeModel: Model? = nil
+local pendingVirtualInput: VirtualInput? = nil
 local seatConnections: { [Model]: RBXScriptConnection } = {}
 local characterConnections: { RBXScriptConnection } = {}
 local seatWatcherToken = 0
@@ -63,7 +66,11 @@ local function attachSessionForVehicle(vehicle: RegisteredVehicle)
 			return
 		end
 		activeModel = model
-		activeSession = DriveSession.create(vehicle.rig, vehicle.tune)
+		local session = DriveSession.create(vehicle.rig, vehicle.tune)
+		if pendingVirtualInput ~= nil then
+			session.setVirtualInput(pendingVirtualInput)
+		end
+		activeSession = session
 	end)
 end
 
@@ -194,6 +201,34 @@ end
 
 function Client.isRunning(): boolean
 	return running
+end
+
+function Client.isSessionActive(): boolean
+	return activeSession ~= nil
+end
+
+function Client.setVirtualInput(override: VirtualInput?)
+	pendingVirtualInput = override
+	if activeSession ~= nil then
+		activeSession.setVirtualInput(override)
+	end
+end
+
+function Client.resetActiveVehicle(targetCFrame: CFrame?)
+	if activeModel ~= nil then
+		for _, desc in activeModel:GetDescendants() do
+			if desc:IsA("BasePart") then
+				desc.AssemblyLinearVelocity = Vector3.zero
+				desc.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+		if targetCFrame ~= nil then
+			activeModel:PivotTo(targetCFrame)
+		end
+	end
+	if activeSession ~= nil then
+		activeSession.resetState()
+	end
 end
 
 function Client.getActiveTelemetry(): TelemetrySnapshot?

@@ -112,4 +112,11 @@ export type DriveState = {
 	input: InputState,
 }
 
+export type VirtualInput = {
+	throttle: number,
+	brake: number,
+	steer: number,
+	pBrake: boolean?,
+}
+
 return table.freeze({})

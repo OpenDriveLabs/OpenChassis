@@ -1,36 +1,33 @@
 ---
 name: studio-playtest-mcp
-description: Mandatory end-to-end Roblox Studio drive-test workflow using Umbilical (auto-reconnect sync, logs, eval, hidden/open tests) and Studio MCP. Nothing is done until the vehicle is actually synced, driven in Play mode, and verified with zero Output errors.
+description: Umbilical-first Studio Proving Ground & Virtual Driver verification workflow (`umbilical test --hidden` in 1 call), reserving Roblox Studio MCP (`screen_capture`) for final phase visual checks to save token/MCP quota.
 ---
 
-# Studio Drive Test & Telemetry (Umbilical + Studio MCP)
+# Studio Proving Ground & Virtual Driver (`Umbilical-First`)
 
 ## Absolute Done Gate
-**NEVER declare any vehicle, physics, or runtime task "done" or "working" until it has been synced to Roblox Studio via Umbilical and actually driven in Play mode.**
-- If Studio is unavailable or a test fails, explicitly report the blocker and exact failure rather than claiming the feature works.
-- **Git + Umbilical** is the single source of truth. Never treat Studio-only edits as canonical; edit files in the repo and let Umbilical sync them automatically.
+**NEVER declare any vehicle, physics, or runtime task "done" or "working" until it has been verified by real driving maneuvers in Roblox Studio.**
+- **Default (Zero MCP Quota):** Run the entire Virtual Driver Proving Ground suite in **one** `umbilical test --hidden` invocation.
+- **Phase Milestone Closeout:** Optionally perform one `Roblox_Studio:screen_capture` in Play mode to visually verify rig/suspension geometry.
+- **Git + Umbilical** is the single source of truth. Never treat Studio-only edits as canonical.
 
-## Standard Workflow
+## Standard Workflow (1-Command Verification)
 
-1. **Verify Umbilical & Auto-Reconnect Sync**:
-   - Run `umbilical doctor` to confirm Studio, the Umbilical plugin, and `apps/demo-place/default.project.json` are healthy.
-   - Ensure `umbilical serve apps/demo-place/default.project.json` is running (the Studio plugin auto-reconnects with zero permission prompts).
-   - Block until the latest edit lands in Studio:
-     ```powershell
-     umbilical status apps/demo-place/default.project.json --wait
-     ```
-2. **Inspect Vehicle Rig & Physics Settings**:
-   - Use `umbilical eval` or Studio MCP (`search_game_tree`, `inspect_instance`) to verify:
-     - Vehicle `Model` has `CollectionService` tag `Vehicle` and `TuneId` attribute.
-     - Zero scripts exist inside the vehicle `Model` (once decoupled in Phase 1+).
-     - `Workspace.PhysicsSteppingMethod` is checked (`Fixed`).
-3. **Enter Play Mode & Actually Drive the Car**:
-   - Use Studio MCP `start_stop_play` (or `umbilical test --open` / `umbilical test --hidden` for automated Play Solo assertions).
-   - Actively drive the vehicle with `user_keyboard_input`:
-     - Accelerate forward (`W`), steer left (`A`) and right (`D`), brake/reverse (`S`), and test any feature-specific controls (e.g., handbrake, shifting, suspension drop).
-4. **Verify Zero Errors & Real Telemetry**:
-   - Check Output via `umbilical logs --level error,warning` and `get_console_output`: assert **zero errors/warnings** from `OpenChassis`.
-   - Probe live telemetry (`execute_luau` / test script): speed (`km/h`), RPM, suspension compression/forces, wheel `ω`, slip ratios, or replication buffer metrics.
-5. **Capture Visual Evidence & Stop**:
-   - Capture `screen_capture` (or `video_capture` for suspension/driving/multiplayer motion).
-   - Exit Play mode cleanly with `start_stop_play`.
+1. **Run Static & Lune Quality Gate:**
+   ```powershell
+   .\scripts\check.ps1
+   ```
+2. **Run Full Virtual Driver Proving Ground (`umbilical test --hidden`):**
+   ```powershell
+   umbilical test apps/demo-place/default.project.json --hidden --script apps/demo-place/tests/edit_check.luau --playtest '{"bench":"DriveBench","scenarios":["BaselineTrackCheck","BaselineCarHealth","Phase1CleanCarCheck","RestStability","StraightAcceleration","StepSteerLeftRight","BrakeAndReverse","SuspensionDrop","ProfilerSanity"]}' --json
+   ```
+   Assert:
+   - `ok == true` and `value.passed == true` (`STUDIO exit=0`).
+   - `RestStability`: `distanceMeters < 0.5`, `minUpY > 0.98`.
+   - `StraightAcceleration`: `peakSpeedKmh > 40`, `distanceMeters > 15`, `minUpY > 0.95`.
+   - `StepSteerLeftRight`: `left.yawDeltaDeg < -10`, `right.yawDeltaDeg > 10`, `peakLatG > 0.15`.
+   - `BrakeAndReverse`: `accel.peakSpeedKmh > 25`, `brakeReverse.minForwardSpeedKmh < -8`.
+   - `SuspensionDrop`: `minUpY > 0.95`, `finalVerticalVelMs < 0.5`.
+   - `ProfilerSanity`: within `Profiler.DEFAULT_BUDGETS` (`violations == {}`).
+3. **Optional Visual Capture (Phase Closeout / Visual Debugging Only):**
+   - Only when closing a phase or debugging geometry/rendering, start `umbilical serve apps/demo-place/default.project.json --no-tray`, wait via `umbilical status --wait`, enter Play mode (`start_stop_play`), capture `screen_capture`, check `umbilical logs --level error,warning`, and stop Play mode cleanly.

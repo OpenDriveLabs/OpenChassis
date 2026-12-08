@@ -22,10 +22,13 @@ type VehicleTune = TuneTypes.VehicleTune
 type ResolvedRig = VehicleRig.ResolvedRig
 type DriveState = DriveTypes.DriveState
 type TelemetrySnapshot = Types.TelemetrySnapshot
+type VirtualInput = DriveTypes.VirtualInput
 
 export type SessionHandle = {
 	getTelemetry: () -> TelemetrySnapshot,
 	getState: () -> DriveState,
+	setVirtualInput: (override: VirtualInput?) -> (),
+	resetState: () -> (),
 	destroy: () -> (),
 }
 
@@ -86,6 +89,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local simAccum = 0
 	local slowAccum = 0
 	local lastSteerRad = 0
+	local virtualInput: VirtualInput? = nil
 
 	local preSimConn = RunService.PreSimulation:Connect(function(dtSim: number)
 		Profiler.beginScope("LocalVehicleStep")
@@ -101,6 +105,15 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			state.acceleration = (state.velocity - state.oldVelocity) / fixedDt
 			state.oldVelocity = state.velocity
 			state.centerCFrame = VehicleRig.computeCenter(rig.wheels)
+
+			if virtualInput ~= nil then
+				state.input.rawThrottle = virtualInput.throttle
+				state.input.rawBrake = virtualInput.brake
+				state.input.steerTarget = virtualInput.steer
+				if virtualInput.pBrake ~= nil then
+					state.pBrake = virtualInput.pBrake
+				end
+			end
 
 			PowertrainController.updateWheelMetrics(state, runtimes)
 			SteeringController.stepInputs(state, effectiveTune, fixedDt)
@@ -138,6 +151,48 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		end,
 		getState = function(): DriveState
 			return state
+		end,
+		setVirtualInput = function(override: VirtualInput?)
+			virtualInput = override
+			if override == nil then
+				state.input.rawThrottle = 0
+				state.input.rawBrake = 0
+				state.input.steerTarget = 0
+			end
+		end,
+		resetState = function()
+			state.throttleSmoothed = 0
+			state.throttleOut = 0
+			state.brakeSmoothed = 0
+			state.brakeOut = 0
+			state.steerCurrent = 0
+			state.input.rawThrottle = 0
+			state.input.rawBrake = 0
+			state.input.steerTarget = 0
+			state.shifting = false
+			state.shiftDirection = 0
+			state.shiftTimer = 0
+			state.gear = if effectiveTune.AutoShiftVers == "Old" then 1 else 0
+			state.rpm = if effectiveTune.AutoStart then effectiveTune.IgnitionRPM else 0
+			state.goalRpm = state.rpm
+			state.turboBoost = 0
+			state.superBoost = 0
+			state.velocity = Vector3.zero
+			state.oldVelocity = Vector3.zero
+			state.acceleration = Vector3.zero
+			for _, rt in runtimes do
+				table.clear(rt.speedSamples)
+				rt.avgRotSpeed = 0
+				rt.rotVelocityMag = 0
+				rt.wheelVelocityMag = 0
+				if rt.av ~= nil then
+					rt.av.MotorMaxTorque = 0
+					rt.av.AngularVelocity = 0
+				end
+				if rt.bv ~= nil then
+					rt.bv.MotorMaxTorque = 0
+				end
+			end
 		end,
 		destroy = function()
 			if destroyed then

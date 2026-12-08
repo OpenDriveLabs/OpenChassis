@@ -85,8 +85,8 @@ Harness.test("Version: SemVer parse, compare, and minCoreVersion checks", functi
 	Harness.assertTrue(current ~= nil, "current Version.STRING parses")
 	Harness.assertTrue(prev ~= nil and nextStable ~= nil, "reference versions parse")
 	if current ~= nil and prev ~= nil and nextStable ~= nil then
-		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.0 > 0.1.0")
-		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.0 < 0.3.0")
+		Harness.assertEqual(Version.compare(current, prev), 1, "0.2.1 > 0.1.0")
+		Harness.assertEqual(Version.compare(current, nextStable), -1, "0.2.1 < 0.3.0")
 	end
 	Harness.assertTrue(Version.satisfiesMinVersion("0.2.0"), "satisfies 0.2.0")
 	Harness.assertTrue(not Version.satisfiesMinVersion("1.0.0"), "does not satisfy 1.0.0")

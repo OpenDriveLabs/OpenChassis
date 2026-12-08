@@ -1,6 +1,6 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.2.0` (Phase 1 — Clean Car via Umbilical)
+- **Current Version:** `0.2.1` (Phase 1 + Automated Proving Ground & Umbilical-First Virtual Driver Harness)
 - **Active Phase:** Phase 1 Completed — Ready for Phase 2 (`Basic Shapecast Suspension`)
 - **Target Next Milestone:** `v0.3.0` (Phase 2 — Basic Shapecast Suspension)
 
@@ -9,7 +9,7 @@
 | Phase | Target Version | Status | Deliverable |
 |---|---|---|---|
 | **Phase 0 — Foundation & Baseline** | `v0.1.0` | Completed | Monorepo, Rokit/Umbilical/Luau LSP/Selene/StyLua/Lune/Pesde, CI/Release/Docs workflows, ADRs `0001`–`0004`, research spec template, A-Chassis `v1.7.2-stable` imported |
-| **Phase 1 — Clean Car via Umbilical** | `v0.2.0` | Completed | Verified spec (`phase1-clean-car.md`), `VehicleRegistry` (`CollectionService` `"Vehicle"` + `"TuneId"` + streaming retry), typed `--!strict` `Tune` schema, decoupled server `ChassisInitializer`/`WheelRigBuilder`/`SuspensionBuilder`/`WeldUtils`, decoupled client `DriveSession` DOD runtime, zero-script `DemoCar.rbxmx` driven & verified in Studio |
+| **Phase 1 — Clean Car via Umbilical** | `v0.2.0` -> `v0.2.1` | Completed | Verified spec (`phase1-clean-car.md`), `VehicleRegistry` (`CollectionService` `"Vehicle"` + `"TuneId"` + streaming retry), typed `--!strict` `Tune` schema, decoupled server/client runtime, zero-script `DemoCar.rbxmx`, infinite tiled Proving Ground + 5-maneuver Virtual Driver `DriveBench` (`v0.2.1`) |
 | **Phase 2 — Basic Shapecast Suspension** | `v0.3.0` | Planned | Spec + pure SI spring/damper/energy-cap in Lune (20/60/240 FPS) + `Shapecast` & `ApplyImpulseAtPosition` running on the demo car in Studio |
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Planned | Spec + basic longitudinal/lateral tire force, steering, braking, and simple engine/gearbox driving cleanly in Studio |
 | **Phase 4 — Simcade Physics Depth** | `v0.5.0` | Planned | Spec + Pacejka Combined Slip, Load Sensitivity, wheel `ω`, Bump/Rebound, ARB, Camber/Ackermann, M/A/DCT + Turbo, `SurfaceMap`, ABS/TCS/ESC |

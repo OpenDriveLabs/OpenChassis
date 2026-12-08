@@ -20,7 +20,7 @@ This file defines mandatory rules for every contributor and coding agent working
 - **Zero scripts inside vehicle `Model` instances**: vehicles are pure 3D assemblies tagged with `CollectionService` (`Vehicle`) and configured via `TuneId` attributes and centralized `Tune` modules.
 - **Git + Umbilical** is the single source of truth for all code (`umbilical serve` auto-reconnects to Roblox Studio with zero manual prompts). Never treat Studio-only edits as canonical.
 - **Research & Spec Before Code (No Coding From Memory)**: Before implementing any subsystem or physics behavior, study primary sources (official Roblox API docs, vehicle dynamics equations, and `packages/achassis/Scripts/`) and author a verified spec in `docs/specs/<module>.md` (using `docs/specs/0000-template.md`).
-- Use `umbilical` (`serve`, `status --wait`, `logs`, `eval`, `test`) and Roblox Studio MCP for **Studio Ops** (rig inspection, playtests, driving input simulation, console verification, telemetry probes, and captures).
+- Use `umbilical` (`test --hidden`, `test --open`, `serve`, `status --wait`, `logs`, `eval`) as the **primary Studio Ops & verification tool** (zero MCP quota overhead); reserve Roblox Studio MCP (`screen_capture`, `start_stop_play`) for final phase visual verification or targeted visual debugging.
 - Plugins MUST interact through `PluginContext` (`ctx.input`, `ctx.audio`, `ctx.network`, `ctx.telemetry`, `ctx.hooks`, `ctx.cleanup`) and declare `minCoreVersion` — never create standalone `RemoteEvent`, `Sound`, or raw input bindings.
 
 ## 4. Physics & Multiplayer Invariants
@@ -35,4 +35,4 @@ This file defines mandatory rules for every contributor and coding agent working
 - **GitHub Tracking**: Organize work with phase Milestones (`Phase 0`–`Phase 7`) and standardized labels (`phase:*`, `spec-required`, and `.github/release.yml` categories).
 - **ADRs**: Any architectural or physics model change requires an ADR under `docs/adr/` and an update to `docs/STATUS.md`.
 - **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `umbilical sourcemap`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.
-- **Mandatory Studio Drive Test**: Never report a vehicle/runtime feature as working or complete without syncing via Umbilical, entering Play mode in Roblox Studio, driving the car (accelerate, steer, brake), and confirming zero Output errors + telemetry + visual capture.
+- **Mandatory Studio Drive Test (Umbilical-First)**: Never report a vehicle/runtime feature as working or complete without running the full Virtual Driver Proving Ground suite (`umbilical test apps/demo-place/default.project.json --hidden ...`) in a single headless pass and confirming zero errors + real maneuver telemetry (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`). Capture a final `screen_capture` via Studio MCP only when closing a phase milestone.

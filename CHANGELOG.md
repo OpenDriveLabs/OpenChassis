@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Added
+- Added `apps/demo-place/src/server/InfiniteGround.luau`: 3x3 tiled infinite `Asphalt` floor (`400 m` tiles under Roblox's `2048 stud` `Part` limit) that recenters dynamically around `DemoCar` and removes conflicting default `Baseplate`.
+- Added `VirtualInput` override & `resetState()` hooks in `packages/core/src/Client/` (`DriveTypes.luau`, `DriveSession.luau`, `Client/init.luau`) and `apps/demo-place/src/client/DriveBenchBridge.luau` for deterministic automated driving tests.
+- Added `apps/demo-place/src/server/TelemetryRecorder.luau` and `DriveManeuvers.luau` executing 5 real physical proving-ground maneuvers (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`) inside a single headless `umbilical test --hidden` pass.
+- Recorded measured `v0.2.1` maneuver telemetry and profiler baselines in `docs/benchmarks/baselines.json`.
+
+### Changed
+- Refactored `apps/demo-place/src/server/TestTrackBuilder.luau` to split `MainStraight` into two `500 m` segments (`< 2048 studs`), elevate track decks (`+0.02 m`) to eliminate Z-fighting, and spawn `DemoCar` cleanly on `DefaultPad`.
+- Updated `AGENTS.md`, `.agents/rules/openchassis-engineering.md`, and `.agents/skills/studio-playtest-mcp/SKILL.md` to standardize on the **Umbilical-first** automated proving-ground test flow (reserving Studio MCP for milestone visual captures).
+- Bumped patch version to `0.2.1` (`packages/core/src/Shared/Version.luau`, `pesde.toml`).
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

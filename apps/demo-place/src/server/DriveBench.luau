@@ -8,14 +8,12 @@ local Workspace = game:GetService("Workspace")
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
+local DriveManeuvers = require(script.Parent.DriveManeuvers)
+
 local Profiler = OpenChassisCore.Profiler
 local Version = OpenChassisCore.Version
 
-export type ScenarioResult = {
-	name: string,
-	passed: boolean,
-	details: string,
-}
+export type ScenarioResult = DriveManeuvers.ManeuverResult
 
 local DriveBench = {}
 
@@ -37,12 +35,23 @@ local function runBaselineTrackCheck(): ScenarioResult
 	if track == nil or not track:IsA("Folder") then
 		return fail("BaselineTrackCheck", "Missing Workspace.TestTrack")
 	end
+	if Workspace:FindFirstChild("Baseplate") ~= nil then
+		return fail("BaselineTrackCheck", "Default Baseplate conflicts with TestTrack")
+	end
+	if track:FindFirstChild("InfiniteGround") == nil then
+		return fail("BaselineTrackCheck", "Missing InfiniteGround folder")
+	end
+	if
+		track:FindFirstChild("MainStraight_0_500m") == nil
+		or track:FindFirstChild("MainStraight_500_1000m") == nil
+	then
+		return fail("BaselineTrackCheck", "Missing segmented MainStraight parts")
+	end
 
 	local pads = track:FindFirstChild("SpawnPads")
 	if pads == nil then
 		return fail("BaselineTrackCheck", "Missing SpawnPads folder")
 	end
-
 	for _, padName in EXPECTED_PADS do
 		if pads:FindFirstChild(padName) == nil then
 			return fail("BaselineTrackCheck", "Missing spawn pad: " .. padName)
@@ -53,7 +62,6 @@ local function runBaselineTrackCheck(): ScenarioResult
 	if strips == nil or #strips:GetChildren() < 6 then
 		return fail("BaselineTrackCheck", "Missing MaterialStrips")
 	end
-
 	for _, strip in strips:GetChildren() do
 		if strip:GetAttribute("Wetness") == nil then
 			return fail("BaselineTrackCheck", "Missing Wetness attribute on " .. strip.Name)
@@ -64,7 +72,7 @@ local function runBaselineTrackCheck(): ScenarioResult
 		name = "BaselineTrackCheck",
 		passed = true,
 		details = string.format(
-			"Verified %d SpawnPads and %d MaterialStrips",
+			"Verified InfiniteGround, segmented straight, %d SpawnPads, %d MaterialStrips",
 			#EXPECTED_PADS,
 			#strips:GetChildren()
 		),
@@ -73,20 +81,14 @@ end
 
 local function runBaselineCarHealth(): ScenarioResult
 	local vehicles = Workspace:FindFirstChild("Vehicles")
-	if vehicles == nil then
-		return fail("BaselineCarHealth", "Missing Workspace.Vehicles")
-	end
-
-	local car = vehicles:FindFirstChild("DemoCar")
+	local car = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
 	if car == nil or not car:IsA("Model") then
 		return fail("BaselineCarHealth", "Missing DemoCar Model")
 	end
-
 	local seat = car:FindFirstChildWhichIsA("VehicleSeat", true)
 	if seat == nil then
 		return fail("BaselineCarHealth", "Missing VehicleSeat in DemoCar")
 	end
-
 	return {
 		name = "BaselineCarHealth",
 		passed = true,
@@ -96,60 +98,32 @@ end
 
 local function runPhase1CleanCarCheck(): ScenarioResult
 	if not OpenChassisCore.Server.isRunning() then
-		return { name = "Phase1CleanCarCheck", passed = false, details = "Core.Server not running" }
+		return fail("Phase1CleanCarCheck", "Core.Server not running")
 	end
-
 	local vehicles = Workspace:FindFirstChild("Vehicles")
 	local car = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
 	if car == nil or not car:IsA("Model") then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = "Missing Workspace.Vehicles.DemoCar",
-		}
+		return fail("Phase1CleanCarCheck", "Missing Workspace.Vehicles.DemoCar")
 	end
-
 	if not CollectionService:HasTag(car, "Vehicle") then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = "DemoCar missing 'Vehicle' tag",
-		}
+		return fail("Phase1CleanCarCheck", "DemoCar missing 'Vehicle' tag")
 	end
-
 	if car:GetAttribute("TuneId") ~= "Default" then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = "DemoCar missing TuneId='Default'",
-		}
+		return fail("Phase1CleanCarCheck", "DemoCar missing TuneId='Default'")
 	end
-
 	if not OpenChassisCore.VehicleRig.hasZeroScripts(car) then
-		return { name = "Phase1CleanCarCheck", passed = false, details = "DemoCar contains scripts" }
+		return fail("Phase1CleanCarCheck", "DemoCar contains scripts")
 	end
-
 	local registry = OpenChassisCore.Server.getRegistry()
 	if registry == nil or registry.get(car) == nil then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = "DemoCar not registered in VehicleRegistry",
-		}
+		return fail("Phase1CleanCarCheck", "DemoCar not registered in VehicleRegistry")
 	end
-
 	if car:GetAttribute("OpenChassisInitialized") ~= true then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = "DemoCar not initialized by ChassisInitializer",
-		}
+		return fail("Phase1CleanCarCheck", "DemoCar not initialized by ChassisInitializer")
 	end
-
 	local body = car:FindFirstChild("Body")
-	local weight = if body ~= nil then body:FindFirstChild("#Weight") else nil
-	if weight == nil then
-		return { name = "Phase1CleanCarCheck", passed = false, details = "Missing Body.#Weight" }
+	if body == nil or body:FindFirstChild("#Weight") == nil then
+		return fail("Phase1CleanCarCheck", "Missing Body.#Weight")
 	end
 
 	local wheelsFolder = car:FindFirstChild("Wheels")
@@ -165,18 +139,9 @@ local function runPhase1CleanCarCheck(): ScenarioResult
 			end
 		end
 	end
-
 	if wheelCount < 4 then
-		return {
-			name = "Phase1CleanCarCheck",
-			passed = false,
-			details = string.format(
-				"Expected 4 initialized wheels with #AV/#BV, found %d",
-				wheelCount
-			),
-		}
+		return fail("Phase1CleanCarCheck", string.format("Expected 4 wheels, found %d", wheelCount))
 	end
-
 	return {
 		name = "Phase1CleanCarCheck",
 		passed = true,
@@ -210,7 +175,6 @@ local function runProfilerSanity(): ScenarioResult
 		and localSummary ~= nil
 		and localSummary.count == 200
 		and sink > 0
-
 	return {
 		name = "ProfilerSanity",
 		passed = passed,
@@ -225,11 +189,19 @@ local function runProfilerSanity(): ScenarioResult
 	}
 end
 
-local SCENARIO_RUNNERS: { [string]: () -> ScenarioResult } = {
+local STATIC_RUNNERS: { [string]: () -> ScenarioResult } = {
 	BaselineTrackCheck = runBaselineTrackCheck,
 	BaselineCarHealth = runBaselineCarHealth,
 	Phase1CleanCarCheck = runPhase1CleanCarCheck,
 	ProfilerSanity = runProfilerSanity,
+}
+
+local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> ScenarioResult } = {
+	RestStability = DriveManeuvers.restStability,
+	StraightAcceleration = DriveManeuvers.straightAcceleration,
+	StepSteerLeftRight = DriveManeuvers.stepSteerLeftRight,
+	BrakeAndReverse = DriveManeuvers.brakeAndReverse,
+	SuspensionDrop = DriveManeuvers.suspensionDrop,
 }
 
 function DriveBench.tryRun()
@@ -237,7 +209,6 @@ function DriveBench.tryRun()
 	if typeof(rawArgs) ~= "table" then
 		return
 	end
-
 	local args = rawArgs :: { [string]: any }
 	if args.bench ~= "DriveBench" then
 		return
@@ -252,16 +223,43 @@ function DriveBench.tryRun()
 			"ProfilerSanity",
 		}
 
+	local needsDriver = false
+	for _, name in requested do
+		if MANEUVER_RUNNERS[name] ~= nil then
+			needsDriver = true
+			break
+		end
+	end
+
+	local bridge: DriveManeuvers.DriverBridge? = nil
+	local cleanupBridge: () -> () = function() end
+	local bridgeErr: string? = nil
+	local vehicles = Workspace:FindFirstChild("Vehicles")
+	local car = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
+	if needsDriver then
+		if car ~= nil and car:IsA("Model") then
+			bridge, cleanupBridge, bridgeErr = DriveManeuvers.setupVirtualDriver(car)
+		else
+			bridgeErr = "Missing Workspace.Vehicles.DemoCar"
+		end
+	end
+
 	local results: { ScenarioResult } = {}
 	local allPassed = true
-
 	for _, name in requested do
-		local runner = SCENARIO_RUNNERS[name]
+		local staticRunner = STATIC_RUNNERS[name]
+		local maneuverRunner = MANEUVER_RUNNERS[name]
 		local res: ScenarioResult
-		if runner == nil then
-			res = { name = name, passed = false, details = "Unknown scenario: " .. name }
+		if staticRunner ~= nil then
+			res = staticRunner()
+		elseif maneuverRunner ~= nil then
+			if bridge ~= nil and car ~= nil and car:IsA("Model") then
+				res = maneuverRunner(car, bridge)
+			else
+				res = fail(name, tostring(bridgeErr or "VirtualDriver unavailable"))
+			end
 		else
-			res = runner()
+			res = fail(name, "Unknown scenario: " .. name)
 		end
 		if not res.passed then
 			allPassed = false
@@ -269,6 +267,7 @@ function DriveBench.tryRun()
 		table.insert(results, res)
 	end
 
+	cleanupBridge()
 	local summaries = Profiler.summarizeAll()
 	local budgetCheck = Profiler.checkBudgets(summaries)
 	if not budgetCheck.passed then

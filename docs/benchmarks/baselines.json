@@ -39,6 +39,81 @@
 					"totalMemoryMb": 2260.13
 				}
 			}
+		},
+		{
+			"version": "0.2.1",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 8,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00010,
+					"p95Ms": 0.00010,
+					"maxMs": 0.01090,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"RestStability": {
+						"distanceMeters": 0.044,
+						"peakSpeedKmh": 0.68,
+						"minUpY": 1.0
+					},
+					"StraightAcceleration": {
+						"peakSpeedKmh": 143.37,
+						"distanceMeters": 93.05,
+						"peakRpm": 6808,
+						"maxGear": 4,
+						"peakLongG": 4.4
+					},
+					"StepSteerLeftRight": {
+						"leftYawDeltaDeg": -72.54,
+						"rightYawDeltaDeg": 38.21,
+						"peakLatG": 3.05,
+						"peakSteerDeg": 26.11
+					},
+					"BrakeAndReverse": {
+						"accelPeakKmh": 105.5,
+						"minForwardSpeedKmh": -39.69,
+						"peakDecelG": 4.35
+					},
+					"SuspensionDrop": {
+						"settledY": 0.375,
+						"finalVerticalVelMs": 0.0002,
+						"minUpY": 0.9999
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000201,
+						"p50Ms": 0.000200,
+						"p95Ms": 0.000200,
+						"p99Ms": 0.000200,
+						"maxMs": 0.003300
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 143,
+					"movingPrimitivesCount": 69,
+					"gcInfoKb": 1178,
+					"totalMemoryMb": 2832.46
+				}
+			}
 		}
 	]
 }
