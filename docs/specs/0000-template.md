@@ -1,4 +1,4 @@
-# Spec: <Module or Feature Name>
+# Spec: [Module or Feature Name]
 
 - **Phase / Target Version:** `v0.X.0` — Phase X
 - **Status:** Draft | Approved | Verified
