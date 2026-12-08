@@ -2,6 +2,7 @@
 *.rbxl
 *.rbxlx
 *.rbxm
+!apps/demo-place/assets/A-Chassis.1.7.2.rbxm
 *.rbxmx
 *.rbxl.lock
 *.rbxlx.lock

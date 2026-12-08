@@ -18,13 +18,13 @@ function Invoke-GateStep {
 }
 
 if (Get-Command stylua -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "StyLua format check" { stylua --check packages }
+	Invoke-GateStep "StyLua format check" { stylua --check packages/physics packages/core }
 } else {
 	Write-Host "SKIPPED: stylua not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
 
 if (Get-Command selene -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Selene lint" { selene packages }
+	Invoke-GateStep "Selene lint" { selene packages/physics packages/core }
 } else {
 	Write-Host "SKIPPED: selene not found (run 'rokit install')" -ForegroundColor DarkYellow
 }
@@ -32,8 +32,13 @@ if (Get-Command selene -ErrorAction SilentlyContinue) {
 if (Get-Command luau-lsp -ErrorAction SilentlyContinue) {
 	Invoke-GateStep "Luau LSP pure physics check" { luau-lsp analyze --platform=standard packages/physics/src }
 	if (Get-Command rojo -ErrorAction SilentlyContinue) {
-		Invoke-GateStep "Rojo sourcemap" { rojo sourcemap apps/demo-place/default.project.json --output sourcemap.json }
-		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze --platform=roblox --sourcemap sourcemap.json packages/physics/src packages/core/src }
+		Invoke-GateStep "Rojo sourcemap" { rojo sourcemap default.project.json --output sourcemap.json }
+		if (-not (Test-Path "globalTypes.d.luau")) {
+			Invoke-GateStep "Download Roblox Luau definitions" {
+				Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau" -OutFile "globalTypes.d.luau"
+			}
+		}
+		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src }
 	} else {
 		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze packages/physics/src packages/core/src }
 	}

@@ -3,7 +3,7 @@
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.1.0-alpha.1](https://img.shields.io/badge/Status-v0.1.0--alpha.1-orange.svg)](./docs/STATUS.md)
+[![Status: v0.1.0](https://img.shields.io/badge/Status-v0.1.0-blue.svg)](./docs/STATUS.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.
@@ -29,6 +29,7 @@
 ```text
 OpenChassis/
 ├── packages/
+│   ├── achassis/       # Upstream A-Chassis 1.7.2 (MPL-2.0) living baseline
 │   ├── physics/        # Pure Luau (--!strict --!native --!optimize 2), tested in Lune
 │   ├── core/           # Roblox runtime: Shapecast, Snapshot Net, IAS, Audio API, Plugin SDK
 │   └── plugins/        # Official reference plugins
@@ -42,12 +43,13 @@ OpenChassis/
 
 ## Roadmap
 
-- **`v0.1.0` — Phase 0 (Current):** Monorepo, Rokit toolchain, CI/Release pipelines, Docs-as-Vault, ADRs, `Version` & `Units` smoke tests.
-- **`v0.2.0` — Phase 1:** Pure physics core (`FixedTimestep`, Shapecast suspension math, Pacejka tires, Powertrain, ABS/TCS/ESC) + Lune multi-FPS invariance tests.
-- **`v0.3.0` — Phase 2:** Roblox Runtime (`VehicleRegistry`, `Shapecast` solver, `PreRender` wheel interpolation, Studio demo car & track).
-- **`v0.4.0` — Phase 3:** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
-- **`v0.5.0` — Phase 4:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins.
-- **`v1.0.0` — Phase 5:** Public V1 release with `.rbxm` / `.rbxl` artifacts.
+- **`v0.1.0` — Phase 0 (Released):** Monorepo, Rokit toolchain, CI/Release/Docs pipelines, Docs-as-Vault, ADRs, `Version` & `Units` smoke tests, and official A-Chassis `v1.7.2-stable` Rojo baseline.
+- **`v0.2.0` — Phase 1 (Next):** Decoupling & Strict Luau (`CollectionService` `"Vehicle"` + `TuneId`, zero scripts in car models).
+- **`v0.3.0` — Phase 2:** Pure physics core in SI (`FixedTimestep`, suspension math, Pacejka tires, Powertrain, ABS/TCS/ESC) + Lune 20/60/240 FPS invariance tests.
+- **`v0.4.0` — Phase 3:** Roblox runtime solver (`Shapecast` + `ApplyImpulseAtPosition`, `SurfaceMap`, `PreRender` wheel interpolation, Studio demo verification).
+- **`v0.5.0` — Phase 4:** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
+- **`v0.6.0` — Phase 5:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins rewritten on `PluginContext`.
+- **`v1.0.0` — Phase 6:** Public V1 release (frozen public API, legacy `packages/achassis` removed, `.rbxm` / `.rbxl` artifacts).
 
 See [docs/STATUS.md](./docs/STATUS.md) and [docs/roadmap/milestones.md](./docs/roadmap/milestones.md) for live progress.
 

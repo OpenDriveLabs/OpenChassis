@@ -21,6 +21,11 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
   - `docs(adr): record snapshot interpolation timing`
 - Pull requests are merged via **Squash Merge**.
 
+## Versioning & GitHub Management
+- **SemVer 2.0.0 per Phase**: `v0.X.0` closes each roadmap phase, `v0.X.0-alpha.N` / `beta.N` / `rc.N` mark incremental pre-releases within an active phase, and `v0.X.Y` is reserved for hotfixes.
+- Keep `packages/core/src/Version.luau`, `pesde.toml`, `CHANGELOG.md`, and `docs/STATUS.md` synchronized with release tags (`vX.Y.Z`).
+- Track work in GitHub using phase Milestones (`Phase 0` through `Phase 6`), phase labels (`phase:*`), and release-note labels aligned with `.github/release.yml`.
+
 ## Architecture Decision Records (ADRs)
 Any meaningful change to physics equations, network formats, vehicle rig contracts, or the Plugin SDK must include an ADR in `docs/adr/` based on `docs/adr/0000-template.md`.
 

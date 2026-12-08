@@ -16,6 +16,9 @@
 		"Workspace": {
 			"$properties": {
 				"PhysicsSteppingMethod": "Fixed"
+			},
+			"A-Chassis-1.7.2": {
+				"$path": "assets/A-Chassis.1.7.2.rbxm"
 			}
 		}
 	}

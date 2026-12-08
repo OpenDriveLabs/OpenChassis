@@ -25,13 +25,13 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check formatting (StyLua)
-        run: stylua --check packages
+        run: stylua --check packages/physics packages/core
 
       - name: Lint Luau code (Selene)
-        run: selene packages
+        run: selene packages/physics packages/core
 
       - name: Generate Rojo sourcemap
-        run: rojo sourcemap apps/demo-place/default.project.json --output sourcemap.json
+        run: rojo sourcemap default.project.json --output sourcemap.json
 
       - name: Download Roblox Luau definitions
         run: curl -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau

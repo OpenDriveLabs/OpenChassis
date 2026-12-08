@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-08
+
+### Added
+- Imported official A-Chassis `v1.7.2-stable` (`lisphm/A-Chassis`, MPL-2.0) Car scripts under `packages/achassis/Scripts/` and `A-Chassis.1.7.2.rbxm` under `apps/demo-place/assets/`.
+- Mounted `A-Chassis-1.7.2` directly in `apps/demo-place/default.project.json` for Rojo syncing.
+
+### Changed
+- Revised ADR-0001, `docs/roadmap/milestones.md`, `docs/STATUS.md`, `README.md`, `CONTRIBUTING.md`, and `AGENTS.md` to rewrite OpenChassis incrementally on top of the A-Chassis 1.7.2 living baseline across a 7-phase SemVer-per-Phase roadmap (`v0.1.0` through `v0.6.0` -> `v1.0.0`).
+- Scoped `.github/workflows/release.yml` formatting, linting, and sourcemap steps to `packages/physics`, `packages/core`, and `default.project.json`, matching CI.
+- Promoted package and runtime version from `0.1.0-alpha.1` to `0.1.0` (`Version.luau`, `pesde.toml`), closing Phase 0.
+
 ## [0.1.0-alpha.1] - 2026-12-07
 
 ### Added

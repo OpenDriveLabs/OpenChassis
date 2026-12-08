@@ -16,7 +16,7 @@ This directory is designed to work simultaneously as:
 ## Architecture Decision Records (ADRs)
 
 - [0000 - ADR Template](./adr/0000-template.md)
-- [0001 - License & Clean-Break Monorepo Architecture](./adr/0001-license-and-clean-architecture.md)
+- [0001 - License & A-Chassis 1.7.2 Living Baseline Architecture](./adr/0001-license-and-clean-architecture.md)
 - [0002 - Shapecast Suspension & FPS-Invariant Simulation](./adr/0002-shapecast-suspension-and-fps-invariance.md)
 - [0003 - Pacejka Tire Model & Wheel Rotational Dynamics](./adr/0003-pacejka-tire-model-and-wheel-dynamics.md)
 - [0004 - Snapshot Replication & Controlled-Hook Plugin SDK](./adr/0004-snapshot-replication-and-plugin-sdk.md)

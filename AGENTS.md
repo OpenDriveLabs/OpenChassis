@@ -27,6 +27,7 @@ This file defines mandatory rules for every contributor and coding agent working
 ## 5. Governance, Versioning & Quality Gate
 - **Branching**: Trunk-Based Development (`main` always green; short-lived `feat/`, `fix/`, `refactor/`, `docs/` branches; Squash Merge).
 - **Commits**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `perf:`, `docs:`, `test:`, `chore:`, `ci:`).
-- **Versioning**: Strict SemVer 2.0.0 (`Version.luau` + `pesde.toml` kept in sync with `vX.Y.Z` tags) and `CHANGELOG.md` (Keep a Changelog).
+- **Versioning**: Strict SemVer 2.0.0 per Phase (`v0.X.0` closes a phase, `v0.X.0-alpha.N`/`beta.N`/`rc.N` for incremental pre-releases, `v0.X.Y` for hotfixes; `Version.luau` + `pesde.toml` kept in sync with `vX.Y.Z` tags) and `CHANGELOG.md` (Keep a Changelog).
+- **GitHub Tracking**: Organize work with phase Milestones (`Phase 0`–`Phase 6`) and standardized labels (`phase:*` and `.github/release.yml` categories).
 - **ADRs**: Any architectural or physics model change requires an ADR under `docs/adr/` and an update to `docs/STATUS.md`.
 - **Quality Gate**: Run `.\scripts\check.ps1` (`stylua --check`, `selene`, `luau-lsp analyze`, `lune run packages/physics/tests/run.luau`) before completing any code change.
