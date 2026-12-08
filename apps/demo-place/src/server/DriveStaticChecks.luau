@@ -5,7 +5,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
-local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
+local Physics = require(ReplicatedStorage.OpenChassis.Physics)
+local Units = Physics.Units
 
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
 
@@ -185,6 +186,60 @@ local function runPhase2ShapecastCheck(): ScenarioResult
 	)
 end
 
+local function runPhase3TirePowertrainCheck(): ScenarioResult
+	local defaultTune = OpenChassisCore.Tunes.get("Default")
+	if defaultTune == nil then
+		return fail("Phase3TirePowertrainCheck", "Missing Default tune")
+	end
+	if
+		defaultTune.BasicTire.gripMu <= 0
+		or defaultTune.BasicSteering.maxSteerDeg <= 0
+		or defaultTune.BasicPowertrain.peakTorqueNm <= 0
+		or #defaultTune.BasicPowertrain.gearRatios < 1
+	then
+		return fail("Phase3TirePowertrainCheck", "Invalid BasicTire/Steering/Powertrain tune")
+	end
+	local peakTorque = Physics.Powertrain.evaluateTorqueNm(
+		defaultTune.BasicPowertrain,
+		defaultTune.BasicPowertrain.peakTorqueRpm
+	)
+	if peakTorque <= 0 then
+		return fail("Phase3TirePowertrainCheck", "Powertrain.evaluateTorqueNm <= 0")
+	end
+
+	local clientFolder = ReplicatedStorage.OpenChassis.Core:FindFirstChild("Client")
+	if clientFolder == nil then
+		return fail("Phase3TirePowertrainCheck", "Missing Core.Client folder")
+	end
+	if clientFolder:FindFirstChild("VehicleDriveController") == nil then
+		return fail("Phase3TirePowertrainCheck", "Missing VehicleDriveController")
+	end
+	local legacyNames = {
+		"ContactTractionController",
+		"EngineController",
+		"ClutchController",
+		"TransmissionController",
+		"SteeringController",
+	}
+	for _, legacyName in legacyNames do
+		if clientFolder:FindFirstChild(legacyName) ~= nil then
+			return fail(
+				"Phase3TirePowertrainCheck",
+				"Legacy controller still present: " .. legacyName
+			)
+		end
+	end
+
+	return pass(
+		"Phase3TirePowertrainCheck",
+		string.format(
+			"SI Tire/Steering/Powertrain active (peak=%.0f N*m, %d gears); legacy controllers removed",
+			peakTorque,
+			#defaultTune.BasicPowertrain.gearRatios
+		)
+	)
+end
+
 local function runProfilerSanity(): ScenarioResult
 	Profiler.reset()
 	Profiler.setMicroProfilerEnabled(true)
@@ -227,5 +282,6 @@ return table.freeze({
 	BaselineCarHealth = runBaselineCarHealth,
 	Phase1CleanCarCheck = runPhase1CleanCarCheck,
 	Phase2ShapecastCheck = runPhase2ShapecastCheck,
+	Phase3TirePowertrainCheck = runPhase3TirePowertrainCheck,
 	ProfilerSanity = runProfilerSanity,
 })

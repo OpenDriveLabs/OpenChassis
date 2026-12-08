@@ -1,5 +1,6 @@
 --!strict
 
+local DefaultPhysics = require("./DefaultPhysics")
 local TuneTypes = require("../TuneTypes")
 
 type VehicleTune = TuneTypes.VehicleTune
@@ -65,20 +66,10 @@ local Default: VehicleTune = {
 	SusColor = "Bright red",
 	SusCoilCount = 6,
 
-	ShapecastSuspension = {
-		FrontFrequencyHz = 2.0,
-		RearFrequencyHz = 2.1,
-		FrontDampingBump = 0.45,
-		FrontDampingRebound = 0.65,
-		RearDampingBump = 0.45,
-		RearDampingRebound = 0.65,
-		FrontRestLengthMeters = 0.42,
-		RearRestLengthMeters = 0.42,
-		BumpStopRatio = 0.82,
-		BumpStopStiffnessRatio = 6.0,
-		CastStartMarginMeters = 0.25,
-		VisualGripMu = 1.15,
-	},
+	ShapecastSuspension = DefaultPhysics.ShapecastSuspension,
+	BasicTire = DefaultPhysics.BasicTire,
+	BasicSteering = DefaultPhysics.BasicSteering,
+	BasicPowertrain = DefaultPhysics.BasicPowertrain,
 
 	SteeringType = "Auto",
 	SteerRatio = 18,

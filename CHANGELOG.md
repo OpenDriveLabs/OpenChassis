@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+### Added
+- Authored verified Phase 3 research specification in `docs/specs/basic-tires-powertrain.md`.
+- Implemented pure SI `Tire` (`packages/physics/src/Tire.luau`), `Steering` (`packages/physics/src/Steering.luau`), `PowertrainTypes` (`packages/physics/src/PowertrainTypes.luau`), and `Powertrain` (`packages/physics/src/Powertrain.luau`) modules (`--!strict --!native --!optimize 2`) exported via `packages/physics/src/init.luau`.
+- Added Lune unit, 15° slope hill-hold, 20 FPS energy-capped braking, Ackermann geometry, 20 / 60 / 240 FPS invariance, and hot-path benchmark tests (`packages/physics/tests/TirePowertrainTests.luau`).
+- Extracted `packages/core/src/Shared/PhysicsTuneTypes.luau` and `packages/core/src/Shared/Tunes/DefaultPhysics.luau` with calibrated `BasicTire`, `BasicSteering`, and `BasicPowertrain` SI defaults.
+- Implemented `packages/core/src/Client/VehicleDriveController.luau` integrating `SuspensionRuntime`, `Steering`, `Powertrain`, and `Tire`, and added `Phase3TirePowertrainCheck` in `apps/demo-place/src/server/DriveStaticChecks.luau`.
+
+### Changed
+- Refactored `DriveTypes.luau`, `DriveStateInit.luau`, `DriveSession.luau`, `TuneTypes.luau`, and `Tunes/Default.luau` to drive through `VehicleDriveController` and `PowertrainState`.
+- Removed interim and legacy client drive modules (`ContactTractionController.luau`, `EngineController.luau`, `ClutchController.luau`, `TransmissionController.luau`, `SteeringController.luau`).
+- Bumped package and runtime version to `0.4.0` (`packages/core/src/Shared/Version.luau`, `pesde.toml`), closing Phase 3.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added

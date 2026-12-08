@@ -1,5 +1,7 @@
 --!strict
 
+local PhysicsTuneTypes = require("./PhysicsTuneTypes")
+
 export type Vec3Tuple = { number }
 export type DrivetrainConfig = "FWD" | "RWD" | "AWD"
 export type SteeringType = "Auto" | "Manual"
@@ -13,20 +15,10 @@ export type AutoShiftType = "DCT" | "Rev"
 export type AutoShiftVers = "New" | "Old"
 export type FourWheelSteerMode = "None" | "Static" | "Speed" | "Both"
 
-export type ShapecastSuspensionTune = {
-	FrontFrequencyHz: number,
-	RearFrequencyHz: number,
-	FrontDampingBump: number,
-	FrontDampingRebound: number,
-	RearDampingBump: number,
-	RearDampingRebound: number,
-	FrontRestLengthMeters: number,
-	RearRestLengthMeters: number,
-	BumpStopRatio: number,
-	BumpStopStiffnessRatio: number,
-	CastStartMarginMeters: number,
-	VisualGripMu: number,
-}
+export type ShapecastSuspensionTune = PhysicsTuneTypes.ShapecastSuspensionTune
+export type BasicTireTune = PhysicsTuneTypes.BasicTireTune
+export type BasicSteeringTune = PhysicsTuneTypes.BasicSteeringTune
+export type BasicPowertrainTune = PhysicsTuneTypes.BasicPowertrainTune
 
 export type TunePeripherals = {
 	MSteerWidth: number,
@@ -128,6 +120,9 @@ export type VehicleTune = {
 	SusColor: string,
 	SusCoilCount: number,
 	ShapecastSuspension: ShapecastSuspensionTune,
+	BasicTire: BasicTireTune,
+	BasicSteering: BasicSteeringTune,
+	BasicPowertrain: BasicPowertrainTune,
 	SteeringType: SteeringType,
 	SteerRatio: number,
 	LockToLock: number,

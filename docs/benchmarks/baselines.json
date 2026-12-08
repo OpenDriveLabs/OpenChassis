@@ -209,6 +209,109 @@
 					"totalMemoryMb": 2350.03
 				}
 			}
+		},
+		{
+			"version": "0.4.0",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 18,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00010,
+					"p95Ms": 0.00010,
+					"maxMs": 0.00040,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00057,
+					"p95Ms": 0.00060,
+					"maxMs": 0.06760,
+					"gcDeltaKb": 0.0
+				},
+				"TirePowertrain4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00154,
+					"p95Ms": 0.00260,
+					"maxMs": 0.02080,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"Phase3TirePowertrainCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"RestStability": {
+						"distanceMeters": 0.080,
+						"peakSpeedKmh": 1.38,
+						"minUpY": 1.0
+					},
+					"StraightAcceleration": {
+						"peakSpeedKmh": 103.60,
+						"distanceMeters": 66.73,
+						"peakRpm": 6939,
+						"maxGear": 3,
+						"peakLongG": 2.34
+					},
+					"StepSteerLeftRight": {
+						"leftYawDeltaDeg": -78.98,
+						"rightYawDeltaDeg": 70.13,
+						"peakLatG": 2.49,
+						"peakSteerDeg": 23.26
+					},
+					"BrakeAndReverse": {
+						"accelPeakKmh": 77.30,
+						"minForwardSpeedKmh": -32.84,
+						"peakDecelG": 2.71
+					},
+					"SuspensionDrop": {
+						"settledY": 0.395,
+						"finalVerticalVelMs": 0.045,
+						"minUpY": 1.0
+					},
+					"SuspensionBumps": {
+						"distanceMeters": 48.54,
+						"peakSpeedKmh": 68.13,
+						"minUpY": 0.999
+					},
+					"SuspensionSlope": {
+						"climbMeters": 11.90,
+						"peakSpeedKmh": 85.07,
+						"minUpY": 0.949
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.000776,
+						"p50Ms": 0.000700,
+						"p95Ms": 0.000900,
+						"p99Ms": 0.001200,
+						"maxMs": 0.005300
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 103,
+					"movingPrimitivesCount": 29,
+					"gcInfoKb": 1260,
+					"totalMemoryMb": 2352.41
+				}
+			}
 		}
 	]
 }

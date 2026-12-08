@@ -1,6 +1,10 @@
 --!strict
 
-local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Physics = require(ReplicatedStorage.OpenChassis.Physics)
+local Powertrain = Physics.Powertrain
+local Units = Physics.Units
 
 local DriveTypes = require("./DriveTypes")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
@@ -14,95 +18,89 @@ type WheelCornerState = SuspensionRuntime.WheelCornerState
 
 local DriveStateInit = {}
 
+local function computeGeometryMeters(corners: { WheelCornerState }): (number, number)
+	local frontZSum = 0
+	local frontCount = 0
+	local rearZSum = 0
+	local rearCount = 0
+	local minFrontX = math.huge
+	local maxFrontX = -math.huge
+
+	for _, corner in corners do
+		local pos = corner.mountLocalPos
+		if corner.isFront then
+			frontZSum += pos.Z
+			frontCount += 1
+			if pos.X < minFrontX then
+				minFrontX = pos.X
+			end
+			if pos.X > maxFrontX then
+				maxFrontX = pos.X
+			end
+		else
+			rearZSum += pos.Z
+			rearCount += 1
+		end
+	end
+
+	local wheelbaseM = 2.6
+	if frontCount > 0 and rearCount > 0 then
+		local avgFrontZ = frontZSum / frontCount
+		local avgRearZ = rearZSum / rearCount
+		wheelbaseM = math.max(Units.studsToMeters(math.abs(avgRearZ - avgFrontZ)), 1.2)
+	end
+
+	local trackM = 1.6
+	if frontCount >= 2 and maxFrontX > minFrontX then
+		trackM = math.max(Units.studsToMeters(maxFrontX - minFrontX), 0.8)
+	end
+
+	return wheelbaseM, trackM
+end
+
 function DriveStateInit.createState(
 	rig: ResolvedRig,
 	tune: VehicleTune,
 	corners: { WheelCornerState }
 ): (DriveState, VehicleTune)
-	local frontCount = 0
-	local rearCount = 0
-	local drivenCount = 0
-	local maxDia = 0
-	for _, corner in corners do
-		if corner.isFront then
-			frontCount += 1
-		else
-			rearCount += 1
-		end
-		if corner.driven then
-			drivenCount += 1
-		end
-		maxDia = math.max(maxDia, corner.part.Size.Y)
-	end
-	maxDia = math.max(maxDia, 0.01)
+	local ptState = Powertrain.createState(tune.BasicPowertrain)
+	local ptOut = Powertrain.step(ptState, tune.BasicPowertrain, {
+		rawThrottle = 0,
+		rawBrake = 0,
+		forwardSpeedMs = 0,
+		driveWheelAvgRadSec = 0,
+		autoMode = tune.TransModes[1] == "Auto",
+		pBrake = false,
+		clutchHeld = false,
+		shiftUpQueued = false,
+		shiftDownQueued = false,
+		isOn = tune.AutoStart and (tune.Engine or tune.Electric),
+	}, 0)
 
-	local parkEnabled = tune.Ratios[1] == 0
-	local parkOffset = if parkEnabled then 1 else 0
-	local startGear = if tune.AutoShiftVers == "Old" and tune.TransModes[1] == "Auto"
-		then 1
-		elseif parkOffset == 1 then -2
-		else 0
-
-	local effectiveTune = tune
-	if not tune.Engine and tune.Electric then
-		local patched = table.clone(tune)
-		patched.Redline = tune.E_Redline
-		patched.ShiftRPM = tune.E_Redline
-		patched.Turbochargers = 0
-		patched.Superchargers = 0
-		patched.Clutch = false
-		patched.IdleRPM = 0
-		patched.IdleThrottle = 0
-		patched.ClutchType = "Clutch"
-		patched.AutoShiftType = "DCT"
-		effectiveTune = patched
-	end
+	local wheelbaseM, trackWidthM = computeGeometryMeters(corners)
 
 	local state: DriveState = {
-		isOn = effectiveTune.AutoStart and (effectiveTune.Engine or effectiveTune.Electric),
-		starting = false,
-		autoClutch = true,
-		parkingGearEnabled = parkEnabled,
-		parkingGearOffset = parkOffset,
-		throttleSmoothed = 0,
+		isOn = tune.AutoStart and (tune.Engine or tune.Electric),
+		transMode = tune.TransModes[1],
 		throttleOut = 0,
-		brakeSmoothed = 0,
 		brakeOut = 0,
 		steerCurrent = 0,
-		clutchValue = 0,
 		clutchPressing = false,
 		playerClutch = false,
-		clutchKick = 0,
-		clutchModulate = 0,
-		stallOk = false,
-		ignitionStartClock = os.clock(),
-		gear = startGear,
-		transMode = effectiveTune.TransModes[1],
-		currentRatio = effectiveTune.Ratios[startGear + 2 + parkOffset] or 0,
-		cvtRatio = 0,
+		gear = ptState.gear,
+		currentRatio = ptState.currentRatio,
 		shifting = false,
-		shiftDirection = 0,
-		shiftTimer = 0,
-		revLimiting = false,
-		rpm = if effectiveTune.AutoStart then effectiveTune.IgnitionRPM else 0,
-		goalRpm = 0,
-		torqueTotal = 0,
-		hpTotal = 0,
-		turboBoost = 0,
-		superBoost = 0,
-		flywheelEnergy = 0,
+		rpm = ptState.rpm,
+		torqueTotal = ptState.torqueNm,
 		outTorque = 0,
-		speedLimitRadSec = 0,
 		pBrake = false,
-		tcsEnabled = effectiveTune.TCSEnabled,
+		tcsEnabled = tune.TCSEnabled,
 		tcsActive = false,
-		absEnabled = effectiveTune.ABSEnabled,
+		absEnabled = tune.ABSEnabled,
 		absActive = false,
-		escEnabled = effectiveTune.ESCEnabled and effectiveTune.TCSEnabled,
+		escEnabled = tune.ESCEnabled and tune.TCSEnabled,
 		escActive = false,
-		csEnabled = effectiveTune.CSEnabled,
-		csActive = false,
-		csAmt = 0,
+		csEnabled = tune.CSEnabled,
 		velocity = Vector3.zero,
 		oldVelocity = Vector3.zero,
 		acceleration = Vector3.zero,
@@ -110,16 +108,13 @@ function DriveStateInit.createState(
 		avgWheelSpeed = 0,
 		driveWheelSpeed = 0,
 		maxWheelSpin = 0,
-		wheelDiameter = maxDia,
-		wheelDiameterRatio = maxDia * math.pi / 60,
-		frontWheelCount = frontCount,
-		rearWheelCount = rearCount,
-		drivenWheelCount = drivenCount,
+		wheelbaseMeters = wheelbaseM,
+		trackWidthMeters = trackWidthM,
 		flipWaitClock = os.clock(),
 		flipDebouncing = false,
 		flipResetClock = os.clock(),
-		initialAutoShiftVers = effectiveTune.AutoShiftVers,
-		globalTemperatureC = (Workspace:GetAttribute("GlobalTemperature") :: number?) or 22,
+		powertrain = ptState,
+		powertrainOut = ptOut,
 		input = {
 			rawThrottle = 0,
 			rawBrake = 0,
@@ -135,7 +130,7 @@ function DriveStateInit.createState(
 		},
 	}
 
-	return state, effectiveTune
+	return state, tune
 end
 
 return table.freeze(DriveStateInit)

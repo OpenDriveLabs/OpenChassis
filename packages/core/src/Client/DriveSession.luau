@@ -2,22 +2,20 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local FixedTimestep = Physics.FixedTimestep
+local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
-local ContactTractionController = require("./ContactTractionController")
 local DriveStateInit = require("./DriveStateInit")
 local DriveTypes = require("./DriveTypes")
 local InputController = require("./InputController")
 local Profiler = require("../Shared/Profiler")
-local SteeringController = require("./SteeringController")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
-local TransmissionController = require("./TransmissionController")
 local TuneTypes = require("../Shared/TuneTypes")
 local Types = require("../Shared/Types")
+local VehicleDriveController = require("./VehicleDriveController")
 local VehicleRig = require("../Shared/VehicleRig")
 
 type VehicleTune = TuneTypes.VehicleTune
@@ -110,22 +108,15 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 
 			SuspensionRuntime.step(susState, fixedDt)
-			ContactTractionController.updateWheelMetrics(state, susState)
-			SteeringController.stepInputs(state, effectiveTune, fixedDt)
 			lastSteerRad =
-				SteeringController.stepSteering(state, effectiveTune, susState.corners, fixedDt)
-			TransmissionController.stepGear(state, effectiveTune, fixedDt)
-			ContactTractionController.step(state, effectiveTune, susState, weightBrick, fixedDt)
+				VehicleDriveController.step(state, effectiveTune, susState, weightBrick, fixedDt)
 		end)
 
 		if slowAccum >= 0.125 then
 			slowAccum %= 0.125
-			TransmissionController.stepAuto(state, effectiveTune)
 			if effectiveTune.AutoFlip then
 				stepAutoFlip(state, rig, effectiveTune)
 			end
-			state.globalTemperatureC = (Workspace:GetAttribute("GlobalTemperature") :: number?)
-				or 22
 		end
 		Profiler.endScope("LocalVehicleStep")
 	end)
@@ -163,34 +154,28 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		resetState = function()
 			FixedTimestep.reset(timestep)
 			SuspensionRuntime.reset(susState)
-			state.throttleSmoothed = 0
+			Powertrain.resetState(state.powertrain, effectiveTune.BasicPowertrain)
 			state.throttleOut = 0
-			state.brakeSmoothed = 0
 			state.brakeOut = 0
 			state.steerCurrent = 0
-			state.clutchValue = 0
 			state.clutchPressing = false
 			state.playerClutch = false
-			state.clutchKick = 0
-			state.clutchModulate = 0
-			state.revLimiting = false
 			state.pBrake = false
 			state.input.rawThrottle = 0
 			state.input.rawBrake = 0
 			state.input.steerTarget = 0
+			state.input.shiftUpQueued = false
+			state.input.shiftDownQueued = false
 			state.shifting = false
-			state.shiftDirection = 0
-			state.shiftTimer = 0
-			state.gear = if effectiveTune.AutoShiftVers == "Old" then 1 else 0
-			state.rpm = if effectiveTune.AutoStart then effectiveTune.IgnitionRPM else 0
-			state.goalRpm = state.rpm
-			state.turboBoost = 0
-			state.superBoost = 0
-			state.flywheelEnergy = 0
+			state.gear = state.powertrain.gear
+			state.rpm = state.powertrain.rpm
+			state.currentRatio = state.powertrain.currentRatio
+			state.torqueTotal = state.powertrain.torqueNm
 			state.outTorque = 0
 			state.velocity = Vector3.zero
 			state.oldVelocity = Vector3.zero
 			state.acceleration = Vector3.zero
+			lastSteerRad = 0
 		end,
 		destroy = function()
 			if destroyed then
