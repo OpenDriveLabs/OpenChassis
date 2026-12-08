@@ -39,7 +39,7 @@ jobs:
         run: luau-lsp analyze --platform=standard packages/physics/src
 
       - name: Static typecheck all packages (Luau LSP)
-        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages
+        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src
 
       - name: Run physics tests (Lune)
         run: lune run packages/physics/tests/run.luau

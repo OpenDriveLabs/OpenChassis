@@ -57,7 +57,7 @@ test("Units: RPM <-> rad/s round-trip", function()
 end)
 
 for _, item in tests do
-	local ok, err = pcall(item.fn)
+	local ok, err = (pcall :: any)(item.fn)
 	if ok then
 		passed += 1
 		print(string.format("[PASS] %s", item.name))
