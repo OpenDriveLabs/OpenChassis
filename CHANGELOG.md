@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+
 ### Added
 - Standalone telemetry dashboard plugin (`packages/plugins/telemetry-dashboard`): shows live speed (km/h), engine RPM and gear from `PluginContext` telemetry, declares `minCoreVersion`, installs and removes through Studio without editing the runtime, and ships as `OpenChassis-TelemetryDashboard.rbxm` next to `OpenChassis.rbxm`. Survives `StarterGui` respawns, validates the core SDK before installing, and refreshes at a frame-rate independent 20 Hz. See `docs/plugins/telemetry-dashboard.md`.
 - `scripts/drivebench.ps1 -WithDashboard` runs the full DriveBench with the telemetry dashboard loaded (`apps/demo-place/with-dashboard.project.json`).
