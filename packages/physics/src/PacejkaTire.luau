@@ -172,7 +172,8 @@ function PacejkaTire.solveCornerInto(
 	local s = math.sqrt(sx * sx + sy * sy)
 
 	local bEff = math.max(tune.pacejkaB, 0.1) * math.max(input.surfaceStiffnessScale, 0.1)
-	-- C <= 2 and E <= 1 keep sin(C * atan(...)) >= 0, so the force never turns along the slip.
+	-- C <= 2 and E <= 1 keep sin(C * atan(...)) >= 0: the Magic Formula term never reverses sign.
+	-- Camber thrust is added on top of it and may still point along the lateral slip.
 	local cVal = math.clamp(tune.pacejkaC, 0.1, 2)
 	local eVal = math.min(tune.pacejkaE, 1)
 	local dNorm = math.max(tune.pacejkaD, 1e-4)

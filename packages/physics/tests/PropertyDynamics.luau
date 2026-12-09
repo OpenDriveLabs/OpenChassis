@@ -93,7 +93,13 @@ local function simulateAtFps(input: any, fps: number): { number }
 		vehicle.vx,
 		vehicle.vy,
 		vehicle.heading,
+		vehicle.yawRate,
 		vehicle.q[1],
+		vehicle.q[2],
+		vehicle.q[3],
+		vehicle.qDot[1],
+		vehicle.qDot[2],
+		vehicle.qDot[3],
 		vehicle.powertrain.rpm,
 	}
 	for _, corner in vehicle.corners do
@@ -125,6 +131,9 @@ local function register()
 			finite(vehicle.heading, "heading")
 			finite(vehicle.powertrain, "powertrain")
 			finite({ clock.accumulator, clock.alpha }, "clock")
+			for _, corner in vehicle.corners do
+				finite({ corner.omega, corner.slip }, "wheel")
+			end
 		end
 	end)
 

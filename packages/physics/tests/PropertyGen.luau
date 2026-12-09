@@ -30,7 +30,9 @@ local pick = PropertyKit.pick
 local COMPOUNDS: { Physics.TireCompoundId } =
 	{ "Street", "Sport", "SemiSlick", "Slick", "Drift", "OffRoad" }
 local TRANS_MODES: { Physics.TransmissionMode } = { "Auto", "DCT", "Manual" }
-local TUNES_DIR = "packages/core/src/Shared/Tunes/"
+-- Resolved from this module, so the suite runs from any working directory.
+local MODULE_DIR = string.match(debug.info(1, "s"), "^(.*)[/\\]") or "."
+local TUNES_DIR = MODULE_DIR .. "/../../core/src/Shared/Tunes/"
 
 local function enumStub(): any
 	return setmetatable({}, {
