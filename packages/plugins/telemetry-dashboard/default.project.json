@@ -1,0 +1,10 @@
+{
+	"name": "OpenChassisTelemetryDashboard",
+	"tree": {
+		"$className": "Folder",
+		"$attributes": {
+			"MinCoreVersion": "0.7.0"
+		},
+		"$path": "src"
+	}
+}

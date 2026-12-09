@@ -1,5 +1,6 @@
 --!strict
 
+local DashboardFormatTests = require("./DashboardFormatTests")
 local Harness = require("./Harness")
 local MultiplayerTests = require("./MultiplayerTests")
 local Physics = require("../src")
@@ -170,5 +171,6 @@ TirePowertrainTests.register(Harness)
 SimcadePhysicsTests.register(Harness)
 MultiplayerTests.register(Harness)
 SdkTests.register(Harness)
+DashboardFormatTests.register(Harness)
 
 Harness.runAll()
