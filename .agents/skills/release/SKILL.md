@@ -18,7 +18,8 @@ Set the version in:
 - `docs/benchmarks/baselines.json` if DriveBench numbers changed
 
 Run skill `verify` (static gate + DriveBench). Open the PR titled `chore(release): vX.Y.Z`
-and wait for the maintainer to merge it.
+with label `ignore-for-release` (it needs no issue and no `[Unreleased]` line) and wait for the
+maintainer to merge it.
 
 ## 2. After the merge
 ```powershell

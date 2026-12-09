@@ -11,4 +11,4 @@
 - [ ] `packages/physics` has zero Roblox `Instance` or engine service dependencies
 - [ ] `.\scripts\check.ps1` passes locally (`stylua --check`, `selene`, `luau-lsp analyze`, `lune` tests)
 - [ ] Runtime/physics change: DriveBench summary pasted below (`verify` skill)
-- [ ] Added a line under `## [Unreleased]` in `CHANGELOG.md`
+- [ ] Added a line under `## [Unreleased]` in `CHANGELOG.md` (release PRs skip this and the issue link)

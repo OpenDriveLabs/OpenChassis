@@ -5,7 +5,7 @@
 - **Owner:** OpenDriveLabs
 
 ## 1. Goal & Scope
-State the single focused deliverable for this spec and explicitly list what is out of scope for this phase.
+State the single focused deliverable for this spec and explicitly list what is out of scope for this version.
 
 ## 2. References & Sources (No Coding From Memory)
 List every primary source actually consulted before writing code:
@@ -24,8 +24,8 @@ Define all inputs, outputs, constants, SI units (`m`, `kg`, `N`, `N·m`, `rad/s`
 
 ## 5. Verification Plan
 1. **Static & Lune Unit Tests:** (exact formulas and 20/60/240 FPS assertions to run in `lune`)
-2. **Mandatory Roblox Studio Drive Test (Umbilical):**
-   - Sync command: `umbilical serve apps/demo-place/default.project.json` + `umbilical status --wait`
-   - Playtest maneuvers: accelerate, steer left/right, brake, reverse, and subsystem-specific maneuver
-   - Telemetry & Output assertions: zero errors/warnings in `umbilical logs` / console, expected speed/forces/positions
-   - Visual capture: `screen_capture` or `video_capture`
+2. **DriveBench (`.\scripts\drivebench.ps1`, headless):**
+   - Existing scenarios that must stay green, plus any new maneuver or check this spec adds
+     (register it in `scripts/drivebench.ps1`)
+   - Expected telemetry thresholds for the new behavior (speed, forces, positions, zero errors)
+   - Optional visual capture (Studio MCP `screen_capture`) only for geometry or rendering changes

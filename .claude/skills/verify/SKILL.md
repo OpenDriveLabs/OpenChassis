@@ -16,11 +16,15 @@ Runs stylua, selene, Umbilical sourcemap, luau-lsp strict analysis, Lune physics
 Must exit 0 with zero warnings. Never relax a test to make it pass.
 
 ## 2. DriveBench (runtime or physics changes)
-One headless call; it opens its own hidden Studio:
+One headless call (~2 min); it opens its own hidden Studio and runs all 24 scenarios:
 ```powershell
-umbilical test apps/demo-place/default.project.json --hidden --script apps/demo-place/tests/edit_check.luau --playtest '{"bench":"DriveBench","scenarios":["BaselineTrackCheck","BaselineCarHealth","Phase1CleanCarCheck","RestStability","StraightAcceleration","StepSteerLeftRight","BrakeAndReverse","SuspensionDrop","ProfilerSanity"]}' --json
+.\scripts\drivebench.ps1
 ```
-Pass when `ok == true`, `value.passed == true` and there are zero errors:
+Use `-Scenarios A,B` to rerun a subset while debugging and `-Open` for a visible Studio.
+A new maneuver or check must also be added to the default list in `scripts/drivebench.ps1`.
+
+Pass when the JSON has `ok == true`, the `DriveBench` step has `value.passed == true`, and every
+entry in `value.scenarios` has `passed == true`. Key thresholds:
 - `RestStability`: `distanceMeters < 0.5`, `minUpY > 0.98`
 - `StraightAcceleration`: `peakSpeedKmh > 40`, `distanceMeters > 15`, `minUpY > 0.95`
 - `StepSteerLeftRight`: `left.yawDeltaDeg < -10`, `right.yawDeltaDeg > 10`, `peakLatG > 0.15`
@@ -28,7 +32,7 @@ Pass when `ok == true`, `value.passed == true` and there are zero errors:
 - `SuspensionDrop`: `minUpY > 0.95`, `finalVerticalVelMs < 0.5`
 - `ProfilerSanity`: no budget violations
 
-Paste the pass/fail summary into the PR description.
+Paste the pass count (e.g. `DriveBench 24/24`) and any failing scenario details into the PR.
 
 ## 3. Visual check (only for releases or geometry debugging)
 `umbilical serve apps/demo-place/default.project.json --no-tray`, `umbilical status --wait`,

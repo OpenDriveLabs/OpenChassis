@@ -74,23 +74,43 @@ else
 	fail("README.md status badge does not match v" .. version)
 end
 
--- Skills live in .agents/skills (source) and are mirrored byte-for-byte to .claude/skills.
+-- Skills live in .agents/skills (source) and are mirrored file-for-file to .claude/skills.
 local SKILL_SOURCE = ".agents/skills"
 local SKILL_MIRROR = ".claude/skills"
-local beforeSkillFailures = #failures
-for _, name in fs.readDir(SKILL_SOURCE) do
-	local sourcePath = SKILL_SOURCE .. "/" .. name .. "/SKILL.md"
-	local mirrorPath = SKILL_MIRROR .. "/" .. name .. "/SKILL.md"
-	if not fs.isFile(mirrorPath) then
-		fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
-	elseif fs.readFile(mirrorPath) ~= fs.readFile(sourcePath) then
-		fail(mirrorPath .. " differs from " .. sourcePath)
+
+local function compareTree(sourceDir: string, mirrorDir: string)
+	for _, entry in fs.readDir(sourceDir) do
+		local sourcePath = sourceDir .. "/" .. entry
+		local mirrorPath = mirrorDir .. "/" .. entry
+		if fs.isDir(sourcePath) then
+			if fs.isDir(mirrorPath) then
+				compareTree(sourcePath, mirrorPath)
+			else
+				fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+			end
+		elseif not fs.isFile(mirrorPath) then
+			fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+		elseif fs.readFile(mirrorPath) ~= fs.readFile(sourcePath) then
+			fail(mirrorPath .. " differs from " .. sourcePath)
+		end
+	end
+	for _, entry in fs.readDir(mirrorDir) do
+		if not fs.isDir(sourceDir .. "/" .. entry) and not fs.isFile(sourceDir .. "/" .. entry) then
+			fail(mirrorDir .. "/" .. entry .. " has no source in " .. sourceDir)
+		end
 	end
 end
-for _, name in fs.readDir(SKILL_MIRROR) do
-	if not fs.isDir(SKILL_SOURCE .. "/" .. name) then
-		fail(SKILL_MIRROR .. "/" .. name .. " has no source in " .. SKILL_SOURCE)
+
+local beforeSkillFailures = #failures
+if not fs.isDir(SKILL_SOURCE) or not fs.isDir(SKILL_MIRROR) then
+	fail("Both " .. SKILL_SOURCE .. " and " .. SKILL_MIRROR .. " must exist")
+else
+	for _, name in fs.readDir(SKILL_SOURCE) do
+		if not fs.isFile(SKILL_SOURCE .. "/" .. name .. "/SKILL.md") then
+			fail(SKILL_SOURCE .. "/" .. name .. " has no SKILL.md")
+		end
 	end
+	compareTree(SKILL_SOURCE, SKILL_MIRROR)
 end
 if #failures == beforeSkillFailures then
 	pass(SKILL_MIRROR .. " mirrors " .. SKILL_SOURCE)

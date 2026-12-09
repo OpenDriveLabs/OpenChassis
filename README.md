@@ -47,7 +47,7 @@ OpenChassis/
 
 ## Status & Roadmap
 
-- **Current release:** `v0.7.0`, which includes the capabilities listed above.
+- **Current release:** shown in the status badge above; it includes the capabilities listed in the table.
 - **What changed in each version:** [CHANGELOG.md](./CHANGELOG.md) and [GitHub Releases](https://github.com/OpenDriveLabs/OpenChassis/releases).
 - **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API, legacy A-Chassis removed, and `.rbxm` / `.rbxl` artifacts.
 

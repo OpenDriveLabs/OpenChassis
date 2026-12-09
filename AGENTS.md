@@ -20,7 +20,7 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 
 ## Physics
 - SI units inside physics (`m`, `kg`, `N`, `N·m`, `rad/s`, `Hz`); convert studs only via `Units`.
-- Same behaviour at 20 / 60 / 240 FPS: fixed-timestep accumulator, energy-capped impulses.
+- Same behaviour at 20 / 60 / 240 FPS: fixed-timestep accumulator, energy-capped damping.
 - Conventions: `docs/physics/units-and-conventions.md`. Models: ADR-0002, ADR-0003, ADR-0004.
 
 ## Before code
@@ -31,13 +31,13 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 
 ## Done = verified (skill `verify`)
 - `.\scripts\check.ps1` passes.
-- Runtime or physics changes also pass DriveBench (`umbilical test --hidden`); paste its summary in the PR.
+- Runtime or physics changes also pass DriveBench (`.\scripts\drivebench.ps1`); paste its summary in the PR.
 - A bug that took more than one attempt gets a note in `docs/learnings/`.
 
 ## Git and GitHub
 - One issue -> one short-lived branch (`feat/`, `fix/`, `docs/`, `refactor/`) -> one small PR -> squash merge.
 - The PR title is a Conventional Commit (`fix(physics): clamp rebound at 20 FPS`); it becomes
   the commit message and the release note. Add a line under `## [Unreleased]` in `CHANGELOG.md`.
-- Never push to `main` directly.
+- Never push to `main` directly. Only release PRs (`release/vX.Y.Z`) skip the issue and the changelog line.
 - No phases: versions only. Roadmap = GitHub Milestones. History = `CHANGELOG.md`.
 - Releases follow skill `release` and need maintainer approval.

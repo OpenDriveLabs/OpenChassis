@@ -20,7 +20,7 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
   - `feat(physics): add Pacejka combined slip calculation`
   - `fix(suspension): clamp rebound impulse at 20 fps`
   - `docs(spec): specify shapecast suspension equations`
-- Every PR links an issue, uses a Conventional Commit title, and adds a line under `## [Unreleased]` in `CHANGELOG.md`.
+- Every PR links an issue, uses a Conventional Commit title, and adds a line under `## [Unreleased]` in `CHANGELOG.md`. Release PRs (`release/vX.Y.Z`, label `ignore-for-release`) are the only exception.
 - Pull requests are merged via **Squash Merge**; nobody pushes to `main` directly.
 
 ## Versioning & GitHub Management
@@ -45,4 +45,4 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
    .\scripts\check.ps1
    ```
    This verifies formatting (`stylua --check`), linting (`selene`), sourcemap (`umbilical sourcemap`), static types (`luau-lsp analyze`), and unit/multi-FPS tests (`lune run packages/physics/tests/run.luau`).
-3. **Mandatory DriveBench for runtime/physics changes**: run the headless virtual-driver suite described in the `verify` skill (`.agents/skills/verify/SKILL.md`) and paste its summary into the PR.
+3. **Mandatory DriveBench for runtime/physics changes**: run `.\scripts\drivebench.ps1` (headless virtual driver, all scenarios; see the `verify` skill) and paste its summary into the PR.
