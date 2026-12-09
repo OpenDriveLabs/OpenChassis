@@ -9,8 +9,8 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 
 ## Code (ADR-0005)
 - Every `.luau` file starts with `--!strict`, has one responsibility and stays <= 300 lines.
-- `packages/physics` and binary codecs also use `--!native` and `--!optimize 2`,
-  flat typed records and pure functions; no `setmetatable` in hot paths.
+- `packages/physics/src` and binary codecs also use `--!native` and `--!optimize 2`,
+  flat typed records and pure functions; no `setmetatable` in hot paths (tests are exempt).
 - `packages/physics` is pure Luau: no `game`, `workspace`, `Instance` or services. It must run in Lune.
 - One `Bootstrap.server.luau` and one `Bootstrap.client.luau`; all logic lives in ModuleScripts.
 - No scripts inside vehicle Models: tag `Vehicle` + `TuneId` attribute, driven by `packages/core`.
@@ -24,8 +24,9 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 - Conventions: `docs/physics/units-and-conventions.md`. Models: ADR-0002, ADR-0003, ADR-0004.
 
 ## Before code
-- Physics or Roblox API work starts with a source-backed spec in `docs/specs/` (skill `spec`).
-  Never write formulas or APIs from memory.
+- Physics or Roblox API work starts with a source-backed spec in `docs/specs/` (skill `spec`),
+  checked by a reviewer other than its author before code. Never write formulas or APIs from memory.
+- A small bound or guard found while testing may land with its spec update in the same PR.
 - A physics model or architecture change also needs an ADR in `docs/adr/`.
 - Git + Umbilical are the source of truth; never keep Studio-only edits.
 

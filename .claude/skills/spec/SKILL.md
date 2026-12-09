@@ -18,9 +18,10 @@ Use for any new subsystem, physics change or Roblox API integration. Never code 
    sources, exact SI formulas, axes (`-Z` forward, `+X` right, `+Y` up), edge cases
    (rest at 0 km/h, slopes, 20 / 60 / 240 FPS) and the DriveBench scenarios that prove it.
 4. Link the new spec (and any new ADR) in `docs/index.md`; the docs site has no auto-sidebar.
-   Open the PR with the spec. Physics and architecture specs wait for maintainer approval
-   before implementation.
-6. Implement strictly to the spec, then run skill `verify`. Mark the spec `Status: Verified`.
+   Open the PR with the spec. A reviewer other than the author checks physics and architecture
+   specs before implementation; a small bound or guard found while testing may ship with its
+   spec update in the same PR.
+5. Implement strictly to the spec, then run skill `verify`. Mark the spec `Status: Verified`.
 
 ## Invariants to keep (details in the ADRs)
 - Suspension (ADR-0002): Shapecast contact, energy-capped damping, tuning by natural frequency (Hz)
