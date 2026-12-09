@@ -289,5 +289,6 @@ return table.freeze({
 	Phase3TirePowertrainCheck = runPhase3TirePowertrainCheck,
 	Phase4SimcadeCheck = DrivePhaseChecks.Phase4SimcadeCheck,
 	Phase5MultiplayerCheck = DrivePhaseChecks.Phase5MultiplayerCheck,
+	Phase6SdkCheck = DrivePhaseChecks.Phase6SdkCheck,
 	ProfilerSanity = runProfilerSanity,
 })

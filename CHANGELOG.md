@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-08
+
+### Added
+- Authored Phase 6 specification in `docs/specs/ias-audio-plugin-sdk.md`.
+- Implemented native Roblox Input Action System (`InputContext`, `InputAction`, `InputBinding`) rig `packages/core/src/Client/InputActionRig.luau` with runtime rebinding and `InputController.luau` signal integration + chat/TextBox focus gating.
+- Implemented node-based Roblox Audio API rig `packages/core/src/Client/AudioRig.luau` (`AudioPlayer` -> channel `AudioFader` [`Engine`, `Tires`, `Effects`] -> master `AudioFader` -> `AudioEmitter` via `Wire`, zero legacy `Sound`).
+- Implemented typed `PluginContext` SDK (`packages/core/src/SDK/PluginRegistry.luau`, `PluginHost.luau`, `SDK/init.luau`) with `minCoreVersion` validation, LIFO `PluginCleanup`, NaN/magnitude clamping on `PhysicsModifiers`, scoped `BindableEvent` message bus, and official opt-in plugins (`EngineAudioPlugin`, `NitrousBoostPlugin`).
+- Extracted `packages/core/src/Client/SnapshotPublisher.luau` and integrated `AudioRig` + `PluginHost` physics modifiers into `DriveSession.luau`, `VehicleDriveController.luau`, and `CornerTractionStep.luau`.
+- Added Lune unit tests in `packages/physics/tests/SdkTests.luau` (29/29 passing) and `Phase6SdkCheck` in `DrivePhaseChecks.luau` / `DriveStaticChecks.luau` (24/24 `DriveBench` scenarios).
+
+### Changed
+- Updated `Version.luau`, `pesde.toml`, `README.md`, `docs/STATUS.md`, `docs/index.md`, and `docs/benchmarks/baselines.json` to `0.7.0`.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

@@ -57,7 +57,8 @@ function CornerTractionStep.stepCorners(
 	susState: SuspensionState,
 	weightBrick: BasePart,
 	ptOut: Physics.PowertrainOutput,
-	dt: number
+	dt: number,
+	brakeBiasOffset: number?
 )
 	local chassisCf = weightBrick.CFrame
 	local chassisUp = chassisCf.UpVector
@@ -68,7 +69,7 @@ function CornerTractionStep.stepCorners(
 		then 0
 		elseif tune.Config == "RWD" then 1
 		else math.clamp(tune.BasicPowertrain.driveBias, 0, 1)
-	local brakeBias = math.clamp(tune.BasicPowertrain.brakeBias, 0, 1)
+	local brakeBias = math.clamp(tune.BasicPowertrain.brakeBias + (brakeBiasOffset or 0), 0.1, 0.9)
 	local pBrakeBias = math.clamp(tune.BasicPowertrain.pBrakeBias, 0, 1)
 	local frontCount = math.max(susState.frontCount, 1)
 	local rearCount = math.max(susState.rearCount, 1)

@@ -1,6 +1,7 @@
 --!strict
 
 export type CollisionMode = "None" | "KinematicSolid"
+export type AudioChannel = "Engine" | "Tires" | "Effects"
 
 export type PhysicsModifiers = {
 	torqueMultiplier: number,
@@ -26,10 +27,45 @@ export type PluginCleanup = {
 	clean: (self: PluginCleanup) -> (),
 }
 
+export type PhysicsHookFn = (
+	telemetry: TelemetrySnapshot,
+	dt: number,
+	outModifiers: PhysicsModifiers
+) -> ()
+
+export type PluginInputApi = {
+	addAction: (
+		name: string,
+		actionType: Enum.InputActionType,
+		keyCode: Enum.KeyCode?
+	) -> InputAction,
+	rebind: (actionName: string, keyCode: Enum.KeyCode) -> boolean,
+	getState: (actionName: string) -> any,
+}
+
+export type PluginAudioApi = {
+	createPlayer: (channel: AudioChannel, assetId: string, looping: boolean?) -> AudioPlayer,
+	setChannelVolume: (channel: AudioChannel, volume: number) -> (),
+}
+
+export type PluginNetworkApi = {
+	send: (channel: string, payload: unknown) -> (),
+	onReceive: (channel: string, handler: (payload: unknown) -> ()) -> RBXScriptConnection,
+}
+
+export type PluginHooksApi = {
+	onPhysicsStep: (fn: PhysicsHookFn) -> () -> (),
+}
+
 export type PluginContext = {
 	vehicleId: string,
 	tuneId: string,
+	model: Model,
 	telemetry: TelemetrySnapshot,
+	input: PluginInputApi,
+	audio: PluginAudioApi,
+	network: PluginNetworkApi,
+	hooks: PluginHooksApi,
 	cleanup: PluginCleanup,
 }
 

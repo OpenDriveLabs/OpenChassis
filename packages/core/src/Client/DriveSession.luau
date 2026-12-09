@@ -2,18 +2,20 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
+local AudioRig = require("./AudioRig")
 local DebugOverlay = require("./DebugOverlay")
 local DriveStateInit = require("./DriveStateInit")
 local DriveTypes = require("./DriveTypes")
 local InputController = require("./InputController")
+local PluginHost = require("../SDK/PluginHost")
 local Profiler = require("../Shared/Profiler")
 local SnapshotCodec = require("../Shared/SnapshotCodec")
+local SnapshotPublisher = require("./SnapshotPublisher")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
 local Types = require("../Shared/Types")
@@ -38,22 +40,21 @@ local DriveSession = {}
 local sessionSeq = 0
 local SNAPSHOT_INTERVAL_SEC = 1 / SnapshotCodec.SEND_HZ
 
-local function resolveSnapshotRemote(): UnreliableRemoteEvent?
-	local root = ReplicatedStorage:FindFirstChild("OpenChassis")
-	local remotes = if root ~= nil then root:FindFirstChild("Remotes") else nil
-	local ev = if remotes ~= nil then remotes:FindFirstChild("VehicleSnapshot") else nil
-	return if ev ~= nil and ev:IsA("UnreliableRemoteEvent") then ev else nil
-end
-
-local function packWheelTravelRatio(
-	corners: { SuspensionRuntime.WheelCornerState },
-	index: number
-): number
-	local corner = corners[index]
-	if corner == nil then
-		return 0
-	end
-	return math.clamp(corner.currTravelMeters / math.max(corner.tune.restLengthMeters, 0.01), 0, 1)
+local function fillTelemetry(
+	out: TelemetrySnapshot,
+	state: DriveState,
+	steerRad: number
+): TelemetrySnapshot
+	out.speedMs = Units.studsToMeters(state.velocity.Magnitude)
+	out.engineRpm = state.rpm
+	out.gear = state.gear
+	out.throttle = state.throttleOut
+	out.brake = state.brakeOut
+	out.steerAngleRad = steerRad
+	out.absActive = state.absActive
+	out.tcsActive = state.tcsActive
+	out.escActive = state.escActive
+	return out
 end
 
 local function stepAutoFlip(state: DriveState, rig: ResolvedRig, tune: VehicleTune)
@@ -105,15 +106,39 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local state, effectiveTune = DriveStateInit.createState(rig, tune, susState.corners)
 	local debugOverlay = DebugOverlay.create(rig.model, #susState.corners)
 
-	local disconnectInput = InputController.connect(state, effectiveTune)
+	local disconnectInput, inputRig = InputController.connect(state, effectiveTune)
+	local audioRig = AudioRig.create(weightBrick)
 	local slowAccum = 0
 	local netAccum = 0
 	local entryGraceRemaining = 0.25
 	local lastSteerRad = 0
 	local virtualInput: VirtualInput? = nil
-	local txBuf = buffer.create(SnapshotCodec.PACKET_SIZE)
-	local txSnap = SnapshotCodec.createSnapshot()
-	local txRemote = resolveSnapshotRemote()
+	local publishSnapshot = SnapshotPublisher.create()
+	local telemetryScratch: TelemetrySnapshot = {
+		speedMs = 0,
+		engineRpm = state.rpm,
+		gear = state.gear,
+		throttle = 0,
+		brake = 0,
+		steerAngleRad = 0,
+		absActive = false,
+		tcsActive = false,
+		escActive = false,
+	}
+	local pluginModifiers: Types.PhysicsModifiers = {
+		torqueMultiplier = 1,
+		brakeBiasOffset = 0,
+		rideHeightOffsetMeters = 0,
+		extraForceWorld = nil,
+	}
+	local pluginHost = PluginHost.create({
+		vehicleId = tostring(rig.model:GetAttribute("OpenChassisNetId") or rig.model.Name),
+		tuneId = tostring(rig.model:GetAttribute("TuneId") or "Default"),
+		model = rig.model,
+		telemetry = telemetryScratch,
+		inputRig = inputRig,
+		audioRig = audioRig,
+	})
 
 	local preSimConn = RunService.PreSimulation:Connect(function(dtSim: number)
 		Profiler.beginScope("LocalVehicleStep")
@@ -135,9 +160,20 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 		end
 
+		if pluginHost.getHookCount() > 0 then
+			fillTelemetry(telemetryScratch, state, lastSteerRad)
+			pluginHost.evaluateModifiers(telemetryScratch, fixedDt, pluginModifiers)
+		end
+
 		SuspensionRuntime.step(susState, fixedDt)
-		lastSteerRad =
-			VehicleDriveController.step(state, effectiveTune, susState, weightBrick, fixedDt)
+		lastSteerRad = VehicleDriveController.step(
+			state,
+			effectiveTune,
+			susState,
+			weightBrick,
+			fixedDt,
+			if pluginHost.getHookCount() > 0 then pluginModifiers else nil
+		)
 
 		if entryGraceRemaining > 0 then
 			entryGraceRemaining -= fixedDt
@@ -153,36 +189,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 
 		if netAccum >= SNAPSHOT_INTERVAL_SEC then
 			netAccum %= SNAPSHOT_INTERVAL_SEC
-			local netIdAttr = rig.model:GetAttribute("OpenChassisNetId")
-			local netId = if typeof(netIdAttr) == "number" then math.floor(netIdAttr) else 0
-			if txRemote == nil then
-				txRemote = resolveSnapshotRemote()
-			end
-			if netId > 0 and txRemote ~= nil then
-				local cf = weightBrick.CFrame
-				local vel = weightBrick.AssemblyLinearVelocity
-				local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cf:GetComponents()
-				local qx, qy, qz, qw =
-					SnapshotCodec.matrixToQuat(r00, r01, r02, r10, r11, r12, r20, r21, r22)
-				local corners = susState.corners
-				local omegaSum = 0
-				for _, corner in corners do
-					omegaSum += corner.wheelOmegaRadSec
-				end
-				txSnap.netId = netId
-				txSnap.serverTime = Workspace:GetServerTimeNow()
-				txSnap.px, txSnap.py, txSnap.pz = px, py, pz
-				txSnap.qx, txSnap.qy, txSnap.qz, txSnap.qw = qx, qy, qz, qw
-				txSnap.vx, txSnap.vy, txSnap.vz = vel.X, vel.Y, vel.Z
-				txSnap.steerRad = lastSteerRad
-				txSnap.wheelOmegaRadSec = if #corners > 0 then omegaSum / #corners else 0
-				txSnap.travel0 = packWheelTravelRatio(corners, 1)
-				txSnap.travel1 = packWheelTravelRatio(corners, 2)
-				txSnap.travel2 = packWheelTravelRatio(corners, 3)
-				txSnap.travel3 = packWheelTravelRatio(corners, 4)
-				SnapshotCodec.encodeInto(txBuf, 0, txSnap)
-				txRemote:FireServer(txBuf)
-			end
+			publishSnapshot(rig.model, weightBrick, susState, lastSteerRad)
 		end
 
 		if slowAccum >= 0.125 then
@@ -271,6 +278,8 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			pcall(function()
 				RunService:UnbindFromRenderStep(renderStepName)
 			end)
+			pluginHost.destroy()
+			audioRig.destroy()
 			disconnectInput()
 			debugOverlay.destroy()
 			SuspensionRuntime.clearDriveForces(susState)

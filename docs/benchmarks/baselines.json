@@ -769,6 +769,133 @@
 					"totalMemoryMb": 2850.14
 				}
 			}
+		},
+		{
+			"version": "0.7.0",
+			"date": "2026-12-08",
+			"lune": {
+				"testsPassed": 29,
+				"testsFailed": 0,
+				"UnitsHotPath": {
+					"iterations": 5000,
+					"meanMs": 0.00012,
+					"p95Ms": 0.00020,
+					"maxMs": 0.00160,
+					"gcDeltaKb": 0.0
+				},
+				"Suspension4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00075,
+					"p95Ms": 0.00110,
+					"maxMs": 0.02820,
+					"gcDeltaKb": 0.0
+				},
+				"TirePowertrain4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.00419,
+					"p95Ms": 0.00490,
+					"maxMs": 3.71810,
+					"gcDeltaKb": 0.0
+				},
+				"Simcade4CornerStep": {
+					"iterations": 5000,
+					"meanMs": 0.01825,
+					"p95Ms": 0.01540,
+					"maxMs": 8.82410,
+					"gcDeltaKb": 0.0
+				},
+				"SnapshotPipeline": {
+					"iterations": 5000,
+					"meanMs": 0.00266,
+					"p95Ms": 0.00200,
+					"maxMs": 3.72180,
+					"gcDeltaKb": 0.0
+				}
+			},
+			"studioDriveBench": {
+				"mode": "hidden",
+				"scenariosPassed": [
+					"BaselineTrackCheck",
+					"BaselineCarHealth",
+					"Phase1CleanCarCheck",
+					"Phase2ShapecastCheck",
+					"Phase3TirePowertrainCheck",
+					"Phase4SimcadeCheck",
+					"Phase5MultiplayerCheck",
+					"Phase6SdkCheck",
+					"RestStability",
+					"StraightAcceleration",
+					"StepSteerLeftRight",
+					"BrakeAndReverse",
+					"BrakeAndSteer",
+					"SuspensionDrop",
+					"SuspensionBumps",
+					"SuspensionSlope",
+					"SurfaceGripComparison",
+					"SeatEntryStability",
+					"WheelJitterCheck",
+					"HighDropNoPenetration",
+					"HighSpeedWallImpact",
+					"ObstacleCurbCheck",
+					"ObstacleCoastNoBoost",
+					"ProfilerSanity"
+				],
+				"maneuvers": {
+					"Phase6SdkCheck": {
+						"iasContext": true,
+						"audioNodes": true,
+						"officialPluginsMounted": 2
+					},
+					"BrakeAndSteer": {
+						"entryKmh": 51.2,
+						"finalKmh": 11.5,
+						"yawDeltaDeg": 43.5,
+						"peakDecelG": 1.58
+					},
+					"SeatEntryStability": {
+						"maxMoveMeters": 0.000,
+						"maxSpeedKmh": 0.01,
+						"maxWheelJitterMm": 0.00
+					},
+					"WheelJitterCheck": {
+						"restJitterMm": 0.32,
+						"cruiseJitterMm": 0.23
+					},
+					"HighDropNoPenetration": {
+						"maxGroundPenetrationM": 0.000,
+						"minUpY": 1.0,
+						"finalVerticalVelMs": 0.012
+					},
+					"ObstacleCurbCheck": {
+						"distanceMeters": 30.4,
+						"maxGroundPenetrationM": 0.000,
+						"minUpY": 1.0
+					},
+					"ObstacleCoastNoBoost": {
+						"entrySpeedKmh": 26.4,
+						"peakHorizSpeedKmh": 26.4,
+						"speedGainKmh": 0.00,
+						"distanceMeters": 17.9,
+						"minUpY": 1.0
+					}
+				},
+				"profiler": {
+					"LocalVehicleStep": {
+						"count": 200,
+						"meanMs": 0.0004515,
+						"p50Ms": 0.000400,
+						"p95Ms": 0.000600,
+						"p99Ms": 0.000900,
+						"maxMs": 0.005100
+					}
+				},
+				"engineStats": {
+					"primitivesCount": 109,
+					"movingPrimitivesCount": 30,
+					"gcInfoKb": 1293,
+					"totalMemoryMb": 2832.54
+				}
+			}
 		}
 	]
 }

@@ -4,10 +4,12 @@ local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local DriveTypes = require("./DriveTypes")
+local InputActionRig = require("./InputActionRig")
 local TuneTypes = require("../Shared/TuneTypes")
 
 type DriveState = DriveTypes.DriveState
 type VehicleTune = TuneTypes.VehicleTune
+type InputActionRigHandle = InputActionRig.InputActionRigHandle
 
 local InputController = {}
 
@@ -24,74 +26,112 @@ local function isMouseBindingMatch(
 	return (input.KeyCode :: EnumItem) == (binding :: EnumItem)
 end
 
-local function handleToggleKeys(input: InputObject, state: DriveState, tune: VehicleTune)
-	local ctrl = tune.Controls
-	local key = input.KeyCode
-	local isBegin = input.UserInputState == Enum.UserInputState.Begin
-	local isEnd = input.UserInputState == Enum.UserInputState.End
-	local inp = state.input
+local function connectActionSignals(
+	rig: InputActionRigHandle,
+	state: DriveState,
+	tune: VehicleTune,
+	connections: { RBXScriptConnection }
+)
+	local function hookAction(
+		name: string,
+		onPressed: (() -> ())?,
+		onReleased: (() -> ())?,
+		onChanged: ((val: any) -> ())?
+	)
+		local action = rig.getAction(name)
+		if action == nil then
+			return
+		end
+		if onPressed ~= nil then
+			table.insert(connections, action.Pressed:Connect(onPressed))
+		end
+		if onReleased ~= nil then
+			table.insert(connections, action.Released:Connect(onReleased))
+		end
+		if onChanged ~= nil then
+			table.insert(connections, action.StateChanged:Connect(onChanged))
+		end
+	end
 
-	if
-		(
-			key == ctrl.ContlrShiftDown
-			or (inp.mouseSteerActive and key == ctrl.MouseShiftDown)
-			or ((not inp.mouseSteerActive) and key == ctrl.ShiftDown)
-		)
-		and ((state.isOn and ((state.transMode == "Auto" and state.gear <= 1) and tune.AutoShiftVers == "New") or state.transMode == "Semi") or state.transMode == "Manual")
-		and isBegin
-	then
-		inp.shiftDownQueued = true
-	elseif
-		(
-			key == ctrl.ContlrShiftUp
-			or (inp.mouseSteerActive and key == ctrl.MouseShiftUp)
-			or ((not inp.mouseSteerActive) and key == ctrl.ShiftUp)
-		)
-		and ((state.isOn and ((state.transMode == "Auto" and state.gear < 1) and tune.AutoShiftVers == "New") or state.transMode == "Semi") or state.transMode == "Manual")
-		and isBegin
-	then
-		inp.shiftUpQueued = true
-	elseif
-		(
-			key == ctrl.ContlrClutch
-			or (inp.mouseSteerActive and key == ctrl.MouseClutch)
-			or ((not inp.mouseSteerActive) and key == ctrl.Clutch)
-		) and state.transMode == "Manual"
-	then
-		if isBegin then
+	hookAction("Throttle", nil, nil, function(val: any)
+		if not state.input.mouseSteerActive and typeof(val) == "number" then
+			state.input.rawThrottle = math.clamp(val, 0, 1)
+		end
+	end)
+
+	hookAction("Brake", nil, nil, function(val: any)
+		if not state.input.mouseSteerActive and typeof(val) == "number" then
+			state.input.rawBrake = math.clamp(val, 0, 1)
+		end
+	end)
+
+	hookAction("Steer", nil, nil, function(val: any)
+		if not state.input.mouseSteerActive and typeof(val) == "number" then
+			state.input.steerTarget = math.clamp(val, -1, 1)
+		end
+	end)
+
+	hookAction("ShiftUp", function()
+		if
+			(
+				state.isOn
+					and ((state.transMode == "Auto" and state.gear < 1) and tune.AutoShiftVers == "New")
+				or state.transMode == "Semi"
+			) or state.transMode == "Manual"
+		then
+			state.input.shiftUpQueued = true
+		end
+	end)
+
+	hookAction("ShiftDown", function()
+		if
+			(
+				state.isOn
+					and ((state.transMode == "Auto" and state.gear <= 1) and tune.AutoShiftVers == "New")
+				or state.transMode == "Semi"
+			) or state.transMode == "Manual"
+		then
+			state.input.shiftDownQueued = true
+		end
+	end)
+
+	hookAction("Clutch", function()
+		if state.transMode == "Manual" then
 			state.clutchPressing = true
 			state.playerClutch = true
-			inp.clutchHeld = true
-		elseif isEnd then
-			state.clutchPressing = false
-			state.playerClutch = false
-			inp.clutchHeld = false
+			state.input.clutchHeld = true
 		end
-	elseif
-		key == ctrl.ContlrPBrake
-		or (inp.mouseSteerActive and key == ctrl.MousePBrake)
-		or ((not inp.mouseSteerActive) and key == ctrl.PBrake)
-	then
-		if isBegin then
-			state.pBrake = not state.pBrake
-		elseif isEnd and state.velocity.Magnitude > 5 then
+	end, function()
+		state.clutchPressing = false
+		state.playerClutch = false
+		state.input.clutchHeld = false
+	end)
+
+	hookAction("PBrake", function()
+		state.pBrake = not state.pBrake
+	end, function()
+		if state.velocity.Magnitude > 5 then
 			state.pBrake = false
 		end
-	elseif (key == ctrl.ContlrToggleTMode or key == ctrl.ToggleTransMode) and isBegin then
+	end)
+
+	hookAction("ToggleTransMode", function()
 		local idx = table.find(tune.TransModes, state.transMode) or 1
 		idx = (idx % #tune.TransModes) + 1
 		state.transMode = tune.TransModes[idx]
-	elseif key == ctrl.ToggleMouseDrive and isEnd then
-		inp.mouseSteerActive = not inp.mouseSteerActive
-		inp.rawThrottle = 0
-		inp.rawBrake = 0
-		inp.steerTarget = 0
-	elseif
-		tune.TCSEnabled
-		and state.isOn
-		and (key == ctrl.ToggleTCS or key == ctrl.ContlrToggleTCS)
-		and isEnd
-	then
+	end)
+
+	hookAction("ToggleMouseDrive", nil, function()
+		state.input.mouseSteerActive = not state.input.mouseSteerActive
+		state.input.rawThrottle = 0
+		state.input.rawBrake = 0
+		state.input.steerTarget = 0
+	end)
+
+	hookAction("ToggleTCS", nil, function()
+		if not (tune.TCSEnabled and state.isOn) then
+			return
+		end
 		if tune.ESCEnabled then
 			if state.tcsEnabled and state.escEnabled then
 				state.escEnabled = false
@@ -104,93 +144,52 @@ local function handleToggleKeys(input: InputObject, state: DriveState, tune: Veh
 		else
 			state.tcsEnabled = not state.tcsEnabled
 		end
-	elseif
-		tune.ABSEnabled
-		and state.isOn
-		and (key == ctrl.ToggleABS or key == ctrl.ContlrToggleABS)
-		and isEnd
-	then
-		state.absEnabled = not state.absEnabled
-	elseif
-		tune.CSEnabled
-		and state.isOn
-		and (key == ctrl.ToggleCS or key == ctrl.ContlrToggleCS)
-		and isEnd
-	then
-		state.csEnabled = not state.csEnabled
-	end
+	end)
+
+	hookAction("ToggleABS", nil, function()
+		if tune.ABSEnabled and state.isOn then
+			state.absEnabled = not state.absEnabled
+		end
+	end)
+
+	hookAction("ToggleCS", nil, function()
+		if tune.CSEnabled and state.isOn then
+			state.csEnabled = not state.csEnabled
+		end
+	end)
 end
 
-local function handleDrivingAxes(input: InputObject, state: DriveState, tune: VehicleTune)
-	local ctrl = tune.Controls
-	local key = input.KeyCode
-	local isBegin = input.UserInputState == Enum.UserInputState.Begin
-	local inp = state.input
-
-	local throttleMatch = (
-		not inp.mouseSteerActive and (key == ctrl.Throttle or key == ctrl.Throttle2)
-	) or (inp.mouseSteerActive and isMouseBindingMatch(input, ctrl.MouseThrottle))
-	local brakeMatch = ((not inp.mouseSteerActive) and (key == ctrl.Brake or key == ctrl.Brake2))
-		or (inp.mouseSteerActive and isMouseBindingMatch(input, ctrl.MouseBrake))
-
-	if throttleMatch then
-		inp.rawThrottle = if isBegin then 1 else 0
-	elseif brakeMatch then
-		inp.rawBrake = if isBegin then 1 else 0
-	elseif (not inp.mouseSteerActive) and (key == ctrl.SteerLeft or key == ctrl.SteerLeft2) then
-		if isBegin then
-			inp.steerTarget = -1
-			inp.steerLeftHeld = true
-		else
-			inp.steerTarget = if inp.steerRightHeld then 1 else 0
-			inp.steerLeftHeld = false
-		end
-	elseif (not inp.mouseSteerActive) and (key == ctrl.SteerRight or key == ctrl.SteerRight2) then
-		if isBegin then
-			inp.steerTarget = 1
-			inp.steerRightHeld = true
-		else
-			inp.steerTarget = if inp.steerLeftHeld then -1 else 0
-			inp.steerRightHeld = false
-		end
-	end
-
-	if string.find(input.UserInputType.Name, "Gamepad") ~= nil then
-		if key == ctrl.ContlrSteer then
-			if input.Position.X >= 0 then
-				local dz = math.min(0.99, tune.Peripherals.ControlRDZone / 100)
-				inp.steerTarget = if math.abs(input.Position.X) > dz
-					then (input.Position.X - dz) / (1 - dz)
-					else 0
-			else
-				local dz = math.min(0.99, tune.Peripherals.ControlLDZone / 100)
-				inp.steerTarget = if math.abs(input.Position.X) > dz
-					then (input.Position.X + dz) / (1 - dz)
-					else 0
-			end
-		elseif key == ctrl.ContlrThrottle then
-			inp.rawThrottle = math.max(0, input.Position.Z)
-		elseif key == ctrl.ContlrBrake then
-			inp.rawBrake = math.max(0, input.Position.Z)
-		end
-	end
-end
-
-function InputController.connect(state: DriveState, tune: VehicleTune): () -> ()
+function InputController.connect(
+	state: DriveState,
+	tune: VehicleTune
+): (() -> (), InputActionRigHandle)
 	local connections: { RBXScriptConnection } = {}
+	local rig = InputActionRig.create(tune, nil)
 	local chatConfig = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
 
-	local function onInput(input: InputObject, _gameProcessed: boolean)
+	local function refreshFocusGate()
 		local chatFocused = chatConfig ~= nil and chatConfig.IsFocused
-		if chatFocused or UserInputService:GetFocusedTextBox() ~= nil then
+		local blocked = chatFocused or UserInputService:GetFocusedTextBox() ~= nil
+		rig.setEnabled(not blocked)
+		if blocked then
 			state.input.rawThrottle = 0
 			state.input.rawBrake = 0
 			state.input.steerTarget = 0
+		end
+	end
+
+	connectActionSignals(rig, state, tune, connections)
+
+	local function onMouseInput(input: InputObject)
+		if not state.input.mouseSteerActive then
 			return
 		end
-
-		handleToggleKeys(input, state, tune)
-		handleDrivingAxes(input, state, tune)
+		local isBegin = input.UserInputState == Enum.UserInputState.Begin
+		if isMouseBindingMatch(input, tune.Controls.MouseThrottle) then
+			state.input.rawThrottle = if isBegin then 1 else 0
+		elseif isMouseBindingMatch(input, tune.Controls.MouseBrake) then
+			state.input.rawBrake = if isBegin then 1 else 0
+		end
 	end
 
 	local function onLastInputChanged(inputType: Enum.UserInputType)
@@ -199,17 +198,27 @@ function InputController.connect(state: DriveState, tune: VehicleTune): () -> ()
 	end
 
 	onLastInputChanged(UserInputService:GetLastInputType())
-	table.insert(connections, UserInputService.InputBegan:Connect(onInput))
-	table.insert(connections, UserInputService.InputChanged:Connect(onInput))
-	table.insert(connections, UserInputService.InputEnded:Connect(onInput))
+	table.insert(connections, UserInputService.TextBoxFocused:Connect(refreshFocusGate))
+	table.insert(connections, UserInputService.TextBoxFocusReleased:Connect(refreshFocusGate))
+	if chatConfig ~= nil then
+		table.insert(
+			connections,
+			chatConfig:GetPropertyChangedSignal("IsFocused"):Connect(refreshFocusGate)
+		)
+	end
+	table.insert(connections, UserInputService.InputBegan:Connect(onMouseInput))
+	table.insert(connections, UserInputService.InputEnded:Connect(onMouseInput))
 	table.insert(connections, UserInputService.LastInputTypeChanged:Connect(onLastInputChanged))
 
-	return function()
+	local function disconnect()
 		for _, conn in connections do
 			conn:Disconnect()
 		end
 		table.clear(connections)
+		rig.destroy()
 	end
+
+	return disconnect, rig
 end
 
 return table.freeze(InputController)

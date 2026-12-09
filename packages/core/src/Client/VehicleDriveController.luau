@@ -13,10 +13,12 @@ local CornerTractionStep = require("./CornerTractionStep")
 local DriveTypes = require("./DriveTypes")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
+local Types = require("../Shared/Types")
 
 type DriveState = DriveTypes.DriveState
 type VehicleTune = TuneTypes.VehicleTune
 type SuspensionState = SuspensionRuntime.SuspensionState
+type PhysicsModifiers = Types.PhysicsModifiers
 
 local VehicleDriveController = {}
 
@@ -129,7 +131,8 @@ function VehicleDriveController.step(
 	tune: VehicleTune,
 	susState: SuspensionState,
 	weightBrick: BasePart,
-	dt: number
+	dt: number,
+	modifiers: PhysicsModifiers?
 ): number
 	if dt <= 0 then
 		return 0
@@ -187,7 +190,9 @@ function VehicleDriveController.step(
 	ptInput.driveWheelAvgRadSec = driveWheelAvgRadSec
 	ptInput.autoMode = ptMode ~= "Manual"
 	ptInput.transMode = ptMode
-	ptInput.torqueMultiplier = state.assistsOut.throttleScale
+	local torqueMult = state.assistsOut.throttleScale
+		* (if modifiers ~= nil then modifiers.torqueMultiplier else 1)
+	ptInput.torqueMultiplier = torqueMult
 	ptInput.launchControlActive = state.assistsOut.launchActive
 	ptInput.launchRpm = tune.Simcade.assists.launchRpm
 	ptInput.pBrake = state.pBrake
@@ -211,13 +216,17 @@ function VehicleDriveController.step(
 	state.outTorque = ptOut.wheelDriveTorqueNm
 	state.boostBar = ptOut.boostBar
 
-	if math.abs(ptOut.aeroDragN) > 1e-4 then
-		susState.aeroForce.Force = chassisLook * (ptOut.aeroDragN * Units.FORCE_N_TO_ROBLOX)
-	else
-		susState.aeroForce.Force = Vector3.zero
+	local totalForce = if math.abs(ptOut.aeroDragN) > 1e-4
+		then chassisLook * (ptOut.aeroDragN * Units.FORCE_N_TO_ROBLOX)
+		else Vector3.zero
+	if modifiers ~= nil and modifiers.extraForceWorld ~= nil then
+		local extra = modifiers.extraForceWorld
+		totalForce += Vector3.new(extra.x, extra.y, extra.z) * Units.FORCE_N_TO_ROBLOX
 	end
+	susState.aeroForce.Force = totalForce
 
-	CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt)
+	local biasOffset = if modifiers ~= nil then modifiers.brakeBiasOffset else nil
+	CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt, biasOffset)
 
 	return centerSteerRad
 end

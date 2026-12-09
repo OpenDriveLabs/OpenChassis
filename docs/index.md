@@ -26,6 +26,7 @@ This directory is designed to work simultaneously as:
 - [Phase 4 — Simcade Physics Depth](./specs/simcade-physics-depth.md)
 - [Hotfix v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
 - [Phase 5 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
+- [Phase 6 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
 
 ## Architecture Decision Records (ADRs)
 

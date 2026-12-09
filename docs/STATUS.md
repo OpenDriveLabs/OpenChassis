@@ -1,8 +1,8 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.6.0` (Phase 5 — Smooth Multiplayer Replication)
-- **Active Phase:** Phase 5 (`v0.6.0`) Completed — Ready for Phase 6 (`IAS, Audio & Plugin SDK`)
-- **Target Next Milestone:** `v0.7.0` (Phase 6 — IAS, Audio & Plugin SDK)
+- **Current Version:** `0.7.0` (Phase 6 — Native IAS, Audio API & PluginContext SDK)
+- **Active Phase:** Phase 6 (`v0.7.0`) Completed — Ready for Phase 7 (`Public V1 Release`)
+- **Target Next Milestone:** `v1.0.0` (Phase 7 — Public V1 Release)
 
 ## Milestone Tracker
 
@@ -14,7 +14,7 @@
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Completed | Verified spec (`basic-tires-powertrain.md`), pure SI `Tire` + `Steering` (Ackermann) + `Powertrain` (3-point curve & 6-speed gearbox) in Lune (20/60/240 FPS), `VehicleDriveController` integration, legacy drive controllers removed |
 | **Phase 4 — Simcade Physics Depth** | `v0.5.0` -> `v0.5.3` | Completed | Verified specs (`simcade-physics-depth.md`, `collision-stability-auditor.md`), pure SI `PacejkaTire` + `SurfaceMap` + ARB/Camber + `ForcedInduction` + `Assists`, `#CollisionHull` (`OpenChassisHull`/`OpenChassisCharacter` CollisionGroups), 240 Hz `VectorForce` actuators, `castWheel` seam fallback, `DebugOverlay` (`F8`), and 22 `DriveBench` checks (`PhysicsAuditor`) |
 | **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Completed | Verified spec (`smooth-multiplayer.md`), 44-byte `SnapshotCodec` (`7.04 Kbps` @ 20 Hz) over `UnreliableRemoteEvent` (`NetworkRelay`), 100 ms `SnapshotBuffer` (`lerp` + `slerp` + 150 ms extrapolation), `PreRender` `BulkMoveTo` `RemoteReplicator`, `CollisionMode`, and 23 `DriveBench` checks (`Phase5MultiplayerCheck`) |
-| **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Planned | Spec + `Controls` -> IAS, `Sounds` -> Audio API, `PluginContext` SDK with controlled hooks & `minCoreVersion`, official plugins |
+| **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Completed | Verified spec (`ias-audio-plugin-sdk.md`), native IAS (`InputContext`/`InputAction`/`InputBinding` via `InputActionRig` + `InputController`), node-based Audio API (`AudioPlayer`/`AudioFader`/`AudioEmitter`/`Wire` via `AudioRig`), typed `PluginContext` SDK (`PluginRegistry` + `PluginHost` + official `EngineAudioPlugin`/`NitrousBoostPlugin`), and 24 `DriveBench` checks (`Phase6SdkCheck`) |
 | **Phase 7 — Public V1 Release** | `v1.0.0-rc.1` -> `v1.0.0` | Planned | Frozen public API, remove legacy `packages/achassis`, performance audit, public guides, `.rbxm`/`.rbxl` artifacts |
 
 ## Completed in Phase 1 (`v0.2.0`)
@@ -57,5 +57,12 @@
 - Implemented server `NetworkRelay.luau` (`ReplicatedStorage.OpenChassis.Remotes.VehicleSnapshot` `UnreliableRemoteEvent`, `OpenChassisNetId`, `Server.setCollisionMode`, occupant validation, rate limiting) and client `RemoteReplicator.luau` + `RemoteWheelRig.luau` (`PreRender` `Workspace:BulkMoveTo`, `RemoteVehicleStep` profiler, `CollisionMode = "None" | "KinematicSolid"`).
 - Added Lune codec/interpolation/hot-path benchmark tests (`MultiplayerTests.luau`, 27/27 passing, `SnapshotPipeline p95 = 0.00080 ms`) and `Phase5MultiplayerCheck` (23/23 `DriveBench` passing).
 
+## Completed in Phase 6 (`v0.7.0`)
+- Authored verified specification in `docs/specs/ias-audio-plugin-sdk.md`.
+- Migrated driving controls from raw `UserInputService` key handling to native Roblox IAS (`InputContext`, `InputAction`, `InputBinding`) with runtime rebinding (`InputActionRig.luau` + `InputController.luau`) and chat/TextBox focus gating.
+- Implemented node-based 3D Audio API rig (`AudioRig.luau`: `AudioPlayer` -> channel `AudioFader` [`Engine`, `Tires`, `Effects`] -> master `AudioFader` -> `AudioEmitter` via `Wire`, zero legacy `Sound`).
+- Implemented typed `PluginContext` SDK (`PluginRegistry.luau`, `PluginHost.luau`, `SDK/init.luau`, `OfficialPlugins/EngineAudioPlugin.luau`, `OfficialPlugins/NitrousBoostPlugin.luau`) with `minCoreVersion` enforcement, LIFO `PluginCleanup`, bounded `PhysicsModifiers`, and `DriveSession` / `VehicleDriveController` integration.
+- Added Lune SDK/modifier clamping tests (`SdkTests.luau`, 29/29 passing) and `Phase6SdkCheck` (24/24 `DriveBench` checks).
+
 ## Next Actions
-1. Begin Phase 6 (`v0.7.0`): author spec and migrate input to native Roblox Input Action System (`IAS`), migrate audio to Roblox Audio API, and implement typed `PluginContext` SDK with controlled hooks and `minCoreVersion` checks.
+1. Begin Phase 7 (`v1.0.0`): freeze public Core/Physics/SDK API surface, remove legacy `packages/achassis`, run full performance/release audit, and ship `.rbxm`/`.rbxl` artifacts.

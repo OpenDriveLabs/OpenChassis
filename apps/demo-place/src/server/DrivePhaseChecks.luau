@@ -6,6 +6,9 @@ local Workspace = game:GetService("Workspace")
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 
+local AudioRig = require(ReplicatedStorage.OpenChassis.Core.Client.AudioRig)
+local InputActionRig = require(ReplicatedStorage.OpenChassis.Core.Client.InputActionRig)
+
 export type ScenarioResult = {
 	name: string,
 	passed: boolean,
@@ -135,7 +138,112 @@ local function runPhase5MultiplayerCheck(): ScenarioResult
 	)
 end
 
+local function runPhase6SdkCheck(): ScenarioResult
+	local defaultTune = OpenChassisCore.Tunes.get("Default")
+	local vehicles = Workspace:FindFirstChild("Vehicles")
+	local demoCar = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
+	if defaultTune == nil or demoCar == nil or not demoCar:IsA("Model") then
+		return fail("Phase6SdkCheck", "Missing Default tune or DemoCar")
+	end
+
+	for _, desc in demoCar:GetDescendants() do
+		if desc:IsA("Sound") then
+			return fail("Phase6SdkCheck", "Found legacy Sound inside DemoCar: " .. desc.Name)
+		end
+	end
+
+	local sdk = OpenChassisCore.SDK
+	local badOk = sdk.registerPlugin({
+		id = "phase6.bad-version",
+		minCoreVersion = "99.0.0",
+		mount = function() end,
+	})
+	if badOk then
+		return fail("Phase6SdkCheck", "SDK failed to reject incompatible minCoreVersion")
+	end
+
+	local inputRig = InputActionRig.create(defaultTune, Workspace)
+	local iasOk = inputRig.getContext():IsA("InputContext")
+		and inputRig.getAction("Throttle") ~= nil
+		and inputRig.getAction("Steer") ~= nil
+		and inputRig.rebind("PBrake", Enum.KeyCode.Space)
+
+	local tempPart = Instance.new("Part")
+	tempPart.Anchored = true
+	tempPart.Parent = Workspace
+	local audioRig = AudioRig.create(tempPart)
+
+	sdk.clearPlugins()
+	local regEngineOk = sdk.registerPlugin(sdk.OfficialPlugins.EngineAudioPlugin)
+	local regNosOk = sdk.registerPlugin(sdk.OfficialPlugins.NitrousBoostPlugin)
+	local host = sdk.PluginHost.create({
+		vehicleId = "DemoCar",
+		tuneId = "Default",
+		model = demoCar,
+		telemetry = {
+			speedMs = 20,
+			engineRpm = 4500,
+			gear = 3,
+			throttle = 0.8,
+			brake = 0,
+			steerAngleRad = 0,
+			absActive = false,
+			tcsActive = false,
+			escActive = false,
+		},
+		inputRig = inputRig,
+		audioRig = audioRig,
+	})
+
+	local hasPlayer = tempPart:FindFirstChild("EnginePlayer", true) ~= nil
+	local hasWire = tempPart:FindFirstChildOfClass("Folder") ~= nil
+		and audioRig.getEmitter():IsA("AudioEmitter")
+	local hookCount = host.getHookCount()
+	local actionOk = inputRig.getAction("NitrousBoost") ~= nil
+
+	host.destroy()
+	audioRig.destroy()
+	inputRig.destroy()
+	tempPart:Destroy()
+	sdk.clearPlugins()
+
+	if
+		not (
+			iasOk
+			and regEngineOk
+			and regNosOk
+			and hasPlayer
+			and hasWire
+			and hookCount == 2
+			and actionOk
+		)
+	then
+		return fail(
+			"Phase6SdkCheck",
+			string.format(
+				"ias=%s plugins=%s/%s player=%s wire=%s hooks=%d action=%s",
+				tostring(iasOk),
+				tostring(regEngineOk),
+				tostring(regNosOk),
+				tostring(hasPlayer),
+				tostring(hasWire),
+				hookCount,
+				tostring(actionOk)
+			)
+		)
+	end
+
+	return pass(
+		"Phase6SdkCheck",
+		string.format(
+			"IAS InputContext+rebind OK; AudioEmitter+AudioPlayer+Wire OK; %d official plugins mounted",
+			hookCount
+		)
+	)
+end
+
 return table.freeze({
 	Phase4SimcadeCheck = runPhase4SimcadeCheck,
 	Phase5MultiplayerCheck = runPhase5MultiplayerCheck,
+	Phase6SdkCheck = runPhase6SdkCheck,
 })
