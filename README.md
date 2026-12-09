@@ -29,7 +29,6 @@
 ```text
 OpenChassis/
 ├── packages/
-│   ├── achassis/       # Upstream A-Chassis 1.7.2 (MPL-2.0) living baseline
 │   ├── physics/        # Pure Luau (--!strict --!native --!optimize 2), tested in Lune
 │   ├── core/           # Roblox runtime: Shapecast, Snapshot Net, IAS, Audio API, Plugin SDK
 │   └── plugins/        # Official reference plugins
@@ -49,7 +48,7 @@ OpenChassis/
 
 - **Current release:** shown in the status badge above; it includes the capabilities listed in the table.
 - **What changed in each version:** [CHANGELOG.md](./CHANGELOG.md) and [GitHub Releases](https://github.com/OpenDriveLabs/OpenChassis/releases).
-- **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API, legacy A-Chassis removed, and `.rbxm` / `.rbxl` artifacts.
+- **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API and rigging, tuning and plugin guides.
 
 ---
 
@@ -74,3 +73,4 @@ umbilical serve apps/demo-place/default.project.json
 
 - Read [CONTRIBUTING.md](./CONTRIBUTING.md) and [AGENTS.md](./AGENTS.md) before submitting PRs.
 - Licensed under **MPL-2.0**. See [LICENSE](./LICENSE).
+- OpenChassis started as a rewrite of [A-Chassis 1.7.2](https://github.com/lisphm/A-Chassis) (MPL-2.0), and the demo car is derived from its model. The original baseline is kept at Git tag `achassis-baseline`.

@@ -11,7 +11,7 @@ State the single focused deliverable for this spec and explicitly list what is o
 List every primary source actually consulted before writing code:
 - **Vehicle Dynamics / Math Literature:** (exact paper, textbook, or verified equation source)
 - **Official Roblox Creator Docs / API Reference:** (exact APIs, signatures, coordinate frames, units)
-- **Upstream A-Chassis 1.7.2 Baseline (`packages/achassis/Scripts/`):** (exact files and lines inspected)
+- **Existing OpenChassis code:** (exact files and lines inspected)
 
 ## 3. Mathematical Model & Exact Formulas (SI)
 Define all inputs, outputs, constants, SI units (`m`, `kg`, `N`, `N·m`, `rad/s`, `Hz`, `s`), and exact equations, including clamping/stability guards.

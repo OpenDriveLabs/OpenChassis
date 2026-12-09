@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dropped the phase concept: versions only, roadmap in GitHub Milestones, code reaches `main` through squash-merged PRs.
 
 ### Removed
+- Legacy A-Chassis 1.7.2 baseline (`packages/achassis/`, `A-Chassis.1.7.2.rbxm`) and the one-shot `scripts/build-demo-car.luau` converter; kept at Git tag `achassis-baseline`.
 - `docs/STATUS.md` and `docs/roadmap/milestones.md` (duplicated README, CHANGELOG and Milestones).
 
 ## [0.7.0] - 2026-12-08
