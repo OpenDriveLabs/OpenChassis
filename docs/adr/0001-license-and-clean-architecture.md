@@ -36,5 +36,8 @@ Legacy A-Chassis deployments suffer from scripts duplicated inside every vehicle
 ### Negative / Trade-offs
 - Legacy A-Chassis cars and third-party plugins will not work unmodified on OpenChassis V1 and must migrate to the `Vehicle` tag + `TuneId` + `PluginContext` contract.
 
+### Update (2026-12-09)
+Step 7 landed early: every A-Chassis module had been replaced, so `packages/achassis/`, `A-Chassis.1.7.2.rbxm` and the one-shot `scripts/build-demo-car.luau` converter were removed after `v0.7.0`. The baseline remains available at Git tag `achassis-baseline`; `DemoCar.rbxmx` is the maintained demo vehicle.
+
 ### Compliance & Verification
 - Enforced by `AGENTS.md`, `.luaurc` (`strict`), CI (`stylua`, `selene`, `umbilical`, `luau-lsp analyze`, `lune`), mandatory `docs/specs/`, and mandatory Roblox Studio drive testing.
