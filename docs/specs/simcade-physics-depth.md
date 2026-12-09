@@ -45,6 +45,11 @@ Local vehicle axes: Forward = `-Z` (`LookVector`), Right = `+X` (`RightVector`),
 ### 3.1 Magic Formula & Combined Slip (`PacejkaTire.luau`)
 Normalized Magic Formula curve for slip $x$:
 $$P(x) = D \sin\Big(C \arctan\big(B x - E (B x - \arctan(B x))\big)\Big)$$
+The solver clamps $C \in [0.1, 2]$ and $E \le 1$ so the Magic Formula term cannot reverse its
+sign: with $x \ge 0$ and $E \le 1$ the argument $(1 - E) B x + E \arctan(B x)$ is non-negative, so
+its $\arctan$ is below $\pi / 2$ and $C \le 2$ keeps $P(x) \ge 0$. This covers only the
+slip-generated term: camber thrust $F_{\gamma}$ is added to the lateral force separately and can
+point along the lateral slip.
 Load-sensitive peak friction coefficient with reference load $F_{z0} > 0$:
 $$s_{\text{load}} = \operatorname{clamp}\!\left(1 - k_{\text{load}} \frac{F_z - F_{z0}}{F_{z0}},\, s_{\min},\, s_{\max}\right), \qquad \mu_{\text{eff}} = \max\!\big(0.05,\, \mu_{\text{base}} \, D \, \mu_{\text{surf}} \, s_{\text{load}}\big)$$
 Camber grip loss and lateral camber thrust (for wheel top-tilt angle $\gamma_{\text{rad}}$ clamped to $\pm 0.26\text{ rad}$):
