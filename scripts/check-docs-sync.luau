@@ -7,6 +7,7 @@ local MAX_LINES_PER_MODULE = 300
 local SOURCE_ROOTS = {
 	"packages/physics/src",
 	"packages/core/src",
+	"packages/plugins",
 	"apps/demo-place/src",
 }
 

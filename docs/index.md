@@ -14,6 +14,7 @@ This directory is designed to work simultaneously as:
 - [Units & Conventions](./physics/units-and-conventions.md)
 - [Performance Benchmarks & Budgets](./benchmarks/README.md)
 - [Engineering Learnings](./learnings/README.md)
+- [Telemetry Dashboard plugin (install & remove)](./plugins/telemetry-dashboard.md)
 
 ## Technical Specifications
 
@@ -26,6 +27,7 @@ This directory is designed to work simultaneously as:
 - [v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
 - [v0.6.0 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
 - [v0.7.0 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
+- [v0.8.0 — Standalone Telemetry Dashboard Plugin](./specs/telemetry-dashboard-plugin.md)
 
 ## Architecture Decision Records (ADRs)
 

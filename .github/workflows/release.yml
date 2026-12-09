@@ -24,10 +24,10 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify formatting (StyLua)
-        run: stylua --check packages/physics packages/core apps/demo-place/src apps/demo-place/tests
+        run: stylua --check packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
 
       - name: Verify lint (Selene)
-        run: selene packages/physics packages/core apps/demo-place/src apps/demo-place/tests
+        run: selene packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
 
       - name: Generate Umbilical sourcemap
         run: umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json
@@ -39,7 +39,7 @@ jobs:
         run: luau-lsp analyze --platform=standard packages/physics/src
 
       - name: Static typecheck all packages (Luau LSP)
-        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src apps/demo-place/src apps/demo-place/tests
+        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests
 
       - name: Run physics tests (Lune)
         run: lune run packages/physics/tests/run.luau
@@ -49,6 +49,9 @@ jobs:
 
       - name: Build OpenChassis.rbxm
         run: umbilical build default.project.json -o OpenChassis.rbxm
+
+      - name: Build OpenChassis-TelemetryDashboard.rbxm
+        run: umbilical build packages/plugins/telemetry-dashboard/default.project.json -o OpenChassis-TelemetryDashboard.rbxm
 
       - name: Build OpenChassis-Demo.rbxl
         run: umbilical build apps/demo-place/default.project.json -o OpenChassis-Demo.rbxl
@@ -60,4 +63,5 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             OpenChassis.rbxm
+            OpenChassis-TelemetryDashboard.rbxm
             OpenChassis-Demo.rbxl
