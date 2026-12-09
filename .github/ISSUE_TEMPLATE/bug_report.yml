@@ -1,7 +1,7 @@
 name: Bug Report
 description: Report a physics, replication, runtime, or SDK bug in OpenChassis
 title: "[Bug]: "
-labels: ["bug"]
+labels: ["fix"]
 body:
   - type: markdown
     attributes:

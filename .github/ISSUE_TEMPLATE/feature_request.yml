@@ -1,7 +1,7 @@
 name: Feature Request
 description: Propose a new capability, plugin hook, or physics improvement for OpenChassis
 title: "[Feat]: "
-labels: ["enhancement"]
+labels: ["feat"]
 body:
   - type: dropdown
     id: subsystem
