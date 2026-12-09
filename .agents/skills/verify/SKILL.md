@@ -22,6 +22,7 @@ One headless call (~2 min); it opens its own hidden Studio and runs all 24 scena
 ```
 Use `-Scenarios A,B` to rerun a subset while debugging and `-Open` for a visible Studio.
 A new maneuver or check must also be added to the default list in `scripts/drivebench.ps1`.
+Runs are serialized machine-wide: a second run waits (up to 30 min) for the first.
 
 Pass when the JSON has `ok == true`, the `DriveBench` step has `value.passed == true`, and every
 entry in `value.scenarios` has `passed == true`. Key thresholds:

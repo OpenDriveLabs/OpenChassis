@@ -33,5 +33,36 @@ if ($legacyArgs) {
 }
 
 $studioMode = if ($Open) { "--open" } else { "--hidden" }
-umbilical test apps/demo-place/default.project.json $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
-exit $LASTEXITCODE
+
+# One DriveBench at a time on this machine: parallel Studio instances slow each other
+# down enough to fail timing-sensitive scenarios. Messages go to stderr so that
+# stdout stays pure JSON.
+$lockTimeout = [TimeSpan]::FromMinutes(30)
+$mutex = New-Object System.Threading.Mutex($false, "Global\OpenChassisDriveBench")
+$locked = $false
+$exitCode = 1
+try {
+	try {
+		$locked = $mutex.WaitOne(0)
+		if (-not $locked) {
+			[Console]::Error.WriteLine("Waiting for another DriveBench run to finish...")
+			$locked = $mutex.WaitOne($lockTimeout)
+		}
+	} catch [System.Threading.AbandonedMutexException] {
+		# The previous owner died without releasing; the mutex is ours now.
+		$locked = $true
+	}
+
+	if ($locked) {
+		umbilical test apps/demo-place/default.project.json $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
+		$exitCode = $LASTEXITCODE
+	} else {
+		[Console]::Error.WriteLine("DriveBench lock not acquired within $($lockTimeout.TotalMinutes) minutes; another run is still active.")
+	}
+} finally {
+	if ($locked) {
+		$mutex.ReleaseMutex()
+	}
+	$mutex.Dispose()
+}
+exit $exitCode
