@@ -112,6 +112,8 @@ local function assertVehicleFinite(vehicle: PropertyVehicle.Vehicle, path: strin
 	finite({ vehicle.x, vehicle.y, vehicle.vx, vehicle.vy, vehicle.yawRate }, path .. " body")
 	finite(vehicle.q, path .. " attitude")
 	finite(vehicle.qDot, path .. " attitude rates")
+	-- Carried into the next integration step, so a bad value here would pass the final step.
+	finite(vehicle.qAccel, path .. " attitude accelerations")
 	finite(vehicle.heading, path .. " heading")
 	finite(vehicle.powertrain, path .. " powertrain")
 	for _, corner in vehicle.corners do
