@@ -2,6 +2,7 @@
 # Usage: .\scripts\drivebench.ps1                      (all scenarios, hidden Studio)
 #        .\scripts\drivebench.ps1 -Scenarios RestStability,SuspensionDrop
 #        .\scripts\drivebench.ps1 -Open                (visible Studio)
+#        .\scripts\drivebench.ps1 -WithDashboard       (telemetry dashboard plugin loaded)
 param(
 	[string[]]$Scenarios = @(
 		# Static checks (apps/demo-place/src/server/DriveStaticChecks.luau)
@@ -17,7 +18,9 @@ param(
 		# Budgets last, so it measures the whole run
 		"ProfilerSanity"
 	),
-	[switch]$Open
+	[switch]$Open,
+	# Loads the telemetry dashboard plugin in the test place (plugin hook path enabled).
+	[switch]$WithDashboard
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,6 +36,7 @@ if ($legacyArgs) {
 }
 
 $studioMode = if ($Open) { "--open" } else { "--hidden" }
+$project = if ($WithDashboard) { "apps/demo-place/with-dashboard.project.json" } else { "apps/demo-place/default.project.json" }
 
 # One DriveBench at a time on this machine: parallel Studio instances slow each other
 # down enough to fail timing-sensitive scenarios. Messages go to stderr so that
@@ -54,7 +58,7 @@ try {
 	}
 
 	if ($locked) {
-		umbilical test apps/demo-place/default.project.json $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
+		umbilical test $project $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
 		$exitCode = $LASTEXITCODE
 	} else {
 		[Console]::Error.WriteLine("DriveBench lock not acquired within $($lockTimeout.TotalMinutes) minutes; another run is still active.")

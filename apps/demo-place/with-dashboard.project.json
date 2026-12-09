@@ -1,0 +1,43 @@
+{
+	"name": "OpenChassis-Demo-WithDashboard",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"OpenChassis": {
+				"$className": "Folder",
+				"Physics": {
+					"$path": "../../packages/physics/src"
+				},
+				"Core": {
+					"$path": "../../packages/core/src"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"OpenChassisServer": {
+				"$path": "src/server"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"OpenChassisClient": {
+					"$path": "src/client"
+				},
+				"OpenChassisTelemetryDashboard": {
+					"$path": "../../packages/plugins/telemetry-dashboard/default.project.json"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"PhysicsSteppingMethod": "Fixed"
+			},
+			"Vehicles": {
+				"$className": "Folder",
+				"DemoCar": {
+					"$path": "assets/DemoCar.rbxmx"
+				}
+			}
+		}
+	}
+}

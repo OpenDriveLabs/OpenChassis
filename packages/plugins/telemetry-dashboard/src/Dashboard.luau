@@ -1,6 +1,7 @@
 --!strict
 
 local DashboardView = require("./DashboardView")
+local RefreshClock = require("./RefreshClock")
 
 type TelemetryLike = DashboardView.TelemetryLike
 
@@ -18,9 +19,18 @@ type DashboardContext = {
 	cleanup: CleanupLike,
 }
 
+-- A registered plugin as seen through `SDK.getPlugins()`. `owner` and `dispose` are extra fields
+-- of this plugin only; other plugins simply lack them.
+type RegisteredPlugin = {
+	id: string,
+	owner: Instance?,
+	dispose: (() -> ())?,
+}
+
 type SdkLike = {
 	registerPlugin: (plugin: any) -> (boolean, string?),
 	unregisterPlugin: (pluginId: string) -> boolean,
+	getPlugins: () -> { RegisteredPlugin },
 }
 
 local PLUGIN_ID = "openchassis.telemetry-dashboard"
@@ -30,17 +40,25 @@ local UPDATE_INTERVAL_SEC = 0.05
 local mounted: { [CleanupLike]: boolean } = {}
 local installedSdk: SdkLike? = nil
 local uninstalling = false
+local ownPlugin: any = nil -- assigned below; uninstall needs it before the table exists
 
 local Dashboard = {}
 
--- Deleting the package folder in Studio destroys the scripts that were running here, so this
--- module cannot rely on its own connections to notice. Plugin hooks run in core's context, so
--- they check whether this module is still in the DataModel instead.
---- Unregisters the plugin and removes every live dashboard (and its physics hook).
-function Dashboard.uninstall()
+local function findRegistered(sdk: SdkLike, plugin: any): RegisteredPlugin?
+	for _, registered in sdk.getPlugins() do
+		if (registered :: any) == plugin then
+			return registered
+		end
+	end
+	return nil
+end
+
+--- Unregisters this copy (only if it is the one registered) and removes every live dashboard
+--- it mounted, including their physics hooks.
+local function uninstall()
 	local sdk = installedSdk
 	installedSdk = nil
-	if sdk ~= nil then
+	if sdk ~= nil and findRegistered(sdk, ownPlugin) ~= nil then
 		sdk.unregisterPlugin(PLUGIN_ID)
 	end
 	local live: { CleanupLike } = {}
@@ -51,6 +69,11 @@ function Dashboard.uninstall()
 		cleanup:clean()
 	end
 end
+
+-- Deleting the package folder (or Roblox replacing it, as it does for `StarterGui` copies on
+-- respawn) destroys the scripts that were running here, so this module cannot rely on its own
+-- connections to notice. Plugin hooks run in core's context, so they check whether this module
+-- is still in the DataModel instead.
 local function removedFromDataModel(): boolean
 	return not script:IsDescendantOf(game)
 end
@@ -60,15 +83,18 @@ local function scheduleUninstall()
 		return
 	end
 	uninstalling = true
-	task.defer(Dashboard.uninstall)
+	task.defer(uninstall)
 end
 
 Dashboard.ID = PLUGIN_ID
 Dashboard.MIN_CORE_VERSION = MIN_CORE_VERSION
+Dashboard.uninstall = uninstall
 
-Dashboard.plugin = table.freeze({
+ownPlugin = table.freeze({
 	id = PLUGIN_ID,
 	minCoreVersion = MIN_CORE_VERSION,
+	owner = script :: Instance,
+	dispose = uninstall,
 	mount = function(ctx: DashboardContext)
 		if removedFromDataModel() then
 			scheduleUninstall()
@@ -88,25 +114,54 @@ Dashboard.plugin = table.freeze({
 
 		-- Telemetry only refreshes while a physics hook is registered, so the hook also
 		-- drives the (throttled) UI update. It never writes to the PhysicsModifiers.
-		local accumulator = UPDATE_INTERVAL_SEC
+		local clock = RefreshClock.create(UPDATE_INTERVAL_SEC)
 		ctx.hooks.onPhysicsStep(function(telemetry: TelemetryLike, dt: number, _out: any)
-			accumulator += dt
-			if accumulator >= UPDATE_INTERVAL_SEC then
-				accumulator = 0
-				if removedFromDataModel() then
-					scheduleUninstall()
-					return
-				end
-				view.update(telemetry)
+			if not clock.step(dt) then
+				return
 			end
+			if removedFromDataModel() then
+				scheduleUninstall()
+				return
+			end
+			view.update(telemetry)
 		end)
 	end,
 })
 
-function Dashboard.install(sdk: SdkLike): (boolean, string?)
-	local ok, err = sdk.registerPlugin(Dashboard.plugin)
+Dashboard.plugin = ownPlugin
+
+local function isCompatible(sdk: any): boolean
+	return typeof(sdk) == "table"
+		and typeof(sdk.registerPlugin) == "function"
+		and typeof(sdk.unregisterPlugin) == "function"
+		and typeof(sdk.getPlugins) == "function"
+end
+
+--- Registers the plugin. A registration left by a removed copy of this same package (for example
+--- the previous `StarterGui` clone after a respawn) is replaced; a live duplicate is rejected.
+function Dashboard.install(sdk: any): (boolean, string?)
+	if not isCompatible(sdk) then
+		return false,
+			`this OpenChassis core has no plugin registration API (requires >= {MIN_CORE_VERSION})`
+	end
+	local api = sdk :: SdkLike
+
+	local ok, err = api.registerPlugin(ownPlugin)
+	if not ok then
+		for _, registered in api.getPlugins() do
+			local owner = registered.owner
+			local dispose = registered.dispose
+			if registered.id == PLUGIN_ID and owner ~= nil and dispose ~= nil then
+				if not owner:IsDescendantOf(game) then
+					dispose()
+					ok, err = api.registerPlugin(ownPlugin)
+				end
+				break
+			end
+		end
+	end
 	if ok then
-		installedSdk = sdk
+		installedSdk = api
 		uninstalling = false
 	end
 	return ok, err
