@@ -172,13 +172,15 @@ function PacejkaTire.solveCornerInto(
 	local s = math.sqrt(sx * sx + sy * sy)
 
 	local bEff = math.max(tune.pacejkaB, 0.1) * math.max(input.surfaceStiffnessScale, 0.1)
-	local cVal = math.max(tune.pacejkaC, 0.1)
+	-- C <= 2 and E <= 1 keep sin(C * atan(...)) >= 0, so the force never turns along the slip.
+	local cVal = math.clamp(tune.pacejkaC, 0.1, 2)
+	local eVal = math.min(tune.pacejkaE, 1)
 	local dNorm = math.max(tune.pacejkaD, 1e-4)
 
 	local fxPac = 0
 	local fyPac = camberThrustN
 	if s > 1e-6 then
-		local pVal = PacejkaTire.evaluateMagicFormula(s * kOpt, bEff, cVal, dNorm, tune.pacejkaE)
+		local pVal = PacejkaTire.evaluateMagicFormula(s * kOpt, bEff, cVal, dNorm, eVal)
 		local fComb = fz * muEff * (pVal / dNorm)
 		fxPac = fComb * (sx / s)
 		fyPac = -fComb * camberGrip * (sy / s) + camberThrustN
