@@ -82,7 +82,7 @@ local function register()
 		finite(
 			Suspension.computeDynamicCamberRad(
 				case.tune.frontStaticCamberDeg,
-				case.tune.camberGainDegPerM,
+				case.tune.frontCamberGainDegPerM,
 				compression,
 				case.tune.front.restLengthMeters,
 				true

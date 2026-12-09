@@ -22,7 +22,8 @@ export type Tune = {
 	assists: Physics.AssistsTune,
 	frontStaticCamberDeg: number,
 	rearStaticCamberDeg: number,
-	camberGainDegPerM: number,
+	frontCamberGainDegPerM: number,
+	rearCamberGainDegPerM: number,
 	arbStiffnessNm: number,
 }
 
@@ -138,7 +139,8 @@ function PropertyGen.tune(rng: Rng, extreme: boolean): Tune
 		assists = raw.simcade.assists,
 		frontStaticCamberDeg = arbCamber.frontStaticCamberDeg,
 		rearStaticCamberDeg = arbCamber.rearStaticCamberDeg,
-		camberGainDegPerM = arbCamber.frontCamberGainDegPerM,
+		frontCamberGainDegPerM = arbCamber.frontCamberGainDegPerM,
+		rearCamberGainDegPerM = arbCamber.rearCamberGainDegPerM,
 		arbStiffnessNm = arbCamber.frontArbStiffnessNm,
 	}
 end

@@ -108,6 +108,17 @@ local function simulateAtFps(input: any, fps: number): { number }
 	return state
 end
 
+local function assertVehicleFinite(vehicle: PropertyVehicle.Vehicle, path: string)
+	finite({ vehicle.x, vehicle.y, vehicle.vx, vehicle.vy, vehicle.yawRate }, path .. " body")
+	finite(vehicle.q, path .. " attitude")
+	finite(vehicle.qDot, path .. " attitude rates")
+	finite(vehicle.heading, path .. " heading")
+	finite(vehicle.powertrain, path .. " powertrain")
+	for _, corner in vehicle.corners do
+		finite({ corner.omega, corner.slip }, path .. " wheel")
+	end
+end
+
 local function register()
 	forAll("A dt of 0 or a 1 s spike keeps the vehicle finite", 0xD700, function(rng: Rng)
 		local case = invarianceCase(rng)
@@ -117,23 +128,20 @@ local function register()
 		end
 		return { scenario = case.scenario, controls = case.controls, steps = steps }
 	end, function(case)
-		local vehicle = PropertyVehicle.create(case.scenario, STEP)
+		-- One vehicle takes the raw dt, the other goes through the accumulator, so neither path
+		-- can overwrite a non-finite value of the other before it is checked.
+		local raw = PropertyVehicle.create(case.scenario, STEP)
+		local accumulated = PropertyVehicle.create(case.scenario, STEP)
 		local clock = FixedTimestep.create()
 		for i, dt in case.steps do
 			local controls = case.controls[(i - 1) % #case.controls + 1]
-			PropertyVehicle.step(vehicle, dt, controls)
+			PropertyVehicle.step(raw, dt, controls)
+			assertVehicleFinite(raw, "raw dt")
 			FixedTimestep.advance(clock, Physics.DEFAULT_TIMESTEP, dt, function(fixed: number)
-				PropertyVehicle.step(vehicle, fixed, controls)
+				PropertyVehicle.step(accumulated, fixed, controls)
+				assertVehicleFinite(accumulated, "substep")
 			end)
-			finite({ vehicle.x, vehicle.y, vehicle.vx, vehicle.vy, vehicle.yawRate }, "body")
-			finite(vehicle.q, "attitude")
-			finite(vehicle.qDot, "attitude rates")
-			finite(vehicle.heading, "heading")
-			finite(vehicle.powertrain, "powertrain")
 			finite({ clock.accumulator, clock.alpha }, "clock")
-			for _, corner in vehicle.corners do
-				finite({ corner.omega, corner.slip }, "wheel")
-			end
 		end
 	end)
 
@@ -143,6 +151,8 @@ local function register()
 
 	forAll("20 / 60 / 240 FPS end in the same state", 0xF950, invarianceCase, function(case)
 		local reference = simulateAtFps(case, 60)
+		-- assertNear only checks the actual value, and a NaN expected value would pass.
+		finite(reference, "state at 60 FPS")
 		for _, fps in { 20, 240 } do
 			for i, value in simulateAtFps(case, fps) do
 				Harness.assertNear(

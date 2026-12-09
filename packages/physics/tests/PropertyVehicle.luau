@@ -242,7 +242,7 @@ function PropertyVehicle.step(v: Vehicle, dt: number, controls: Controls)
 			wheelOmegaRadSec = c.omega,
 			camberRad = Suspension.computeDynamicCamberRad(
 				if c.isFront then tune.frontStaticCamberDeg else tune.rearStaticCamberDeg,
-				tune.camberGainDegPerM,
+				if c.isFront then tune.frontCamberGainDegPerM else tune.rearCamberGainDegPerM,
 				c.output.compressionMeters,
 				c.calibration.staticSagMeters,
 				c.right < 0
