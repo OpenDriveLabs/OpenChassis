@@ -35,11 +35,16 @@ jobs:
       # Pull requests opened with GITHUB_TOKEN do not start workflows, so the required CI
       # check is dispatched on the release branch explicitly.
       - name: Run CI on the release PR
-        if: ${{ steps.release.outputs.prs_created == 'true' && steps.release.outputs.pr }}
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          PR_JSON: ${{ steps.release.outputs.pr }}
+        run: |
+          branch=""
+          if [ -n "$PR_JSON" ]; then branch=$(jq -r '.headBranchName // empty' <<< "$PR_JSON"); fi
+          if [ -n "$branch" ]; then
+            gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
+          fi
 
   publish:
     name: Build & Attach Artifacts
