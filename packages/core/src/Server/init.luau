@@ -3,7 +3,9 @@
 local RunService = game:GetService("RunService")
 
 local ChassisInitializer = require("@self/ChassisInitializer")
+local NetworkRelay = require("@self/NetworkRelay")
 local SuspensionRuntime = require("./Shared/SuspensionRuntime")
+local Types = require("./Shared/Types")
 local VehicleRegistry = require("./Shared/VehicleRegistry")
 
 type SuspensionEntry = {
@@ -23,10 +25,12 @@ function Server.start()
 		return
 	end
 	running = true
+	NetworkRelay.start()
 
 	local handle = VehicleRegistry.create()
 	handle.onAdded(function(vehicle)
 		local cleanupInit = ChassisInitializer.initialize(vehicle.rig, vehicle.tune)
+		NetworkRelay.registerVehicle(vehicle.rig.model, vehicle.rig.driveSeat)
 		local weightInst = vehicle.rig.body:FindFirstChild("#Weight")
 		local weightBrick: BasePart = if weightInst ~= nil and weightInst:IsA("BasePart")
 			then weightInst
@@ -38,6 +42,7 @@ function Server.start()
 		}
 		return function()
 			activeEntries[vehicle.rig.model] = nil
+			NetworkRelay.unregisterVehicle(vehicle.rig.model)
 			cleanupInit()
 		end
 	end)
@@ -74,6 +79,11 @@ function Server.stop()
 		registry.stop()
 		registry = nil
 	end
+	NetworkRelay.stop()
+end
+
+function Server.setCollisionMode(model: Model, mode: Types.CollisionMode)
+	NetworkRelay.setCollisionMode(model, mode)
 end
 
 function Server.isRunning(): boolean

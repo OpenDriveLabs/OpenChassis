@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 
 local DriveSession = require("@self/DriveSession")
 local DriveTypes = require("@self/DriveTypes")
+local RemoteReplicator = require("@self/RemoteReplicator")
 local Types = require("./Shared/Types")
 local VehicleRegistry = require("./Shared/VehicleRegistry")
 
@@ -27,6 +28,7 @@ local function destroyActiveSession()
 		activeSession = nil
 	end
 	activeModel = nil
+	RemoteReplicator.setLocalModel(nil)
 end
 
 local function waitForInitialized(model: Model): boolean
@@ -48,6 +50,7 @@ local function finishAttachSession(vehicle: RegisteredVehicle)
 		return
 	end
 	activeModel = vehicle.rig.model
+	RemoteReplicator.setLocalModel(activeModel)
 	local session = DriveSession.create(vehicle.rig, vehicle.tune)
 	if pendingVirtualInput ~= nil then
 		session.setVirtualInput(pendingVirtualInput)
@@ -102,6 +105,7 @@ end
 
 local function bindVehicle(vehicle: RegisteredVehicle): () -> ()
 	local model = vehicle.rig.model
+	RemoteReplicator.registerVehicle(vehicle.rig, vehicle.tune)
 	local conn = vehicle.rig.driveSeat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		evaluateSeat(vehicle)
 	end)
@@ -117,6 +121,7 @@ local function bindVehicle(vehicle: RegisteredVehicle): () -> ()
 		if activeModel == model then
 			destroyActiveSession()
 		end
+		RemoteReplicator.unregisterVehicle(model)
 	end
 end
 
@@ -156,6 +161,7 @@ function Client.start()
 		return
 	end
 	running = true
+	RemoteReplicator.start()
 
 	local handle = VehicleRegistry.create()
 	handle.onAdded(bindVehicle)
@@ -204,6 +210,7 @@ function Client.stop()
 		registry.stop()
 		registry = nil
 	end
+	RemoteReplicator.stop()
 end
 
 function Client.isRunning(): boolean

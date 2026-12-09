@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
+### Added
+- Authored Phase 5 specification in `docs/specs/smooth-multiplayer.md`.
+- Implemented pure `--!strict --!native --!optimize 2` binary `buffer` wire codec `packages/core/src/Shared/SnapshotCodec.luau` (`44 bytes` per packet, `7.04 Kbps` at `20 Hz`, `matrixToQuat`, `i16` normalized quaternions and velocities, `u8` suspension travel ratios) and fixed-capacity zero-allocation `SnapshotBuffer.luau` (`100 ms` playback buffer, `lerp` + shortest-path `slerp`, `150 ms` max extrapolation).
+- Implemented `packages/core/src/Server/NetworkRelay.luau` managing `ReplicatedStorage.OpenChassis.Remotes.VehicleSnapshot` (`UnreliableRemoteEvent`), monotonic `OpenChassisNetId` (`1..65535`) assignment, `Server.setCollisionMode`, occupant authorization, `0.035 s` rate limiting, and timestamp skew clamping before relay.
+- Implemented `packages/core/src/Client/RemoteReplicator.luau` interpolating non-local vehicles in `PreRender` (up to `240 Hz`) via `Workspace:BulkMoveTo(..., Enum.BulkMoveMode.FireCFrameChanged)`, driving remote wheel `Motor6D.C0` transforms, enforcing `CollisionMode` (`"None" | "KinematicSolid"`), and profiling under `RemoteVehicleStep`.
+- Added 20 Hz snapshot publishing in `DriveSession.luau`, Lune fuzz/interpolation/benchmark tests in `packages/physics/tests/MultiplayerTests.luau`, and `Phase5MultiplayerCheck` in `DrivePhaseChecks.luau` / `DriveStaticChecks.luau` (23/23 `DriveBench` scenarios).
+
+### Changed
+- Exported `SnapshotCodec`, `SnapshotBuffer`, `VehicleSnapshot`, and `PlaybackBuffer` from `packages/core/src/init.luau` and integrated `NetworkRelay` / `RemoteReplicator` lifecycles into `Server/init.luau` and `Client/init.luau`.
+- Updated `Version.luau`, `pesde.toml`, `README.md`, `docs/STATUS.md`, and `docs/benchmarks/baselines.json` to `0.6.0`.
+
 ## [0.5.3] - 2026-12-08
 
 ### Added

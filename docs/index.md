@@ -25,6 +25,7 @@ This directory is designed to work simultaneously as:
 - [Phase 3 — Basic Tires, Steering & Powertrain](./specs/basic-tires-powertrain.md)
 - [Phase 4 — Simcade Physics Depth](./specs/simcade-physics-depth.md)
 - [Hotfix v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
+- [Phase 5 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
 
 ## Architecture Decision Records (ADRs)
 

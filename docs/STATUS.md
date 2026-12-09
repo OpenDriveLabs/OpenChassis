@@ -1,8 +1,8 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.5.3` (Phase 4 — Simcade Physics Depth + Collision/Stability Hotfixes)
-- **Active Phase:** Phase 4 (`v0.5.3`) Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
-- **Target Next Milestone:** `v0.6.0` (Phase 5 — Smooth Multiplayer)
+- **Current Version:** `0.6.0` (Phase 5 — Smooth Multiplayer Replication)
+- **Active Phase:** Phase 5 (`v0.6.0`) Completed — Ready for Phase 6 (`IAS, Audio & Plugin SDK`)
+- **Target Next Milestone:** `v0.7.0` (Phase 6 — IAS, Audio & Plugin SDK)
 
 ## Milestone Tracker
 
@@ -13,7 +13,7 @@
 | **Phase 2 — Basic Shapecast Suspension** | `v0.3.0` | Completed | Verified spec (`shapecast-suspension.md`), pure SI `FixedTimestep` + `Suspension` solver in Lune (20/60/240 FPS), `Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual sync, `ContactTractionController`, Proving Ground `SuspensionBumps`/`SuspensionSlope` verified |
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Completed | Verified spec (`basic-tires-powertrain.md`), pure SI `Tire` + `Steering` (Ackermann) + `Powertrain` (3-point curve & 6-speed gearbox) in Lune (20/60/240 FPS), `VehicleDriveController` integration, legacy drive controllers removed |
 | **Phase 4 — Simcade Physics Depth** | `v0.5.0` -> `v0.5.3` | Completed | Verified specs (`simcade-physics-depth.md`, `collision-stability-auditor.md`), pure SI `PacejkaTire` + `SurfaceMap` + ARB/Camber + `ForcedInduction` + `Assists`, `#CollisionHull` (`OpenChassisHull`/`OpenChassisCharacter` CollisionGroups), 240 Hz `VectorForce` actuators, `castWheel` seam fallback, `DebugOverlay` (`F8`), and 22 `DriveBench` checks (`PhysicsAuditor`) |
-| **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Planned | Spec + 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots, 100 ms playback buffer, `BulkMoveTo`, `CollisionMode` |
+| **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Completed | Verified spec (`smooth-multiplayer.md`), 44-byte `SnapshotCodec` (`7.04 Kbps` @ 20 Hz) over `UnreliableRemoteEvent` (`NetworkRelay`), 100 ms `SnapshotBuffer` (`lerp` + `slerp` + 150 ms extrapolation), `PreRender` `BulkMoveTo` `RemoteReplicator`, `CollisionMode`, and 23 `DriveBench` checks (`Phase5MultiplayerCheck`) |
 | **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Planned | Spec + `Controls` -> IAS, `Sounds` -> Audio API, `PluginContext` SDK with controlled hooks & `minCoreVersion`, official plugins |
 | **Phase 7 — Public V1 Release** | `v1.0.0-rc.1` -> `v1.0.0` | Planned | Frozen public API, remove legacy `packages/achassis`, performance audit, public guides, `.rbxm`/`.rbxl` artifacts |
 
@@ -46,14 +46,16 @@
 - Integrated `Simcade` tune schema (`PhysicsTuneTypes.luau`, `Tunes/DefaultPhysics.luau`, `Tunes/Default.luau`), `SuspensionCornerInit.luau`, `SuspensionRuntime.luau` (ARB + `Wetness` attribute + visual camber), `CornerTractionStep.luau`, and `VehicleDriveController.luau`.
 - Added `Phase4SimcadeCheck` and `SurfaceGripComparison` (`DryStripPad` vs `IceStripPad`) and verified all 15 `DriveBench` Proving Ground checks in headless Studio (`RestStability`, `StraightAcceleration`, `StepSteerLeftRight`, `BrakeAndReverse`, `SuspensionDrop`, `SuspensionBumps`, `SuspensionSlope`, `SurfaceGripComparison`).
 
-## Completed in Hotfixes `v0.5.1` -> `v0.5.2`
+## Completed in Hotfixes `v0.5.1` -> `v0.5.3`
 - Authored verified specification in `docs/specs/collision-stability-auditor.md` and post-mortem in `docs/learnings/0001-shapecast-collision-and-handover.md`.
-- Implemented frictionless `#CollisionHull` (`CollisionHullBuilder.luau`), `CanCollide = false` on loose visual `Body`/`Misc` parts, elevated `CastStartMarginMeters = 0.55`, and `Suspension.luau` `bottomedOut` + energy-capped hard stop + `0.015 m/s` damper deadband + `MIN_SURFACE_NORMAL_DOT_UP = 0.35`.
-- Fixed obstacle edge-normal catapult/boost (`v0.5.2`): `SuspensionRuntime.step` now projects `compressionVelocityMs` and applies spring/damper impulses strictly along chassis `UpVector` at `mountWorld`, and `CornerTractionStep.luau` falls back to `chassisUp` when `contactNormal:Dot(chassisUp) < 0.80`.
-- Eliminated seat-entry impulse via `NoCollisionConstraint` + `Massless` character safety during `SeatWeld`/`Occupant`, synchronous `DriveSession` attach (`Client/init.luau`), `SuspensionRuntime.syncInitial`, and `0.25 s` entry rest grace damping (`DriveSession.luau`).
-- Eliminated wheel visual jitter and ground clipping via `BindToRenderStep(Character)`, `PreRender` travel smoothing, and render-frame `Spherecast` ground clamping (`SuspensionRuntime.luau`), plus `F8`-toggled 3D `DebugOverlay.luau`.
-- Added 60 Hz `PhysicsAuditor.luau` + client `WheelAudit` (`DriveBenchBridge.luau`) and verified all 21 `DriveBench` scenarios (`SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`, `ObstacleCoastNoBoost`).
+- Migrated suspension, tire traction, and aero drag from 60 Hz `ApplyImpulseAtPosition` impulses to continuous 240 Hz `VectorForce` actuators (`SuspensionCornerInit.luau`, `SuspensionRuntime.luau`, `CornerTractionStep.luau`, `VehicleDriveController.luau`), added FPS-invariant `dtCap` damping (`Suspension.luau`, `PacejkaTire.luau`), zero-sum ARB, `MAX_CORNER_LOAD_G = 8.0` bump-stop load cap, and `castWheel` center-`Raycast` fallback on obstacle edges and material seams (`v0.5.3`).
+- Switched `#CollisionHull` player isolation from racy `NoCollisionConstraint` creation to permanent `PhysicsService` CollisionGroups (`OpenChassisHull` vs `OpenChassisCharacter`) with non-slippery inelastic properties (`Friction = 0.45`, `Elasticity = 0.0`), zero-lag chassis-local `DebugOverlay` (`F8`), and added `BrakeAndSteer` + expanded `SeatEntryStability` (`22/22` scenarios).
+
+## Completed in Phase 5 (`v0.6.0`)
+- Authored verified specification in `docs/specs/smooth-multiplayer.md`.
+- Implemented `--!strict --!native --!optimize 2` binary `buffer` codec (`SnapshotCodec.luau`, `44 bytes`, `7.04 Kbps` @ 20 Hz) and fixed-capacity zero-allocation `SnapshotBuffer.luau` (`100 ms` delay, `lerp` + shortest-path `slerp`, capped `150 ms` extrapolation).
+- Implemented server `NetworkRelay.luau` (`ReplicatedStorage.OpenChassis.Remotes.VehicleSnapshot` `UnreliableRemoteEvent`, `OpenChassisNetId`, `Server.setCollisionMode`, occupant validation, rate limiting) and client `RemoteReplicator.luau` + `RemoteWheelRig.luau` (`PreRender` `Workspace:BulkMoveTo`, `RemoteVehicleStep` profiler, `CollisionMode = "None" | "KinematicSolid"`).
+- Added Lune codec/interpolation/hot-path benchmark tests (`MultiplayerTests.luau`, 27/27 passing, `SnapshotPipeline p95 = 0.00080 ms`) and `Phase5MultiplayerCheck` (23/23 `DriveBench` passing).
 
 ## Next Actions
-1. Begin Phase 5 (`v0.6.0`): research & author `docs/specs/snapshot-replication.md` covering 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots (`workspace:GetServerTimeNow()`), 100 ms playback buffer, `PreRender` `BulkMoveTo` interpolation, and `CollisionMode`.
-2. Implement `packages/core` network codecs and remote vehicle interpolator.
+1. Begin Phase 6 (`v0.7.0`): author spec and migrate input to native Roblox Input Action System (`IAS`), migrate audio to Roblox Audio API, and implement typed `PluginContext` SDK with controlled hooks and `minCoreVersion` checks.
