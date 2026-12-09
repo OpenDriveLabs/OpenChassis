@@ -64,15 +64,14 @@ else
 	fail("pesde.toml version does not match " .. version)
 end
 
-local readmeText = fs.readFile("README.md")
-local badgeVersion = string.gsub(version, "%-", "--")
-if
-	string.find(readmeText, "[![Status: v" .. version .. "]", 1, true)
-	and string.find(readmeText, "Status-v" .. badgeVersion .. "-", 1, true)
-then
-	pass("README.md status badge matches v" .. version)
+local function field(name: string): string?
+	return string.match(versionSource, "Version%." .. name .. "%s*=%s*(%d+)")
+end
+local fields = string.format("%s.%s.%s", field("MAJOR") or "?", field("MINOR") or "?", field("PATCH") or "?")
+if string.match(version, "^%d+%.%d+%.%d+") == fields then
+	pass("Version.MAJOR/MINOR/PATCH match " .. version)
 else
-	fail("README.md status badge does not match v" .. version)
+	fail("Version.MAJOR/MINOR/PATCH (" .. fields .. ") do not match Version.STRING " .. version)
 end
 
 -- Skills live in .agents/skills (source) and are mirrored file-for-file to .claude/skills.

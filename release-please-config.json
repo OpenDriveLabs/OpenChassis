@@ -1,0 +1,29 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "7eaac0bde2ec8d0c63405af4e07f9b33f8334121",
+  "include-component-in-tag": false,
+  "pull-request-title-pattern": "chore(release): v${version}",
+  "pull-request-header": "Release notes collected from the pull requests merged since the last release.",
+  "pull-request-footer": "Merging this pull request tags the version and publishes the GitHub Release with its build artifacts.",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "openchassis",
+      "bump-minor-pre-major": true,
+      "changelog-path": "CHANGELOG.md",
+      "changelog-sections": [
+        { "type": "feat", "section": "Added" },
+        { "type": "fix", "section": "Fixed" },
+        { "type": "perf", "section": "Performance" },
+        { "type": "refactor", "section": "Changed" },
+        { "type": "revert", "section": "Reverted" },
+        { "type": "docs", "section": "Documentation" },
+        { "type": "test", "section": "Tests", "hidden": true },
+        { "type": "ci", "section": "CI", "hidden": true },
+        { "type": "build", "section": "Build", "hidden": true },
+        { "type": "chore", "section": "Chores", "hidden": true }
+      ],
+      "extra-files": ["packages/core/src/Shared/Version.luau", "pesde.toml"]
+    }
+  }
+}

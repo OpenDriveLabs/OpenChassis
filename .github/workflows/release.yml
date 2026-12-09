@@ -1,51 +1,68 @@
 name: Release
 
+# release-please keeps one open release pull request (version bump + CHANGELOG.md from the
+# Conventional Commit titles merged since the last release). Merging it tags vX.Y.Z, publishes
+# the GitHub Release and attaches the build artifacts.
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  release:
-    name: Verify, Build & Publish Release
-    runs-on: windows-latest
-
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      - name: Checkout repository
+      - name: Update the release PR or publish the release
+        id: release
+        uses: googleapis/release-please-action@v5
+
+      # Pull requests opened with GITHUB_TOKEN do not start workflows, so the required CI
+      # check is dispatched on the release branch explicitly.
+      - name: Run CI on the release PR
+        if: ${{ steps.release.outputs.prs_created == 'true' && steps.release.outputs.pr }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+  publish:
+    name: Build & Attach Artifacts
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+    steps:
+      - name: Checkout the release tag
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
 
       - name: Setup Rokit toolchain
         uses: paradoxum-games/setup-rokit@v3
         with:
           cache: true
           token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Verify formatting (StyLua)
-        run: stylua --check packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Verify lint (Selene)
-        run: selene packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Generate Umbilical sourcemap
-        run: umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json
-
-      - name: Download Roblox Luau definitions
-        run: curl.exe -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
-
-      - name: Static typecheck pure physics (Luau standard)
-        run: luau-lsp analyze --platform=standard packages/physics/src
-
-      - name: Static typecheck all packages (Luau LSP)
-        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Run physics tests (Lune)
-        run: lune run packages/physics/tests/run.luau
-
-      - name: Verify docs, version & line-limit sync
-        run: lune run scripts/check-docs-sync.luau
 
       - name: Build OpenChassis.rbxm
         run: umbilical build default.project.json -o OpenChassis.rbxm
@@ -56,12 +73,11 @@ jobs:
       - name: Build OpenChassis-Demo.rbxl
         run: umbilical build apps/demo-place/default.project.json -o OpenChassis-Demo.rbxl
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          files: |
-            OpenChassis.rbxm
-            OpenChassis-TelemetryDashboard.rbxm
-            OpenChassis-Demo.rbxl
+      - name: Attach artifacts to the release
+        run: gh release upload "$env:TAG" OpenChassis.rbxm OpenChassis-TelemetryDashboard.rbxm OpenChassis-Demo.rbxl --clobber
+
+      - name: Close the matching milestone
+        shell: pwsh
+        run: |
+          $number = gh api "repos/$env:GITHUB_REPOSITORY/milestones?state=open" --jq '.[] | select(.title == env.TAG) | .number'
+          if ($number) { gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/milestones/$number" -f state=closed | Out-Null }

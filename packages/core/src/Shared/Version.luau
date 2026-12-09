@@ -9,11 +9,12 @@ export type SemVer = {
 
 local Version = {}
 
-Version.MAJOR = 0
-Version.MINOR = 7
-Version.PATCH = 0
+-- Bumped by release-please on each release; scripts/check-docs-sync.luau keeps them consistent.
+Version.MAJOR = 0 -- x-release-please-major
+Version.MINOR = 8 -- x-release-please-minor
+Version.PATCH = 0 -- x-release-please-patch
 Version.PRERELEASE = nil :: string?
-Version.STRING = "0.8.0"
+Version.STRING = "0.8.0" -- x-release-please-version
 
 function Version.parse(raw: string): SemVer?
 	local corePart, prereleasePart = string.match(raw, "^(%d+%.%d+%.%d+)%-?([%w%.%-]*)$")
