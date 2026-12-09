@@ -20,14 +20,16 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
   - `feat(physics): add Pacejka combined slip calculation`
   - `fix(suspension): clamp rebound impulse at 20 fps`
   - `docs(spec): specify shapecast suspension equations`
-- Every PR links an issue, uses a Conventional Commit title, and adds a line under `## [Unreleased]` in `CHANGELOG.md`. Release PRs (`release/vX.Y.Z`, label `ignore-for-release`) are the only exception.
+- Every PR links an issue and uses a Conventional Commit title; that title becomes the commit message and the changelog line.
 - Pull requests are merged via **Squash Merge**; nobody pushes to `main` directly.
 
 ## Versioning & GitHub Management
 - **SemVer 2.0.0, versions only (no phases)**: `vX.Y.0` adds features, `vX.Y.Z` only fixes.
-- **Roadmap** = GitHub Milestones (one per upcoming version). **History** = `CHANGELOG.md`.
-- A release ships when its Milestone is done; see the `release` skill in `.agents/skills/`.
-- Label PRs with one release-note label from `.github/release.yml` so release notes group correctly.
+- **Roadmap** = GitHub Milestones (one per upcoming version). **History** = `CHANGELOG.md` and GitHub Releases.
+- Releases are automated with [release-please](https://github.com/googleapis/release-please): it keeps an
+  open `chore(release): vX.Y.Z` pull request with the version bump and the generated changelog. Merging
+  it, after a manual test in Roblox Studio, tags the version and publishes the release with its artifacts.
+  Never edit versions or `CHANGELOG.md` by hand.
 
 ## Architecture Decision Records (ADRs) & Specs
 - Any meaningful change to physics equations, network formats, vehicle rig contracts, or the Plugin SDK must include an ADR in `docs/adr/` based on `docs/adr/0000-template.md`.

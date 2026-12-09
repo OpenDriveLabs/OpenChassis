@@ -1,7 +1,7 @@
 # OpenChassis Agent Contract
 
 Rules for every contributor and coding agent. Step-by-step procedures live in skills
-(`.agents/skills/`, mirrored to `.claude/skills/`): `spec`, `verify`, `release`.
+(`.agents/skills/`, mirrored to `.claude/skills/`): `spec`, `verify`.
 
 ## Language
 - English everywhere: code, comments, docs, commits, PRs, issues.
@@ -37,7 +37,8 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 ## Git and GitHub
 - One issue -> one short-lived branch (`feat/`, `fix/`, `docs/`, `refactor/`) -> one small PR -> squash merge.
 - The PR title is a Conventional Commit (`fix(physics): clamp rebound at 20 FPS`); it becomes
-  the commit message and the release note. Add a line under `## [Unreleased]` in `CHANGELOG.md`.
-- Never push to `main` directly. Only release PRs (`release/vX.Y.Z`) skip the issue and the changelog line.
-- No phases: versions only. Roadmap = GitHub Milestones. History = `CHANGELOG.md`.
-- Releases follow skill `release` and need maintainer approval.
+  the commit message and the changelog line. `feat` bumps the minor version, `fix`/`perf` the patch.
+- Never push to `main` directly. Never edit versions or `CHANGELOG.md` by hand: release-please
+  keeps an open release PR (`chore(release): vX.Y.Z`) with both.
+- A release ships when the maintainer, after testing it in Studio, merges that PR; the Release
+  workflow then tags it and attaches the build artifacts. Roadmap = GitHub Milestones.

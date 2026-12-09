@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Dispatched by the Release workflow on the release-please branch.
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -2,8 +2,9 @@
 
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
+[![Release](https://img.shields.io/github/v/release/OpenDriveLabs/OpenChassis?label=release&color=brightgreen)](https://github.com/OpenDriveLabs/OpenChassis/releases/latest)
+[![CI](https://github.com/OpenDriveLabs/OpenChassis/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/OpenDriveLabs/OpenChassis/actions/workflows/ci.yml)
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.8.0](https://img.shields.io/badge/Status-v0.8.0-brightgreen.svg)](./CHANGELOG.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.
@@ -46,7 +47,7 @@ OpenChassis/
 
 ## Status & Roadmap
 
-- **Current release:** shown in the status badge above; it includes the capabilities listed in the table.
+- **Current release:** shown in the release badge above; it includes the capabilities listed in the table.
 - **What changed in each version:** [CHANGELOG.md](./CHANGELOG.md) and [GitHub Releases](https://github.com/OpenDriveLabs/OpenChassis/releases).
 - **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API and rigging, tuning and plugin guides.
 
