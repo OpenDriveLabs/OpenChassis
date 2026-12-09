@@ -20,12 +20,14 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
   - `feat(physics): add Pacejka combined slip calculation`
   - `fix(suspension): clamp rebound impulse at 20 fps`
   - `docs(spec): specify shapecast suspension equations`
-- Pull requests are merged via **Squash Merge**.
+- Every PR links an issue, uses a Conventional Commit title, and adds a line under `## [Unreleased]` in `CHANGELOG.md`. Release PRs (`release/vX.Y.Z`, label `ignore-for-release`) are the only exception.
+- Pull requests are merged via **Squash Merge**; nobody pushes to `main` directly.
 
 ## Versioning & GitHub Management
-- **SemVer 2.0.0 per Phase**: `v0.X.0` closes each roadmap phase, `v0.X.0-alpha.N` / `beta.N` / `rc.N` mark incremental pre-releases within an active phase, and `v0.X.Y` is reserved for hotfixes.
-- Keep `packages/core/src/Version.luau`, `pesde.toml`, `CHANGELOG.md`, and `docs/STATUS.md` synchronized with release tags (`vX.Y.Z`).
-- Track work in GitHub using phase Milestones (`Phase 0` through `Phase 7`), phase labels (`phase:*`), `spec-required`, and release-note labels aligned with `.github/release.yml`.
+- **SemVer 2.0.0, versions only (no phases)**: `vX.Y.0` adds features, `vX.Y.Z` only fixes.
+- **Roadmap** = GitHub Milestones (one per upcoming version). **History** = `CHANGELOG.md`.
+- A release ships when its Milestone is done; see the `release` skill in `.agents/skills/`.
+- Label PRs with one release-note label from `.github/release.yml` so release notes group correctly.
 
 ## Architecture Decision Records (ADRs) & Specs
 - Any meaningful change to physics equations, network formats, vehicle rig contracts, or the Plugin SDK must include an ADR in `docs/adr/` based on `docs/adr/0000-template.md`.
@@ -43,4 +45,4 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
    .\scripts\check.ps1
    ```
    This verifies formatting (`stylua --check`), linting (`selene`), sourcemap (`umbilical sourcemap`), static types (`luau-lsp analyze`), and unit/multi-FPS tests (`lune run packages/physics/tests/run.luau`).
-3. **Mandatory Studio Drive Test**: Sync via `umbilical serve apps/demo-place/default.project.json`, enter Play mode in Roblox Studio, drive the car (accelerate, steer, brake), and confirm zero Output errors before marking a PR ready.
+3. **Mandatory DriveBench for runtime/physics changes**: run `.\scripts\drivebench.ps1` (headless virtual driver, all scenarios; see the `verify` skill) and paste its summary into the PR.

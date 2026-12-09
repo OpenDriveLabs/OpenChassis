@@ -8,9 +8,8 @@ This directory is designed to work simultaneously as:
 
 ## Navigation
 
-- [Live Status Dashboard](./STATUS.md)
-- [Versioned Roadmap (v0.1.0 -> v1.0.0)](./roadmap/milestones.md)
-- [Technical Specs Template (Research Before Code)](./specs/0000-template.md)
+- [Changelog](https://github.com/OpenDriveLabs/OpenChassis/blob/main/CHANGELOG.md)
+- [Roadmap (GitHub Milestones)](https://github.com/OpenDriveLabs/OpenChassis/milestones)
 - [Architecture Overview](./architecture/overview.md)
 - [Units & Conventions](./physics/units-and-conventions.md)
 - [Performance Benchmarks & Budgets](./benchmarks/README.md)
@@ -20,13 +19,13 @@ This directory is designed to work simultaneously as:
 
 - [Spec Template (Research Before Code)](./specs/0000-template.md)
 - [Test, Profiler & Proving Ground Foundation](./specs/test-and-perf-foundation.md)
-- [Phase 1 — Clean Car via Umbilical](./specs/phase1-clean-car.md)
-- [Phase 2 — Basic Shapecast Suspension](./specs/shapecast-suspension.md)
-- [Phase 3 — Basic Tires, Steering & Powertrain](./specs/basic-tires-powertrain.md)
-- [Phase 4 — Simcade Physics Depth](./specs/simcade-physics-depth.md)
-- [Hotfix v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
-- [Phase 5 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
-- [Phase 6 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
+- [v0.2.0 — Clean Car via Umbilical](./specs/phase1-clean-car.md)
+- [v0.3.0 — Shapecast Suspension](./specs/shapecast-suspension.md)
+- [v0.4.0 — Tires, Steering & Powertrain](./specs/basic-tires-powertrain.md)
+- [v0.5.0 — Simcade Physics Depth](./specs/simcade-physics-depth.md)
+- [v0.5.1 — Collision Hull, Stability & PhysicsAuditor](./specs/collision-stability-auditor.md)
+- [v0.6.0 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
+- [v0.7.0 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
 
 ## Architecture Decision Records (ADRs)
 

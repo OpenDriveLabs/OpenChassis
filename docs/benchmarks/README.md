@@ -20,7 +20,7 @@ OpenChassis enforces quantitative performance and stability gates at both the pu
    ```
 2. **Automated Studio DriveBench (Hidden or Open Studio via Umbilical):**
    ```powershell
-   umbilical test apps/demo-place/default.project.json --hidden --script apps/demo-place/tests/edit_check.luau --playtest "{\"bench\":\"DriveBench\",\"scenarios\":[\"BaselineTrackCheck\",\"BaselineCarHealth\",\"ProfilerSanity\"]}" --json
+   .\scripts\drivebench.ps1   # all scenarios; -Scenarios A,B for a subset, -Open for visible Studio
    ```
 3. **Interactive Studio Drive Test (Studio MCP + `umbilical serve`):**
    - Verify acceleration, steering, braking, and zero Output errors (`umbilical logs --level error,warning`).

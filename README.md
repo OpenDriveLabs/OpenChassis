@@ -3,7 +3,7 @@
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.7.0](https://img.shields.io/badge/Status-v0.7.0-brightgreen.svg)](./docs/STATUS.md)
+[![Status: v0.7.0](https://img.shields.io/badge/Status-v0.7.0-brightgreen.svg)](./CHANGELOG.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.
@@ -39,25 +39,17 @@ OpenChassis/
 │   ├── adr/            # Architecture Decision Records (incl. ADR-0005 Layered DOD)
 │   ├── benchmarks/     # Performance budgets & recorded DriveBench / Lune baselines
 │   ├── learnings/      # Obsidian Vault root-cause engineering memory
-│   ├── specs/          # Mandatory research & math specs before coding
-│   └── roadmap/        # Versioned micro-phase milestones
+│   └── specs/          # Mandatory research & math specs before coding
 └── scripts/            # Local quality gate scripts
 ```
 
 ---
 
-## Roadmap
+## Status & Roadmap
 
-- **`v0.1.0` — Phase 0 (Released):** Monorepo, Rokit + Umbilical toolchain, CI/Release/Docs pipelines, Docs-as-Vault, ADRs, research spec template, `Version` & `Units` smoke tests, and A-Chassis `v1.7.2-stable` baseline.
-- **`v0.2.0` -> `v0.2.1` — Phase 1 (Released):** Clean Layered DOD architecture (`ADR-0005`), `VehicleRegistry` (`CollectionService` + `TuneId`), zero-script `DemoCar`, `Profiler`, infinite tiled Proving Ground & Virtual Driver `DriveBench`.
-- **`v0.3.0` — Phase 2 (Released):** Pure SI `FixedTimestep` + `Suspension` solver (20 / 60 / 240 FPS), `Workspace:Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual wheel sync, verified on drops, bumps, and 15° slopes.
-- **`v0.4.0` — Phase 3 (Released):** Pure SI `Tire`, `Steering` (Ackermann), and `Powertrain` (3-point curve + 6-speed gearbox) modules verified at 20 / 60 / 240 FPS in Lune and integrated via `VehicleDriveController`, removing legacy A-Chassis drive controllers.
-- **`v0.5.0` -> `v0.5.2` — Phase 4 (Released):** Simcade physics depth (`PacejkaTire`, `SurfaceMap`, `ForcedInduction`, `Assists`, ARB/Camber) + `v0.5.1`/`v0.5.2` stability & collision hotfixes (`#CollisionHull`, uniaxial suspension impulse without obstacle boost, zero-impulse seat entry, `PreRender` visual smoothing, `F8` `DebugOverlay`, and 60 Hz `PhysicsAuditor` across 21 `DriveBench` scenarios).
-- **`v0.6.0` — Phase 5 (Next):** Smooth multiplayer (`UnreliableRemoteEvent` + `buffer` 20 Hz snapshots, `BulkMoveTo`, configurable `CollisionMode`).
-- **`v0.7.0` — Phase 6:** Native IAS input, Audio API engine/tire audio, `PluginContext` SDK + official plugins.
-- **`v1.0.0` — Phase 7:** Public V1 release (frozen public API, legacy `packages/achassis` removed, `.rbxm` / `.rbxl` artifacts).
-
-See [docs/STATUS.md](./docs/STATUS.md) and [docs/roadmap/milestones.md](./docs/roadmap/milestones.md) for live progress.
+- **Current release:** shown in the status badge above; it includes the capabilities listed in the table.
+- **What changed in each version:** [CHANGELOG.md](./CHANGELOG.md) and [GitHub Releases](https://github.com/OpenDriveLabs/OpenChassis/releases).
+- **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API, legacy A-Chassis removed, and `.rbxm` / `.rbxl` artifacts.
 
 ---
 

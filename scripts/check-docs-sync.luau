@@ -74,11 +74,46 @@ else
 	fail("README.md status badge does not match v" .. version)
 end
 
-local statusText = fs.readFile("docs/STATUS.md")
-if string.find(statusText, "**Current Version:** `" .. version .. "`", 1, true) then
-	pass("docs/STATUS.md matches " .. version)
+-- Skills live in .agents/skills (source) and are mirrored file-for-file to .claude/skills.
+local SKILL_SOURCE = ".agents/skills"
+local SKILL_MIRROR = ".claude/skills"
+
+local function compareTree(sourceDir: string, mirrorDir: string)
+	for _, entry in fs.readDir(sourceDir) do
+		local sourcePath = sourceDir .. "/" .. entry
+		local mirrorPath = mirrorDir .. "/" .. entry
+		if fs.isDir(sourcePath) then
+			if fs.isDir(mirrorPath) then
+				compareTree(sourcePath, mirrorPath)
+			else
+				fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+			end
+		elseif not fs.isFile(mirrorPath) then
+			fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+		elseif fs.readFile(mirrorPath) ~= fs.readFile(sourcePath) then
+			fail(mirrorPath .. " differs from " .. sourcePath)
+		end
+	end
+	for _, entry in fs.readDir(mirrorDir) do
+		if not fs.isDir(sourceDir .. "/" .. entry) and not fs.isFile(sourceDir .. "/" .. entry) then
+			fail(mirrorDir .. "/" .. entry .. " has no source in " .. sourceDir)
+		end
+	end
+end
+
+local beforeSkillFailures = #failures
+if not fs.isDir(SKILL_SOURCE) or not fs.isDir(SKILL_MIRROR) then
+	fail("Both " .. SKILL_SOURCE .. " and " .. SKILL_MIRROR .. " must exist")
 else
-	fail("docs/STATUS.md Current Version does not match " .. version)
+	for _, name in fs.readDir(SKILL_SOURCE) do
+		if not fs.isFile(SKILL_SOURCE .. "/" .. name .. "/SKILL.md") then
+			fail(SKILL_SOURCE .. "/" .. name .. " has no SKILL.md")
+		end
+	end
+	compareTree(SKILL_SOURCE, SKILL_MIRROR)
+end
+if #failures == beforeSkillFailures then
+	pass(SKILL_MIRROR .. " mirrors " .. SKILL_SOURCE)
 end
 
 local changelogText = fs.readFile("CHANGELOG.md")
@@ -97,7 +132,7 @@ if #failures == beforeLineFailures then
 end
 
 if #failures > 0 then
-	print(string.format("Docs/version sync failed with %d error(s)", #failures))
+	print(string.format("Docs/version/skills sync failed with %d error(s)", #failures))
 	process.exit(1)
 end
 
