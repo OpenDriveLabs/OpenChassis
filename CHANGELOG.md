@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merged five agent skills into `spec`, `verify` and `release`, mirrored to `.claude/skills` and checked by `check-docs-sync`.
 - Dropped the phase concept: versions only, roadmap in GitHub Milestones, code reaches `main` through squash-merged PRs.
 
+### Fixed
+- `scripts/drivebench.ps1` takes a machine-wide lock, so DriveBench runs from parallel worktrees execute one after the other instead of slowing each other down.
+
 ### Removed
 - Legacy A-Chassis 1.7.2 baseline (`packages/achassis/`, `A-Chassis.1.7.2.rbxm`) and the one-shot `scripts/build-demo-car.luau` converter; kept at Git tag `achassis-baseline`.
 - `docs/STATUS.md` and `docs/roadmap/milestones.md` (duplicated README, CHANGELOG and Milestones).
