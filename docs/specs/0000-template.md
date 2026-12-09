@@ -1,6 +1,6 @@
 # Spec: [Module or Feature Name]
 
-- **Phase / Target Version:** `v0.X.0` — Phase X
+- **Target Version:** `vX.Y.Z`
 - **Status:** Draft | Approved | Verified
 - **Owner:** OpenDriveLabs
 

@@ -1,7 +1,7 @@
 # Learning-0000: [Title]
 
 - **Date:** YYYY-MM-DD
-- **Phase / Version:** `v0.X.0`
+- **Version:** `vX.Y.Z`
 - **Subsystem:** `packages/physics` | `packages/core` | `apps/demo-place` | `tooling`
 
 ## Symptom

@@ -74,11 +74,26 @@ else
 	fail("README.md status badge does not match v" .. version)
 end
 
-local statusText = fs.readFile("docs/STATUS.md")
-if string.find(statusText, "**Current Version:** `" .. version .. "`", 1, true) then
-	pass("docs/STATUS.md matches " .. version)
-else
-	fail("docs/STATUS.md Current Version does not match " .. version)
+-- Skills live in .agents/skills (source) and are mirrored byte-for-byte to .claude/skills.
+local SKILL_SOURCE = ".agents/skills"
+local SKILL_MIRROR = ".claude/skills"
+local beforeSkillFailures = #failures
+for _, name in fs.readDir(SKILL_SOURCE) do
+	local sourcePath = SKILL_SOURCE .. "/" .. name .. "/SKILL.md"
+	local mirrorPath = SKILL_MIRROR .. "/" .. name .. "/SKILL.md"
+	if not fs.isFile(mirrorPath) then
+		fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+	elseif fs.readFile(mirrorPath) ~= fs.readFile(sourcePath) then
+		fail(mirrorPath .. " differs from " .. sourcePath)
+	end
+end
+for _, name in fs.readDir(SKILL_MIRROR) do
+	if not fs.isDir(SKILL_SOURCE .. "/" .. name) then
+		fail(SKILL_MIRROR .. "/" .. name .. " has no source in " .. SKILL_SOURCE)
+	end
+end
+if #failures == beforeSkillFailures then
+	pass(SKILL_MIRROR .. " mirrors " .. SKILL_SOURCE)
 end
 
 local changelogText = fs.readFile("CHANGELOG.md")
@@ -97,7 +112,7 @@ if #failures == beforeLineFailures then
 end
 
 if #failures > 0 then
-	print(string.format("Docs/version sync failed with %d error(s)", #failures))
+	print(string.format("Docs/version/skills sync failed with %d error(s)", #failures))
 	process.exit(1)
 end
 

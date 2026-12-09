@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Rewrote `AGENTS.md` as the single short contract for every agent; `CLAUDE.md` and `.agents/rules` now point to it.
+- Merged five agent skills into `spec`, `verify` and `release`, mirrored to `.claude/skills` and checked by `check-docs-sync`.
+- Dropped the phase concept: versions only, roadmap in GitHub Milestones, code reaches `main` through squash-merged PRs.
+
+### Removed
+- `docs/STATUS.md` and `docs/roadmap/milestones.md` (duplicated README, CHANGELOG and Milestones).
+
 ## [0.7.0] - 2026-12-08
 
 ### Added
