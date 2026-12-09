@@ -61,6 +61,9 @@ function CornerTractionStep.stepCorners(
 )
 	local chassisCf = weightBrick.CFrame
 	local chassisUp = chassisCf.UpVector
+	local chassisLook = chassisCf.LookVector
+	local chassisRight = chassisCf.RightVector
+	local absReleaseAlpha = 1 - math.exp(-10 * dt)
 	local effectiveDriveBias = if tune.Config == "FWD"
 		then 0
 		elseif tune.Config == "RWD" then 1
@@ -87,15 +90,29 @@ function CornerTractionStep.stepCorners(
 		local serviceBrakeShare = if corner.isFront then brakeBias else (1 - brakeBias)
 		local pBrakeShare = if corner.isFront then pBrakeBias else (1 - pBrakeBias)
 		local engineBrakeShare = if corner.driven then axleShare / axleCount else 0
-		local brakeScale = state.assistsOut.cornerBrakeScale[i] or 1
+		local targetBrakeScale = state.assistsOut.cornerBrakeScale[i] or 1
+		if targetBrakeScale < corner.absBrakeScale then
+			corner.absBrakeScale = targetBrakeScale
+		else
+			corner.absBrakeScale += (targetBrakeScale - corner.absBrakeScale) * absReleaseAlpha
+		end
+		local brakeScale = corner.absBrakeScale
 		local escBrakeNm = state.assistsOut.cornerEscBrakeNm[i] or 0
-		local cornerBrakeNm = ((ptOut.serviceBrakeTorqueNm * serviceBrakeShare) / axleCount)
+		local cornerBrakeNm = (
+			((ptOut.serviceBrakeTorqueNm * serviceBrakeShare) / axleCount) + escBrakeNm
+		)
 				* brakeScale
 			+ (ptOut.pBrakeTorqueNm * pBrakeShare) / axleCount
 			+ ptOut.engineBrakeTorqueNm * engineBrakeShare
-			+ escBrakeNm
 
-		local grounded = corner.output.grounded and corner.output.normalForceN > 0
+		local grounded = corner.output.grounded
+			and (corner.output.normalForceN > 0 or corner.output.springForceN > 0)
+		local tireLoadN = if grounded
+			then math.max(corner.output.normalForceN, corner.output.springForceN * 0.35)
+			else 0
+		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
+		local travelStuds = Units.metersToStuds(corner.currTravelMeters)
+		local wheelWorld = mountWorld - chassisUp * travelStuds
 		local wForward = Vector3.zAxis
 		local wRight = Vector3.xAxis
 		local vLongMs = 0
@@ -105,14 +122,17 @@ function CornerTractionStep.stepCorners(
 			local normal = if corner.contactNormal:Dot(chassisUp) >= 0.80
 				then corner.contactNormal
 				else chassisUp
-			local baseForward = (chassisCf * CFrame.Angles(0, -corner.steerAngleRad, 0)).LookVector
+			local steer = corner.steerAngleRad
+			local baseForward = if steer ~= 0
+				then chassisLook * math.cos(steer) + chassisRight * math.sin(steer)
+				else chassisLook
 			local projForward = baseForward - normal * baseForward:Dot(normal)
 			if projForward.Magnitude >= 1e-4 then
 				wForward = projForward.Unit
 				local projRight = wForward:Cross(normal)
 				if projRight.Magnitude >= 1e-4 then
 					wRight = projRight.Unit
-					local vContactMs = weightBrick:GetVelocityAtPosition(corner.contactPos)
+					local vContactMs = weightBrick:GetVelocityAtPosition(wheelWorld)
 						* Units.METERS_PER_STUD
 					vLongMs = vContactMs:Dot(wForward)
 					vLatMs = vContactMs:Dot(wRight)
@@ -138,7 +158,7 @@ function CornerTractionStep.stepCorners(
 		end
 
 		tireInput.grounded = grounded
-		tireInput.normalForceN = corner.output.normalForceN
+		tireInput.normalForceN = tireLoadN
 		tireInput.cornerMassKg = corner.calibration.cornerMassKg
 		tireInput.wheelRadiusMeters = corner.wheelRadiusMeters
 		tireInput.vLongMs = vLongMs
@@ -156,7 +176,6 @@ function CornerTractionStep.stepCorners(
 		corner.wheelOmegaRadSec = tireOut.wheelOmegaNextRadSec
 		corner.slipRatio = tireOut.slipRatio
 		corner.slipAngleRad = tireOut.slipAngleRad
-		corner.spinAngleRad = (corner.spinAngleRad + corner.wheelOmegaRadSec * dt) % Units.TWO_PI
 
 		local absOmega = math.abs(corner.wheelOmegaRadSec)
 		speedSum += absOmega * corner.wheelRadiusMeters
@@ -169,11 +188,11 @@ function CornerTractionStep.stepCorners(
 		end
 
 		if grounded then
-			local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-			local wheelWorld = mountWorld - chassisUp * Units.metersToStuds(corner.currTravelMeters)
-			local horizImpulse = (wForward * tireOut.impulseLongNs + wRight * tireOut.impulseLatNs)
+			corner.tireAttachment.Position = corner.mountLocalPos - Vector3.new(0, travelStuds, 0)
+			corner.tireForce.Force = (wForward * tireOut.fxN + wRight * tireOut.fyN)
 				* Units.FORCE_N_TO_ROBLOX
-			weightBrick:ApplyImpulseAtPosition(horizImpulse, wheelWorld)
+		else
+			corner.tireForce.Force = Vector3.zero
 		end
 	end
 

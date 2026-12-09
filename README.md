@@ -3,7 +3,7 @@
 > **Modern, FPS-independent Simcade vehicle physics and plugin platform for Roblox.**
 
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg)](./LICENSE)
-[![Status: v0.5.2](https://img.shields.io/badge/Status-v0.5.2-brightgreen.svg)](./docs/STATUS.md)
+[![Status: v0.5.3](https://img.shields.io/badge/Status-v0.5.3-brightgreen.svg)](./docs/STATUS.md)
 [![Luau: Strict](https://img.shields.io/badge/Luau---!strict-blueviolet.svg)](./.luaurc)
 
 **OpenChassis** is a clean-architecture, open-source Simcade vehicle chassis built by **OpenDriveLabs** to bring realistic, silky-smooth driving physics to Roblox without the legacy bottlenecks of cloned car scripts, FPS-dependent suspension, or choppy multiplayer replication.

@@ -33,7 +33,7 @@ export type WheelCornerState = {
 	calibration: CornerCalibration,
 	input: CornerInput,
 	output: CornerOutput,
-	prevTravelMeters: number,
+	designTravelMeters: number,
 	currTravelMeters: number,
 	visualTravelMeters: number,
 	steerAngleRad: number,
@@ -41,18 +41,23 @@ export type WheelCornerState = {
 	wheelOmegaRadSec: number,
 	slipRatio: number,
 	slipAngleRad: number,
+	absBrakeScale: number,
 	camberRad: number,
 	staticCamberDeg: number,
 	camberGainDegPerM: number,
-	contactPos: Vector3,
 	contactNormal: Vector3,
 	hitMaterial: Enum.Material,
 	hitWetness: number,
+	susAttachment: Attachment,
+	susForce: VectorForce,
+	tireAttachment: Attachment,
+	tireForce: VectorForce,
 }
 
 export type SuspensionState = {
 	rig: ResolvedRig,
 	weightBrick: BasePart,
+	aeroForce: VectorForce,
 	raycastParams: RaycastParams,
 	corners: { WheelCornerState },
 	frontLeft: WheelCornerState?,
@@ -68,6 +73,35 @@ export type SuspensionState = {
 }
 
 local SuspensionCornerInit = {}
+
+local function ensureForce(
+	parent: BasePart,
+	attName: string,
+	forceName: string,
+	localPos: Vector3,
+	atCom: boolean
+): (Attachment, VectorForce)
+	local existingAtt = parent:FindFirstChild(attName)
+	local att: Attachment = if existingAtt ~= nil and existingAtt:IsA("Attachment")
+		then existingAtt
+		else Instance.new("Attachment")
+	att.Name = attName
+	att.Position = localPos
+	att.Parent = parent
+
+	local existingVf = parent:FindFirstChild(forceName)
+	local vf: VectorForce = if existingVf ~= nil and existingVf:IsA("VectorForce")
+		then existingVf
+		else Instance.new("VectorForce")
+	vf.Name = forceName
+	vf.RelativeTo = Enum.ActuatorRelativeTo.World
+	vf.ApplyAtCenterOfMass = atCom
+	vf.Attachment0 = att
+	vf.Force = Vector3.zero
+	vf.Enabled = true
+	vf.Parent = parent
+	return att, vf
+end
 
 local function buildCornerTune(
 	isFront: boolean,
@@ -171,6 +205,20 @@ function SuspensionCornerInit.createState(
 		local camberGainDegPerM = if isFront
 			then arbCfg.frontCamberGainDegPerM
 			else arbCfg.rearCamberGainDegPerM
+		local susAtt, susVf = ensureForce(
+			weightBrick,
+			"#OC_SusAtt_" .. wheel.Name,
+			"#OC_SusForce_" .. wheel.Name,
+			mountLocalPos,
+			false
+		)
+		local tireAtt, tireVf = ensureForce(
+			weightBrick,
+			"#OC_TireAtt_" .. wheel.Name,
+			"#OC_TireForce_" .. wheel.Name,
+			mountLocalPos,
+			false
+		)
 
 		local corner: WheelCornerState = {
 			part = wheel,
@@ -189,7 +237,7 @@ function SuspensionCornerInit.createState(
 			calibration = cal,
 			input = initInput,
 			output = Suspension.solveCorner(cal, cornerTune, initInput, 0),
-			prevTravelMeters = designTravelM,
+			designTravelMeters = designTravelM,
 			currTravelMeters = designTravelM,
 			visualTravelMeters = designTravelM,
 			steerAngleRad = 0,
@@ -197,6 +245,7 @@ function SuspensionCornerInit.createState(
 			wheelOmegaRadSec = 0,
 			slipRatio = 0,
 			slipAngleRad = 0,
+			absBrakeScale = 1,
 			camberRad = Suspension.computeDynamicCamberRad(
 				staticCamberDeg,
 				camberGainDegPerM,
@@ -206,31 +255,29 @@ function SuspensionCornerInit.createState(
 			),
 			staticCamberDeg = staticCamberDeg,
 			camberGainDegPerM = camberGainDegPerM,
-			contactPos = wheel.Position,
 			contactNormal = Vector3.yAxis,
 			hitMaterial = Enum.Material.Asphalt,
 			hitWetness = 0,
+			susAttachment = susAtt,
+			susForce = susVf,
+			tireAttachment = tireAtt,
+			tireForce = tireVf,
 		}
 		table.insert(corners, corner)
 
-		if isFront then
-			if isLeft then
-				frontLeft = corner
-			else
-				frontRight = corner
-			end
-		else
-			if isLeft then
-				rearLeft = corner
-			else
-				rearRight = corner
-			end
-		end
+		frontLeft = if isFront and isLeft then corner else frontLeft
+		frontRight = if isFront and not isLeft then corner else frontRight
+		rearLeft = if not isFront and isLeft then corner else rearLeft
+		rearRight = if not isFront and not isLeft then corner else rearRight
 	end
+
+	local _, aeroForce =
+		ensureForce(weightBrick, "#OC_AeroAtt", "#OC_AeroForce", Vector3.zero, true)
 
 	return {
 		rig = rig,
 		weightBrick = weightBrick,
+		aeroForce = aeroForce,
 		raycastParams = rayParams,
 		corners = corners,
 		frontLeft = frontLeft,

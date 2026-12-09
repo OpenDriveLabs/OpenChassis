@@ -1,5 +1,7 @@
 --!strict
 
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
@@ -11,8 +13,49 @@ type VehicleTune = TuneTypes.VehicleTune
 type ResolvedRig = VehicleRig.ResolvedRig
 
 local HULL_NAME = "#CollisionHull"
+local HULL_GROUP = "OpenChassisHull"
+local CHAR_GROUP = "OpenChassisCharacter"
+local CHAR_BOUND_ATTR = "OpenChassisCharGroupBound"
 
 local CollisionHullBuilder = {}
+local groupsInitialized = false
+
+local function setCharPartGroup(inst: Instance)
+	if inst:IsA("BasePart") and inst.CollisionGroup == "Default" then
+		inst.CollisionGroup = CHAR_GROUP
+	end
+end
+
+local function tagCharacter(character: Instance)
+	for _, desc in character:GetDescendants() do
+		setCharPartGroup(desc)
+	end
+	if character:GetAttribute(CHAR_BOUND_ATTR) ~= true then
+		character:SetAttribute(CHAR_BOUND_ATTR, true)
+		character.DescendantAdded:Connect(setCharPartGroup)
+	end
+end
+
+local function bindPlayerCharacter(player: Player)
+	if player.Character ~= nil then
+		tagCharacter(player.Character)
+	end
+	player.CharacterAdded:Connect(tagCharacter)
+end
+
+local function ensureCollisionGroups()
+	if groupsInitialized then
+		return
+	end
+	groupsInitialized = true
+	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, HULL_GROUP)
+	pcall(PhysicsService.RegisterCollisionGroup, PhysicsService, CHAR_GROUP)
+	pcall(PhysicsService.CollisionGroupSetCollidable, PhysicsService, HULL_GROUP, CHAR_GROUP, false)
+	for _, player in Players:GetPlayers() do
+		bindPlayerCharacter(player)
+	end
+	Players.PlayerAdded:Connect(bindPlayerCharacter)
+end
 
 local function expandBoundsInSpace(
 	part: BasePart,
@@ -54,6 +97,7 @@ function CollisionHullBuilder.build(
 	tune: VehicleTune,
 	weightBrick: BasePart
 ): BasePart
+	ensureCollisionGroups()
 	local existing = rig.body:FindFirstChild(HULL_NAME)
 	if existing ~= nil then
 		existing:Destroy()
@@ -105,7 +149,7 @@ function CollisionHullBuilder.build(
 		end
 	end
 
-	local clearanceM = math.max(0.28, 0.72 * maxWheelRadiusM)
+	local clearanceM = math.max(0.32, 0.85 * maxWheelRadiusM)
 	local clearanceStuds = Units.metersToStuds(clearanceM)
 	local hullBottomY = if minWheelBottomY < math.huge
 		then minWheelBottomY + clearanceStuds
@@ -141,7 +185,8 @@ function CollisionHullBuilder.build(
 	hull.CanTouch = true
 	hull.Transparency = 1
 	hull.Color = Color3.fromRGB(0, 200, 255)
-	hull.CustomPhysicalProperties = PhysicalProperties.new(0.01, 0, 0.05, 100, 1)
+	hull.CollisionGroup = HULL_GROUP
+	hull.CustomPhysicalProperties = PhysicalProperties.new(0.01, 0.45, 0.0, 1, 10)
 	hull.Size = Vector3.new(sizeX, sizeY, sizeZ)
 	hull.CFrame = spaceCf * CFrame.new(centerLocal)
 	hull.Parent = rig.body
@@ -151,38 +196,27 @@ end
 
 export type SeatCharRestore = {
 	storedMassless: { { part: BasePart, wasMassless: boolean } },
-	noCollide: { NoCollisionConstraint },
 }
 
 function CollisionHullBuilder.attachCharacterSafety(
-	hull: BasePart,
+	_hull: BasePart,
 	character: Instance,
 	state: SeatCharRestore
 )
-	if #state.noCollide > 0 then
+	ensureCollisionGroups()
+	tagCharacter(character)
+	if #state.storedMassless > 0 then
 		return
 	end
 	for _, desc in character:GetDescendants() do
 		if desc:IsA("BasePart") then
 			table.insert(state.storedMassless, { part = desc, wasMassless = desc.Massless })
 			desc.Massless = true
-			local ncc = Instance.new("NoCollisionConstraint")
-			ncc.Name = "OpenChassisSeatNoCollide"
-			ncc.Part0 = hull
-			ncc.Part1 = desc
-			ncc.Parent = hull
-			table.insert(state.noCollide, ncc)
 		end
 	end
 end
 
 function CollisionHullBuilder.detachCharacterSafety(state: SeatCharRestore)
-	for _, ncc in state.noCollide do
-		if ncc.Parent ~= nil then
-			ncc:Destroy()
-		end
-	end
-	table.clear(state.noCollide)
 	for _, entry in state.storedMassless do
 		if entry.part.Parent ~= nil then
 			entry.part.Massless = entry.wasMassless

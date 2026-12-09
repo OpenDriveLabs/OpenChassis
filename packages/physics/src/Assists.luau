@@ -98,7 +98,7 @@ function Assists.evaluateInto(tune: AssistsTune, input: AssistsInput, out: Assis
 		end
 		local slip = input.cornerSlipRatio[i]
 		if absOn and input.brakeInput > 0.05 and input.speedMs > 2.0 and slip < -absThresh then
-			local excess = (-slip - absThresh) / math.max(absThresh, 0.05)
+			local excess = (-slip - absThresh) / math.max(absThresh * 1.5, 0.12)
 			out.cornerBrakeScale[i] = math.clamp(1 - excess * 0.85, absMinScale, 1)
 			absActive = true
 		end
@@ -146,12 +146,18 @@ function Assists.evaluateInto(tune: AssistsTune, input: AssistsInput, out: Assis
 		local absErr = math.abs(yawError)
 		if absErr > yawThresh then
 			local severity = math.clamp((absErr - yawThresh) / math.max(yawThresh, 0.1), 0, 1)
-			local escBrakeNm = math.max(tune.escMaxBrakeTorqueNm, 0) * severity
-			-- +yawError = turning too far right -> brake front-left; -yawError -> brake front-right.
-			local brakeLeft = yawError > 0
-			for i = 1, count do
-				if input.cornerGrounded[i] and input.cornerIsFront[i] then
-					if input.cornerIsLeft[i] == brakeLeft then
+			local isUndersteer = (input.yawRateRadSec * targetYaw >= 0)
+				and (math.abs(input.yawRateRadSec) < math.abs(targetYaw))
+			if not isUndersteer or input.brakeInput <= 0.25 then
+				local escBrakeNm = math.max(tune.escMaxBrakeTorqueNm, 0) * severity
+				local targetFront = not isUndersteer
+				local brakeLeft = if isUndersteer then targetYaw < 0 else yawError > 0
+				for i = 1, count do
+					if
+						input.cornerGrounded[i]
+						and input.cornerIsFront[i] == targetFront
+						and input.cornerIsLeft[i] == brakeLeft
+					then
 						out.cornerEscBrakeNm[i] = escBrakeNm
 					end
 				end

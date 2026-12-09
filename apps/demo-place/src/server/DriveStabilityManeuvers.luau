@@ -1,5 +1,6 @@
 --!strict
 
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
@@ -42,31 +43,50 @@ function DriveStabilityManeuvers.seatEntryStability(
 	bridge.unseat()
 	task.wait(0.6)
 
+	local body = car:FindFirstChild("Body")
+	local hull = if body ~= nil then body:FindFirstChild("#CollisionHull") else nil
+	local hullGroupOk = hull ~= nil
+		and hull:IsA("BasePart")
+		and hull.CollisionGroup == "OpenChassisHull"
+		and not PhysicsService:CollisionGroupsAreCollidable(
+			"OpenChassisHull",
+			"OpenChassisCharacter"
+		)
+
 	local stopAudit = PhysicsAuditor.start(car)
 	bridge.startWheelAudit()
 	local seated = bridge.sit()
-	task.wait(1.2)
+	task.wait(0.6)
+	bridge.unseat()
+	task.wait(0.6)
+	local reSeated = bridge.sit()
+	task.wait(0.6)
 	local wheelAudit = bridge.stopWheelAudit()
 	local report = stopAudit()
 	report.maxWheelJitterMm = wheelAudit.maxWheelJitterMm
 	report.maxGroundPenetrationM = wheelAudit.maxGroundPenetrationM
 
 	local passed = seated
+		and reSeated
+		and hullGroupOk
 		and not report.nanDetected
 		and report.maxMoveMeters <= 0.15
 		and report.maxSpeedKmh <= 2.0
+		and report.maxHeightGainM <= 0.10
 		and report.minUpY > 0.98
 
 	return makeResult(
 		"SeatEntryStability",
 		passed,
 		string.format(
-			"seated=%s move=%.3fm peak=%.2fkm/h jitter=%.2fmm pen=%.3fm",
+			"seated=%s/%s hullGrp=%s move=%.3fm peak=%.2fkm/h maxH=%.3fm jitter=%.2fmm",
 			tostring(seated),
+			tostring(reSeated),
+			tostring(hullGroupOk),
 			report.maxMoveMeters,
 			report.maxSpeedKmh,
-			report.maxWheelJitterMm,
-			report.maxGroundPenetrationM
+			report.maxHeightGainM,
+			report.maxWheelJitterMm
 		),
 		report
 	)
@@ -198,15 +218,19 @@ function DriveStabilityManeuvers.obstacleCurbCheck(car: Model, bridge: DriverBri
 	local passed = not report.nanDetected
 		and report.maxMoveMeters > 15
 		and report.maxGroundPenetrationM <= 0.18
+		and report.maxHeightGainM <= 0.85
+		and report.maxVerticalVelMs <= 4.5
 		and report.minUpY > 0.90
 
 	return makeResult(
 		"ObstacleCurbCheck",
 		passed,
 		string.format(
-			"dist=%.1fm maxPen=%.3fm minUpY=%.3f jitter=%.2fmm",
+			"dist=%.1fm maxPen=%.3fm maxH=%.2fm maxVy=%.2fm/s minUpY=%.3f jitter=%.2fmm",
 			report.maxMoveMeters,
 			report.maxGroundPenetrationM,
+			report.maxHeightGainM,
+			report.maxVerticalVelMs,
 			report.minUpY,
 			report.maxWheelJitterMm
 		),
@@ -220,38 +244,42 @@ function DriveStabilityManeuvers.obstacleCoastNoBoost(
 ): ScenarioResult
 	placeAndSettle(car, bridge, "BumpPad", 0)
 	bridge.setInput(0.75, 0, 0, false)
-	task.wait(2.2)
+	task.wait(2.0)
 	bridge.setInput(0, 0, 0, false)
-	task.wait(0.15)
+	task.wait(0.35)
 
 	local body = car:FindFirstChild("Body")
 	local weightInst = if body ~= nil then body:FindFirstChild("#Weight") else nil
 	local refPart = if weightInst ~= nil and weightInst:IsA("BasePart")
 		then weightInst
 		else car:FindFirstChild("DriveSeat") :: BasePart
-	local entrySpeedKmh =
-		Units.msToKmh(Units.studsToMeters(refPart.AssemblyLinearVelocity.Magnitude))
+	local vel = refPart.AssemblyLinearVelocity
+	local entrySpeedKmh = Units.msToKmh(Units.studsToMeters(Vector3.new(vel.X, 0, vel.Z).Magnitude))
 
 	local stopAudit = PhysicsAuditor.start(car)
 	task.wait(2.5)
 	bridge.clearInput()
 	local report = stopAudit()
 
-	local speedGainKmh = report.maxSpeedKmh - entrySpeedKmh
+	local speedGainKmh = report.maxHorizSpeedKmh - entrySpeedKmh
 	local passed = not report.nanDetected
-		and entrySpeedKmh > 20
+		and entrySpeedKmh > 18
 		and report.maxMoveMeters > 10
-		and speedGainKmh <= 2.0
+		and speedGainKmh <= 1.5
+		and report.maxHeightGainM <= 0.85
+		and report.maxVerticalVelMs <= 4.5
 		and report.minUpY > 0.90
 
 	return makeResult(
 		"ObstacleCoastNoBoost",
 		passed,
 		string.format(
-			"entry=%.1fkm/h peak=%.1fkm/h gain=%.2fkm/h dist=%.1fm minUpY=%.3f",
+			"entry=%.1fkm/h peakHoriz=%.1fkm/h gain=%.2fkm/h maxH=%.2fm maxVy=%.2fm/s dist=%.1fm minUpY=%.3f",
 			entrySpeedKmh,
-			report.maxSpeedKmh,
+			report.maxHorizSpeedKmh,
 			speedGainKmh,
+			report.maxHeightGainM,
+			report.maxVerticalVelMs,
 			report.maxMoveMeters,
 			report.minUpY
 		),

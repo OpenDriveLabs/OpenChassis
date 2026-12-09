@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
-local FixedTimestep = Physics.FixedTimestep
 local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
@@ -56,7 +55,7 @@ local function stepAutoFlip(state: DriveState, rig: ResolvedRig, tune: VehicleTu
 		return
 	end
 
-	if (seat.CFrame * CFrame.Angles(math.pi / 2, 0, 0)).LookVector.Y > 0.1 then
+	if seat.CFrame.UpVector.Y > 0.1 then
 		state.flipWaitClock = os.clock()
 	elseif os.clock() - state.flipWaitClock >= 3.0 then
 		state.flipDebouncing = true
@@ -86,8 +85,6 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local debugOverlay = DebugOverlay.create(rig.model, #susState.corners)
 
 	local disconnectInput = InputController.connect(state, effectiveTune)
-	local stepConfig = Physics.DEFAULT_TIMESTEP
-	local timestep = FixedTimestep.create()
 	local slowAccum = 0
 	local entryGraceRemaining = 0.25
 	local lastSteerRad = 0
@@ -95,39 +92,38 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 
 	local preSimConn = RunService.PreSimulation:Connect(function(dtSim: number)
 		Profiler.beginScope("LocalVehicleStep")
-		slowAccum += math.min(dtSim, stepConfig.maxFrameDt)
+		local fixedDt = math.clamp(dtSim, 1 / 240, 1 / 20)
+		slowAccum += fixedDt
 
-		FixedTimestep.advance(timestep, stepConfig, dtSim, function(fixedDt: number)
-			state.velocity = weightBrick.AssemblyLinearVelocity
-			state.acceleration = (state.velocity - state.oldVelocity) / fixedDt
-			state.oldVelocity = state.velocity
-			state.centerCFrame = weightBrick.CFrame
+		state.velocity = weightBrick.AssemblyLinearVelocity
+		state.acceleration = (state.velocity - state.oldVelocity) / fixedDt
+		state.oldVelocity = state.velocity
+		state.centerCFrame = weightBrick.CFrame
 
-			if virtualInput ~= nil then
-				state.input.rawThrottle = virtualInput.throttle
-				state.input.rawBrake = virtualInput.brake
-				state.input.steerTarget = virtualInput.steer
-				if virtualInput.pBrake ~= nil then
-					state.pBrake = virtualInput.pBrake
-				end
+		if virtualInput ~= nil then
+			state.input.rawThrottle = virtualInput.throttle
+			state.input.rawBrake = virtualInput.brake
+			state.input.steerTarget = virtualInput.steer
+			if virtualInput.pBrake ~= nil then
+				state.pBrake = virtualInput.pBrake
 			end
+		end
 
-			SuspensionRuntime.step(susState, fixedDt)
-			lastSteerRad =
-				VehicleDriveController.step(state, effectiveTune, susState, weightBrick, fixedDt)
+		SuspensionRuntime.step(susState, fixedDt)
+		lastSteerRad =
+			VehicleDriveController.step(state, effectiveTune, susState, weightBrick, fixedDt)
 
-			if entryGraceRemaining > 0 then
-				entryGraceRemaining -= fixedDt
-				if
-					virtualInput == nil
-					and state.input.rawThrottle == 0
-					and state.input.rawBrake == 0
-					and Units.studsToMeters(weightBrick.AssemblyLinearVelocity.Magnitude) < 0.8
-				then
-					SuspensionRuntime.stepParkedDamping(susState, fixedDt)
-				end
+		if entryGraceRemaining > 0 then
+			entryGraceRemaining -= fixedDt
+			if
+				virtualInput == nil
+				and state.input.rawThrottle == 0
+				and state.input.rawBrake == 0
+				and Units.studsToMeters(weightBrick.AssemblyLinearVelocity.Magnitude) < 0.8
+			then
+				SuspensionRuntime.stepParkedDamping(susState, fixedDt)
 			end
-		end)
+		end
 
 		if slowAccum >= 0.125 then
 			slowAccum %= 0.125
@@ -142,9 +138,9 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local renderStepName = "OpenChassisDriveSession_" .. tostring(sessionSeq)
 	RunService:BindToRenderStep(
 		renderStepName,
-		Enum.RenderPriority.Character.Value,
+		Enum.RenderPriority.Camera.Value - 1,
 		function(dtRender: number)
-			SuspensionRuntime.updateVisualWheels(susState, timestep.alpha, dtRender)
+			SuspensionRuntime.updateVisualWheels(susState, dtRender)
 			debugOverlay.update(susState)
 		end
 	)
@@ -176,7 +172,6 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end
 		end,
 		resetState = function()
-			FixedTimestep.reset(timestep)
 			SuspensionRuntime.reset(susState)
 			SuspensionRuntime.syncInitial(susState)
 			entryGraceRemaining = 0
@@ -218,6 +213,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			end)
 			disconnectInput()
 			debugOverlay.destroy()
+			SuspensionRuntime.clearDriveForces(susState)
 
 			local flip = rig.driveSeat:FindFirstChild("Flip")
 			if flip ~= nil then

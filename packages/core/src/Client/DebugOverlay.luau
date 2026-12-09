@@ -19,6 +19,7 @@ local COLOR_HULL = Color3.fromRGB(0, 210, 255)
 local COLOR_GROUNDED = Color3.fromRGB(60, 235, 110)
 local COLOR_BOTTOMED = Color3.fromRGB(255, 210, 40)
 local COLOR_AIR = Color3.fromRGB(255, 65, 65)
+local LINE_DOWN_ROT = CFrame.Angles(-math.pi * 0.5, 0, 0)
 
 local DebugOverlay = {}
 
@@ -42,7 +43,7 @@ function DebugOverlay.create(model: Model, cornerCount: number): DebugOverlayHan
 		table.clear(lines)
 	end
 
-	local function ensureVisuals()
+	local function ensureVisuals(weightBrick: BasePart)
 		if folder ~= nil then
 			return
 		end
@@ -69,7 +70,7 @@ function DebugOverlay.create(model: Model, cornerCount: number): DebugOverlayHan
 		for i = 1, cornerCount do
 			local sph = Instance.new("SphereHandleAdornment")
 			sph.Name = "Contact_" .. tostring(i)
-			sph.Adornee = Workspace.Terrain
+			sph.Adornee = weightBrick
 			sph.Radius = 0.35
 			sph.Color3 = COLOR_GROUNDED
 			sph.Transparency = 0.25
@@ -80,7 +81,7 @@ function DebugOverlay.create(model: Model, cornerCount: number): DebugOverlayHan
 
 			local line = Instance.new("LineHandleAdornment")
 			line.Name = "Cast_" .. tostring(i)
-			line.Adornee = Workspace.Terrain
+			line.Adornee = weightBrick
 			line.Thickness = 2
 			line.Color3 = COLOR_GROUNDED
 			line.AlwaysOnTop = true
@@ -115,10 +116,9 @@ function DebugOverlay.create(model: Model, cornerCount: number): DebugOverlayHan
 			if destroyed or not enabled then
 				return
 			end
-			ensureVisuals()
+			local weightBrick = susState.weightBrick
+			ensureVisuals(weightBrick)
 
-			local chassisCf = susState.weightBrick.CFrame
-			local up = chassisCf.UpVector
 			local marginStuds = Units.metersToStuds(susState.castStartMarginMeters)
 
 			if hullBox ~= nil and hullPart ~= nil then
@@ -131,28 +131,31 @@ function DebugOverlay.create(model: Model, cornerCount: number): DebugOverlayHan
 				if sph == nil or line == nil then
 					continue
 				end
+				if sph.Adornee ~= weightBrick then
+					sph.Adornee = weightBrick
+				end
+				if line.Adornee ~= weightBrick then
+					line.Adornee = weightBrick
+				end
 
 				local color = if not corner.output.grounded
 					then COLOR_AIR
 					elseif corner.output.bottomedOut then COLOR_BOTTOMED
 					else COLOR_GROUNDED
 
-				local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-				local origin = mountWorld + up * marginStuds
-				local travelStuds = Units.metersToStuds(corner.currTravelMeters)
-				local wheelCenter = mountWorld - up * travelStuds
-				local contactWorld = if corner.output.grounded
-					then corner.contactPos
-					else wheelCenter - up * corner.wheelRadiusStuds
+				local mountLocal = corner.mountLocalPos
+				local originLocal = mountLocal + Vector3.new(0, marginStuds, 0)
+				local travelStuds = Units.metersToStuds(corner.visualTravelMeters)
+				local wheelBottomLocal = mountLocal
+					- Vector3.new(0, travelStuds + corner.wheelRadiusStuds, 0)
 
 				sph.Color3 = color
-				sph.CFrame = CFrame.new(contactWorld)
+				sph.CFrame = CFrame.new(wheelBottomLocal)
 
-				local span = contactWorld - origin
-				local len = span.Magnitude
+				local len = originLocal.Y - wheelBottomLocal.Y
 				line.Color3 = color
 				if len > 1e-3 then
-					line.CFrame = CFrame.lookAt(origin, contactWorld)
+					line.CFrame = CFrame.new(originLocal) * LINE_DOWN_ROT
 					line.Length = len
 				else
 					line.Length = 0

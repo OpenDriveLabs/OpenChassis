@@ -240,4 +240,33 @@ function DriveManeuvers.surfaceGripComparison(car: Model, bridge: DriverBridge):
 	)
 end
 
+function DriveManeuvers.brakeAndSteer(car: Model, bridge: DriverBridge): ManeuverResult
+	settleOnPad(car, bridge, "SkidpadPad", 0)
+	bridge.setInput(1, 0, 0, false)
+	local accelM = TelemetryRecorder.recordManeuver(car, 1.8, SAMPLE_HZ, bridge.readTelemetry)
+
+	bridge.setInput(0, 1, 1, false)
+	local bsM = TelemetryRecorder.recordManeuver(car, 1.5, SAMPLE_HZ, bridge.readTelemetry)
+	bridge.clearInput()
+
+	local minUpY = math.min(accelM.minUpY, bsM.minUpY)
+	local passed = accelM.peakSpeedKmh > 35
+		and bsM.yawDeltaDeg > 15
+		and bsM.finalSpeedKmh < accelM.finalSpeedKmh * 0.6
+		and minUpY > 0.95
+	return makeResult(
+		"BrakeAndSteer",
+		passed,
+		string.format(
+			"entry=%.1fkm/h final=%.1fkm/h yaw=%.1fdeg decelG=%.2f minUpY=%.3f",
+			accelM.finalSpeedKmh,
+			bsM.finalSpeedKmh,
+			bsM.yawDeltaDeg,
+			bsM.peakDecelG,
+			minUpY
+		),
+		{ accel = accelM, brakeSteer = bsM }
+	)
+end
+
 return table.freeze(DriveManeuvers)

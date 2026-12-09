@@ -1,7 +1,7 @@
 # OpenChassis Status Dashboard
 
-- **Current Version:** `0.5.2` (Phase 4 — Simcade Physics Depth + Collision/Stability Hotfixes)
-- **Active Phase:** Phase 4 (`v0.5.2`) Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
+- **Current Version:** `0.5.3` (Phase 4 — Simcade Physics Depth + Collision/Stability Hotfixes)
+- **Active Phase:** Phase 4 (`v0.5.3`) Completed — Ready for Phase 5 (`Smooth Multiplayer Replication`)
 - **Target Next Milestone:** `v0.6.0` (Phase 5 — Smooth Multiplayer)
 
 ## Milestone Tracker
@@ -12,7 +12,7 @@
 | **Phase 1 — Clean Car via Umbilical** | `v0.2.0` -> `v0.2.1` | Completed | Verified spec (`phase1-clean-car.md`), `VehicleRegistry` (`CollectionService` `"Vehicle"` + `"TuneId"` + streaming retry), typed `--!strict` `Tune` schema, decoupled server/client runtime, zero-script `DemoCar.rbxmx`, infinite tiled Proving Ground + 5-maneuver Virtual Driver `DriveBench` (`v0.2.1`) |
 | **Phase 2 — Basic Shapecast Suspension** | `v0.3.0` | Completed | Verified spec (`shapecast-suspension.md`), pure SI `FixedTimestep` + `Suspension` solver in Lune (20/60/240 FPS), `Spherecast` + `ApplyImpulseAtPosition` + `Motor6D` `PreRender` visual sync, `ContactTractionController`, Proving Ground `SuspensionBumps`/`SuspensionSlope` verified |
 | **Phase 3 — Basic Tires, Steering & Powertrain** | `v0.4.0` | Completed | Verified spec (`basic-tires-powertrain.md`), pure SI `Tire` + `Steering` (Ackermann) + `Powertrain` (3-point curve & 6-speed gearbox) in Lune (20/60/240 FPS), `VehicleDriveController` integration, legacy drive controllers removed |
-| **Phase 4 — Simcade Physics Depth** | `v0.5.0` -> `v0.5.2` | Completed | Verified specs (`simcade-physics-depth.md`, `collision-stability-auditor.md`), pure SI `PacejkaTire` + `SurfaceMap` + ARB/Camber + `ForcedInduction` + `Assists`, `#CollisionHull`, uniaxial suspension impulse (no obstacle boost), zero-impulse seat entry, `PreRender` visual smoothing, `F8` `DebugOverlay`, and 21 `DriveBench` checks (`PhysicsAuditor`) |
+| **Phase 4 — Simcade Physics Depth** | `v0.5.0` -> `v0.5.3` | Completed | Verified specs (`simcade-physics-depth.md`, `collision-stability-auditor.md`), pure SI `PacejkaTire` + `SurfaceMap` + ARB/Camber + `ForcedInduction` + `Assists`, `#CollisionHull` (`OpenChassisHull`/`OpenChassisCharacter` CollisionGroups), 240 Hz `VectorForce` actuators, `castWheel` seam fallback, `DebugOverlay` (`F8`), and 22 `DriveBench` checks (`PhysicsAuditor`) |
 | **Phase 5 — Smooth Multiplayer** | `v0.6.0` | Planned | Spec + 20 Hz `UnreliableRemoteEvent` + binary `buffer` snapshots, 100 ms playback buffer, `BulkMoveTo`, `CollisionMode` |
 | **Phase 6 — IAS, Audio & Plugin SDK** | `v0.7.0` | Planned | Spec + `Controls` -> IAS, `Sounds` -> Audio API, `PluginContext` SDK with controlled hooks & `minCoreVersion`, official plugins |
 | **Phase 7 — Public V1 Release** | `v1.0.0-rc.1` -> `v1.0.0` | Planned | Frozen public API, remove legacy `packages/achassis`, performance audit, public guides, `.rbxm`/`.rbxl` artifacts |

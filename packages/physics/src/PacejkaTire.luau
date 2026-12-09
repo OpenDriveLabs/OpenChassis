@@ -91,7 +91,7 @@ local function stepAirborneOmega(
 	if brake > 0 and drive == 0 and omega * nextOmega < 0 then
 		return 0
 	end
-	return nextOmega
+	return math.clamp(nextOmega, -250, 250)
 end
 
 function PacejkaTire.solveCornerInto(
@@ -133,12 +133,13 @@ function PacejkaTire.solveCornerInto(
 		return
 	end
 
-	local fz = input.normalForceN
+	local rawFz = input.normalForceN
+	local fzRef = math.max(tune.referenceLoadN, 1)
+	local fz = math.min(rawFz, 3.0 * fzRef)
 	local mass = input.cornerMassKg
 	local vLong = input.vLongMs
 	local vLat = input.vLatMs
 
-	local fzRef = math.max(tune.referenceLoadN, 1)
 	local loadScale = math.clamp(
 		1 - tune.loadSensitivity * ((fz - fzRef) / fzRef),
 		tune.minLoadGripScale,
@@ -181,6 +182,15 @@ function PacejkaTire.solveCornerInto(
 		local fComb = fz * muEff * (pVal / dNorm)
 		fxPac = fComb * (sx / s)
 		fyPac = -fComb * camberGrip * (sy / s) + camberThrustN
+		local isFreeSpinPush = (math.abs(drive) <= 1e-4 and (brake <= 0 or fxPac * vLong >= 0))
+			or (drive ~= 0 and fxPac * drive < 0 and brake <= 0)
+		if isFreeSpinPush and math.abs(fxPac) > 1e-4 then
+			local maxSpinTransferN = (inertia * math.abs(omega - vLong / radius))
+				/ math.max(radius * dt, 1e-6)
+			if math.abs(fxPac) > maxSpinTransferN then
+				fxPac = math.sign(fxPac) * maxSpinTransferN
+			end
+		end
 	end
 
 	local fDrive = drive / radius
@@ -189,21 +199,22 @@ function PacejkaTire.solveCornerInto(
 		* fz
 		* math.clamp(vLong / 0.5, -1, 1)
 
-	local vPred = vLong + ((fDrive + fRoll) / mass) * dt
+	local dtCap = math.max(dt, 1 / 60)
+	local vPred = vLong + ((fDrive + fRoll) / mass) * dtCap
 	local fBrakeLow = 0
 	if brake > 0 then
-		fBrakeLow = -math.sign(vPred) * math.min(brake / radius, (mass * math.abs(vPred)) / dt)
+		fBrakeLow = -math.sign(vPred) * math.min(brake / radius, (mass * math.abs(vPred)) / dtCap)
 	end
 
 	local fRest = 0
 	if drive == 0 and brake <= 0 and absVLong < 0.25 then
-		local restExp = math.clamp(math.max(tune.restLongDampingRate, 0) * dt, 0, MAX_EXP_ARG)
-		fRest = -(mass / dt) * (1 - math.exp(-restExp)) * vLong
+		local restExp = math.clamp(math.max(tune.restLongDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
+		fRest = -(mass / dtCap) * (1 - math.exp(-restExp)) * vLong
 	end
 
 	local fxLow = fDrive + fRoll + fBrakeLow + fRest
-	local latExp = math.clamp(math.max(tune.lowSpeedLatDampingRate, 0) * dt, 0, MAX_EXP_ARG)
-	local fyVisc = -(mass / dt) * (1 - math.exp(-latExp)) * vLat
+	local latExp = math.clamp(math.max(tune.lowSpeedLatDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
+	local fyVisc = -(mass / dtCap) * (1 - math.exp(-latExp)) * vLat
 
 	local t = math.clamp(absVLong / vLow, 0, 1)
 	local smoothW = t * t * (3 - 2 * t)
@@ -213,7 +224,7 @@ function PacejkaTire.solveCornerInto(
 	local fyRaw = (1 - smoothW) * fyVisc + smoothW * fyPac
 
 	if fyRaw * vLat < 0 then
-		local maxLatCap = (mass * math.abs(vLat)) / dt
+		local maxLatCap = (mass * math.abs(vLat)) / dtCap
 		if math.abs(fyRaw) > maxLatCap then
 			fyRaw = -math.sign(vLat) * maxLatCap
 		end
@@ -229,13 +240,23 @@ function PacejkaTire.solveCornerInto(
 		fy *= scale
 	end
 
-	local kOmega = (bEff * cVal * muEff * fz * radius * radius) / vDenom
+	local pacWeight = if math.abs(drive) > 1e-4 then 1 else smoothW
+	local kOmega = ((bEff * cVal * muEff * fz * radius * radius) / vDenom) * pacWeight
 	local bSign = computeBrakeSign(omega, drive)
 	local netTorque = drive - brake * bSign - fx * radius - spinDamp * omega
 	local omegaNext = omega + (netTorque * dt) / math.max(inertia + (kOmega + spinDamp) * dt, 1e-6)
 	if brake > 0 and drive == 0 and omega * omegaNext < 0 then
 		omegaNext = 0
 	end
+	if pacWeight < 1 then
+		local rollOmega = if brake > 0 and absVLong < 0.15 then 0 else vLong / radius
+		local syncAlpha = (1 - pacWeight) * (1 - math.exp(-math.clamp(25 * dt, 0, MAX_EXP_ARG)))
+		omegaNext = omegaNext + (rollOmega - omegaNext) * syncAlpha
+		if absVLong < 0.05 and math.abs(omegaNext) < 0.15 then
+			omegaNext = 0
+		end
+	end
+	omegaNext = math.clamp(omegaNext, -250, 250)
 
 	out.fxN = fx
 	out.fyN = fy

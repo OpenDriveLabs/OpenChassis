@@ -22,6 +22,7 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	StraightAcceleration = DriveManeuvers.straightAcceleration,
 	StepSteerLeftRight = DriveManeuvers.stepSteerLeftRight,
 	BrakeAndReverse = DriveManeuvers.brakeAndReverse,
+	BrakeAndSteer = DriveManeuvers.brakeAndSteer,
 	SuspensionDrop = DriveManeuvers.suspensionDrop,
 	SuspensionBumps = DriveManeuvers.suspensionBumps,
 	SuspensionSlope = DriveManeuvers.suspensionSlope,

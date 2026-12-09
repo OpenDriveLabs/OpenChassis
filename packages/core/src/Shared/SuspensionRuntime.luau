@@ -16,7 +16,27 @@ type ResolvedRig = VehicleRig.ResolvedRig
 export type WheelCornerState = SuspensionCornerInit.WheelCornerState
 export type SuspensionState = SuspensionCornerInit.SuspensionState
 
+local MIN_GROUND_DOT_UP = 0.25
+
 local SuspensionRuntime = {}
+
+local function castWheel(
+	origin: Vector3,
+	radiusStuds: number,
+	up: Vector3,
+	castLenStuds: number,
+	rayParams: RaycastParams
+): (RaycastResult?, number)
+	local res = Workspace:Spherecast(origin, radiusStuds, -up * castLenStuds, rayParams)
+	if res ~= nil and res.Normal:Dot(up) > MIN_GROUND_DOT_UP then
+		return res, res.Distance
+	end
+	local rayRes = Workspace:Raycast(origin, -up * (castLenStuds + radiusStuds), rayParams)
+	if rayRes ~= nil and rayRes.Normal:Dot(up) > MIN_GROUND_DOT_UP then
+		return rayRes, math.max(0, rayRes.Distance - radiusStuds)
+	end
+	return nil, castLenStuds
+end
 
 local function applyAxleArb(
 	left: WheelCornerState?,
@@ -35,9 +55,11 @@ local function applyAxleArb(
 		right.output.compressionMeters,
 		arbStiffnessNm
 	)
-	left.output.normalForceN = math.max(0, left.output.normalForceN + fArb)
+	local maxTransfer = if fArb >= 0 then right.output.normalForceN else left.output.normalForceN
+	local clampedArb = math.clamp(fArb, -maxTransfer, maxTransfer)
+	left.output.normalForceN = math.max(0, left.output.normalForceN + clampedArb)
 	left.output.normalImpulseNs = left.output.normalForceN * dt
-	right.output.normalForceN = math.max(0, right.output.normalForceN - fArb)
+	right.output.normalForceN = math.max(0, right.output.normalForceN - clampedArb)
 	right.output.normalImpulseNs = right.output.normalForceN * dt
 end
 
@@ -59,18 +81,13 @@ function SuspensionRuntime.syncInitial(state: SuspensionState)
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
 		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
-		local res = Workspace:Spherecast(
-			origin,
-			corner.wheelRadiusStuds,
-			-up * castLenStuds,
-			state.raycastParams
-		)
+		local res, hitDistStuds =
+			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
 		local travelM = corner.tune.restLengthMeters
 		if res ~= nil then
-			travelM = math.clamp(Units.studsToMeters(res.Distance) - marginM, 0, travelM)
+			travelM = math.clamp(Units.studsToMeters(hitDistStuds) - marginM, 0, travelM)
 			corner.input.grounded = true
 			corner.input.hitDistanceMeters = travelM
-			corner.contactPos = res.Position
 			corner.contactNormal = res.Normal
 			corner.hitMaterial = res.Material
 			corner.output.grounded = true
@@ -79,7 +96,6 @@ function SuspensionRuntime.syncInitial(state: SuspensionState)
 			corner.input.hitDistanceMeters = travelM
 			corner.output.grounded = false
 		end
-		corner.prevTravelMeters = travelM
 		corner.currTravelMeters = travelM
 		corner.visualTravelMeters = travelM
 		corner.output.wheelTravelMeters = travelM
@@ -96,25 +112,19 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
 		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
-		local res = Workspace:Spherecast(
-			origin,
-			corner.wheelRadiusStuds,
-			-up * castLenStuds,
-			state.raycastParams
-		)
+		local res, hitDistStuds =
+			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
 
-		corner.prevTravelMeters = corner.currTravelMeters
 		if res ~= nil then
-			local contactPos, normal = res.Position, res.Normal
-			local pointVelMs = state.weightBrick:GetVelocityAtPosition(contactPos)
+			local normal = res.Normal
+			local pointVelMs = state.weightBrick:GetVelocityAtPosition(mountWorld)
 				* Units.METERS_PER_STUD
 			local wetAttr = res.Instance:GetAttribute("Wetness")
 			corner.input.grounded = true
-			corner.input.hitDistanceMeters = Units.studsToMeters(res.Distance) - marginM
+			corner.input.hitDistanceMeters = Units.studsToMeters(hitDistStuds) - marginM
 			corner.input.compressionVelocityMs = -pointVelMs:Dot(up)
 			corner.input.surfaceNormalDotUp = normal:Dot(up)
-			corner.contactPos, corner.contactNormal, corner.hitMaterial =
-				contactPos, normal, res.Material
+			corner.contactNormal, corner.hitMaterial = normal, res.Material
 			corner.hitWetness = if typeof(wetAttr) == "number" then math.clamp(wetAttr, 0, 1) else 0
 		else
 			corner.input.grounded = false
@@ -138,12 +148,14 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 	applyAxleArb(state.rearLeft, state.rearRight, state.rearArbStiffnessNm, dt)
 
 	for _, corner in state.corners do
-		if corner.output.normalImpulseNs > 0 then
-			local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-			state.weightBrick:ApplyImpulseAtPosition(
-				up * (corner.output.normalImpulseNs * Units.FORCE_N_TO_ROBLOX),
-				mountWorld
-			)
+		if corner.output.normalForceN > 0 then
+			local forceDir = if corner.contactNormal.Y >= 0.85
+				then corner.contactNormal
+				else Vector3.yAxis
+			corner.susForce.Force = forceDir
+				* (corner.output.normalForceN * Units.FORCE_N_TO_ROBLOX)
+		else
+			corner.susForce.Force = Vector3.zero
 		end
 		corner.currTravelMeters = corner.output.wheelTravelMeters
 	end
@@ -153,39 +165,45 @@ function SuspensionRuntime.stepParkedDamping(state: SuspensionState, dt: number)
 	if dt <= 0 then
 		return
 	end
+	state.aeroForce.Force = Vector3.zero
 	local chassisCf = state.weightBrick.CFrame
 	local up = chassisCf.UpVector
 	for _, corner in state.corners do
 		if not corner.output.grounded or corner.output.normalForceN <= 0 then
+			corner.tireForce.Force = Vector3.zero
 			continue
 		end
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
-		local applyPos = mountWorld - up * Units.metersToStuds(corner.currTravelMeters)
+		local travelStuds = Units.metersToStuds(corner.currTravelMeters)
+		local applyPos = mountWorld - up * travelStuds
 		local vPointMs = state.weightBrick:GetVelocityAtPosition(applyPos) * Units.METERS_PER_STUD
 		local normal = corner.contactNormal
 		local vTang = vPointMs - normal * vPointMs:Dot(normal)
 		local speedTang = vTang.Magnitude
 		if speedTang > 1e-4 then
+			local dtCap = math.max(dt, 1 / 60)
 			local fStop = math.min(
-				(corner.calibration.cornerMassKg * speedTang) / dt,
+				(corner.calibration.cornerMassKg * speedTang) / dtCap,
 				state.visualGripMu * corner.output.normalForceN
 			)
-			state.weightBrick:ApplyImpulseAtPosition(
-				-vTang.Unit * (fStop * dt * Units.FORCE_N_TO_ROBLOX),
-				applyPos
-			)
+			corner.tireAttachment.Position = corner.mountLocalPos - Vector3.new(0, travelStuds, 0)
+			corner.tireForce.Force = -vTang.Unit * (fStop * Units.FORCE_N_TO_ROBLOX)
+		else
+			corner.tireForce.Force = Vector3.zero
 		end
 	end
 end
 
-function SuspensionRuntime.updateVisualWheels(
-	state: SuspensionState,
-	alpha: number,
-	dtRender: number?
-)
-	local a = math.clamp(alpha, 0, 1)
+function SuspensionRuntime.clearDriveForces(state: SuspensionState)
+	state.aeroForce.Force = Vector3.zero
+	for _, corner in state.corners do
+		corner.tireForce.Force = Vector3.zero
+	end
+end
+
+function SuspensionRuntime.updateVisualWheels(state: SuspensionState, dtRender: number?)
 	local safeDt = math.clamp(dtRender or (1 / 60), 0, 0.1)
-	local smoothAlpha = 1 - math.exp(-35 * safeDt)
+	local smoothAlpha = 1 - math.exp(-25 * safeDt)
 	local chassisCf = state.weightBrick.CFrame
 	local up = chassisCf.UpVector
 	local marginM = state.castStartMarginMeters
@@ -196,37 +214,38 @@ function SuspensionRuntime.updateVisualWheels(
 		if motor == nil then
 			continue
 		end
-		local targetTravelM = math.clamp(
-			corner.prevTravelMeters + (corner.currTravelMeters - corner.prevTravelMeters) * a,
-			0,
-			corner.tune.restLengthMeters
-		)
+		local restLen = corner.tune.restLengthMeters
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
-		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
-		local res = Workspace:Spherecast(
-			origin,
-			corner.wheelRadiusStuds,
-			-up * castLenStuds,
-			state.raycastParams
-		)
-		if res ~= nil then
-			local maxTravel = math.max(-0.25, Units.studsToMeters(res.Distance) - marginM)
-			if targetTravelM > maxTravel then
-				targetTravelM = maxTravel
-			end
-		end
-		local diff = targetTravelM - corner.visualTravelMeters
-		if math.abs(diff) < 0.0005 or (diff < -0.005 and res ~= nil) then
+		local castLenStuds = marginStuds + Units.metersToStuds(restLen)
+		local res, hitDistStuds =
+			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
+		local targetTravelM = if res ~= nil
+			then math.clamp(Units.studsToMeters(hitDistStuds) - marginM, -0.15, restLen)
+			else restLen
+		if targetTravelM < corner.visualTravelMeters then
+			-- Immediate upward compression prevents ground penetration on drops and bumps.
 			corner.visualTravelMeters = targetTravelM
 		else
-			corner.visualTravelMeters += diff * smoothAlpha
+			local diff = targetTravelM - corner.visualTravelMeters
+			if diff < 0.0005 then
+				corner.visualTravelMeters = targetTravelM
+			else
+				corner.visualTravelMeters += diff * smoothAlpha
+			end
 		end
-		local designTravelM = corner.tune.restLengthMeters - corner.calibration.staticSagMeters
-		local deltaYStuds = Units.metersToStuds(designTravelM - corner.visualTravelMeters)
-		motor.C0 = CFrame.new(0, deltaYStuds, 0)
-			* CFrame.new(corner.designC0.Position)
-			* CFrame.Angles(0, -corner.steerAngleRad, 0)
+		if math.abs(corner.wheelOmegaRadSec) > 0.02 then
+			corner.spinAngleRad = (corner.spinAngleRad + corner.wheelOmegaRadSec * safeDt)
+				% Units.TWO_PI
+		end
+		local deltaYStuds =
+			Units.metersToStuds(corner.designTravelMeters - corner.visualTravelMeters)
+		local designPos = corner.designC0.Position
+		local steerCf = if corner.steerAngleRad ~= 0
+			then CFrame.Angles(0, -corner.steerAngleRad, 0)
+			else CFrame.identity
+		motor.C0 = CFrame.new(designPos.X, designPos.Y + deltaYStuds, designPos.Z)
+			* steerCf
 			* CFrame.Angles(0, 0, -corner.camberRad)
 			* corner.designC0.Rotation
 			* CFrame.Angles(corner.spinSign * corner.spinAngleRad, 0, 0)
@@ -234,9 +253,10 @@ function SuspensionRuntime.updateVisualWheels(
 end
 
 function SuspensionRuntime.reset(state: SuspensionState)
+	SuspensionRuntime.clearDriveForces(state)
 	for _, corner in state.corners do
-		local designTravelM = corner.tune.restLengthMeters - corner.calibration.staticSagMeters
-		corner.prevTravelMeters = designTravelM
+		corner.susForce.Force = Vector3.zero
+		local designTravelM = corner.designTravelMeters
 		corner.currTravelMeters = designTravelM
 		corner.visualTravelMeters = designTravelM
 		corner.steerAngleRad = 0
@@ -244,6 +264,7 @@ function SuspensionRuntime.reset(state: SuspensionState)
 		corner.wheelOmegaRadSec = 0
 		corner.slipRatio = 0
 		corner.slipAngleRad = 0
+		corner.absBrakeScale = 1
 		corner.hitWetness = 0
 		corner.camberRad = Suspension.computeDynamicCamberRad(
 			corner.staticCamberDeg,

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-08
+
+### Added
+- Added `BrakeAndSteer` proving-ground maneuver in `apps/demo-place/src/server/DriveManeuvers.luau` and `DriveBench.luau` verifying combined full braking and steering authority (`44+ deg` yaw, `0.000 m/s` vertical settle).
+- Added `maxHeightGainM` and `maxVerticalVelMs` tracking in `PhysicsAuditor.luau` with flight/launch regression bounds in `ObstacleCurbCheck` and `ObstacleCoastNoBoost`, plus enter/exit/re-enter + `CollisionGroup` checks in `SeatEntryStability`.
+- Added Lune unit tests for engine-braking overspeed momentum cap, suspension hard bottom-out `G`-cap, low-speed kinematic wheel `omega` sync/rest decay, and ESC understeer inside-rear brake selection in `SimcadePhysicsTests.luau`.
+
+### Changed
+- Replaced 60 Hz `ApplyImpulseAtPosition` calls with continuous 240 Hz `VectorForce` actuators across `SuspensionCornerInit.luau`, `SuspensionRuntime.luau`, `CornerTractionStep.luau`, `VehicleDriveController.luau`, and `DriveSession.luau`, eliminating vertical rest/cruise jitter and rendering visual wheels before Camera (`Camera - 1`) with direct render-frame `castWheel` sync and zero-lag `safeDt` spin integration.
+- Added `castWheel` center-`Raycast` fallback in `SuspensionRuntime.luau` so side-grazing vertical edges or material/part seams never drops wheel ground contact (`grounded = false`), plus `dtCap = math.max(dt, 1 / 60)` FPS-invariant damping across `Suspension.luau`, `PacejkaTire.luau`, and `stepParkedDamping`.
+- Preserved grounded rebound tire load in `CornerTractionStep.luau`, added zero-sum ARB clamping and `MAX_CORNER_LOAD_G = 8.0` bump-stop load cap in `SuspensionRuntime.luau` / `Suspension.luau`, softened `BumpStopStiffnessRatio` to `2.5` and suspension to `1.55 / 1.65 Hz` (`DefaultPhysics.luau`), and applied vertical/surface-normal force alignment to stop obstacle launches.
+- Fixed `PacejkaTire.luau` low-speed `kOmega` freeze and engine-braking coast momentum cap so visual wheels stop cleanly at rest and match road speed smoothly.
+- Tuned smooth non-oscillating ABS modulation (`absBrakeScale`, `absSlipThreshold = 0.14`, `maxBrakeTorqueNm = 5800`), Bosch-style ESC (inside-rear understeer / outside-front oversteer), and speed-progressive steering (`maxSteerDeg = 34`, `steerDecaySpeedMs = 32`, `minSteerRatio = 0.16`).
+- Replaced racy enter/exit `NoCollisionConstraint` creation with permanent `PhysicsService` CollisionGroups (`OpenChassisHull` vs `OpenChassisCharacter`), raised `#CollisionHull` clearance (`0.85 * maxWheelRadiusM`), and set non-slippery inelastic hull properties (`Friction = 0.45`, `Elasticity = 0.0`) in `CollisionHullBuilder.luau` and `ChassisInitializer.luau`.
+- Switched `DebugOverlay.luau` (`F8`) adornments to chassis-local `weightBrick` space with a hoisted `LINE_DOWN_ROT` transform (zero high-speed lag), removed dead `prevTravelMeters`/`contactPos`/`_alpha` state, deduplicated ESC loops, and optimized hot-path matrix work.
+
 ## [0.5.2] - 2026-12-08
 
 ### Added

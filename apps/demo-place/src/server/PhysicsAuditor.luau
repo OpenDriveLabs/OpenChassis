@@ -10,6 +10,9 @@ export type AuditReport = {
 	samples: number,
 	maxMoveMeters: number,
 	maxSpeedKmh: number,
+	maxHorizSpeedKmh: number,
+	maxHeightGainM: number,
+	maxVerticalVelMs: number,
 	maxWheelJitterMm: number,
 	maxGroundPenetrationM: number,
 	minUpY: number,
@@ -86,6 +89,9 @@ function PhysicsAuditor.start(car: Model): () -> AuditReport
 	local samples = 0
 	local maxMoveMeters = 0
 	local maxSpeedKmh = 0
+	local maxHorizSpeedKmh = 0
+	local maxHeightGainM = 0
+	local maxVerticalVelMs = 0
 	local maxWheelJitterMm = 0
 	local maxGroundPenetrationM = 0
 	local minUpY = 1
@@ -111,6 +117,22 @@ function PhysicsAuditor.start(car: Model): () -> AuditReport
 		local speedKmh = Units.msToKmh(Units.studsToMeters(vel.Magnitude))
 		if speedKmh > maxSpeedKmh then
 			maxSpeedKmh = speedKmh
+		end
+
+		local horizVel = Vector3.new(vel.X, 0, vel.Z)
+		local horizKmh = Units.msToKmh(Units.studsToMeters(horizVel.Magnitude))
+		if horizKmh > maxHorizSpeedKmh then
+			maxHorizSpeedKmh = horizKmh
+		end
+
+		local heightGainM = Units.studsToMeters(pos.Y - startPos.Y)
+		if heightGainM > maxHeightGainM then
+			maxHeightGainM = heightGainM
+		end
+
+		local vertVelMs = Units.studsToMeters(vel.Y)
+		if vertVelMs > maxVerticalVelMs then
+			maxVerticalVelMs = vertVelMs
 		end
 
 		local upY = seat.CFrame.UpVector.Y
@@ -163,6 +185,9 @@ function PhysicsAuditor.start(car: Model): () -> AuditReport
 			samples = samples,
 			maxMoveMeters = maxMoveMeters,
 			maxSpeedKmh = maxSpeedKmh,
+			maxHorizSpeedKmh = maxHorizSpeedKmh,
+			maxHeightGainM = maxHeightGainM,
+			maxVerticalVelMs = maxVerticalVelMs,
 			maxWheelJitterMm = maxWheelJitterMm,
 			maxGroundPenetrationM = maxGroundPenetrationM,
 			minUpY = minUpY,

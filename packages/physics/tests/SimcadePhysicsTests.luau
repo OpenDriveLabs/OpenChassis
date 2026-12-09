@@ -365,6 +365,82 @@ local function register(Harness: any)
 			spinOut.wheelOmegaNextRadSec > 5.0 / 0.34 and spinOut.slipRatio > 0,
 			"Excess drive torque spins wheel omega forward"
 		)
+
+		local vDrop = 7.0
+		local omegaBefore = 10.0 / 0.34
+		local coastSpike = PacejkaTire.solveCorner(
+			DEFAULT_PACEJKA,
+			makeInput(true, 12000, vDrop, 0, omegaBefore, 0, 0, 0),
+			dt
+		)
+		local maxRotTransfer = (
+			DEFAULT_PACEJKA.wheelInertiaKgm2 * math.abs(omegaBefore - vDrop / 0.34)
+		) / 0.34
+		Harness.assertTrue(
+			math.abs(coastSpike.fxN * dt) <= maxRotTransfer + 1e-4,
+			"Coasting tire force spike cannot exceed wheel rotational momentum"
+		)
+
+		local engineBrakeSpike = PacejkaTire.solveCorner(
+			DEFAULT_PACEJKA,
+			makeInput(true, 12000, vDrop, 0, omegaBefore, 0, 0, 50),
+			dt
+		)
+		Harness.assertTrue(
+			math.abs(engineBrakeSpike.fxN * dt) <= maxRotTransfer + 1e-4
+				and engineBrakeSpike.fxN < 2500,
+			"Engine-braking tire force spike with overspeed wheel stays bounded by rotational momentum"
+		)
+
+		local susTune: Suspension.SuspensionCornerTune = {
+			naturalFrequencyHz = 2.0,
+			dampingRatioBump = 0.45,
+			dampingRatioRebound = 0.65,
+			restLengthMeters = 0.42,
+			bumpStopRatio = 0.82,
+			bumpStopStiffnessRatio = 2.5,
+		}
+		local susCal = Suspension.calibrateCorner(360, susTune)
+		local bottomOut = Suspension.solveCorner(susCal, susTune, {
+			grounded = true,
+			hitDistanceMeters = 0,
+			compressionVelocityMs = 8.0,
+			surfaceNormalDotUp = 1,
+		}, dt)
+		Harness.assertTrue(
+			bottomOut.normalForceN <= 8.05 * susCal.cornerMassKg * susCal.gravityMs2,
+			"Suspension hard bottom-out normal force is G-capped"
+		)
+
+		local omegaStopped = 20.0
+		for _ = 1, 15 do
+			local out = PacejkaTire.solveCorner(
+				DEFAULT_PACEJKA,
+				makeInput(true, 3530, 0, 0, omegaStopped, 0, 0, 0),
+				dt
+			)
+			omegaStopped = out.wheelOmegaNextRadSec
+		end
+		Harness.assertTrue(
+			math.abs(omegaStopped) < 0.05,
+			"Residual wheel omega decays cleanly to zero at rest"
+		)
+
+		local vSlow = 1.0
+		local omegaSlow = 0
+		for _ = 1, 15 do
+			local out = PacejkaTire.solveCorner(
+				DEFAULT_PACEJKA,
+				makeInput(true, 3530, vSlow, 0, omegaSlow, 0, 0, 0),
+				dt
+			)
+			omegaSlow = out.wheelOmegaNextRadSec
+		end
+		local expectedSlow = vSlow / 0.34
+		Harness.assertTrue(
+			math.abs(omegaSlow - expectedSlow) <= expectedSlow * 0.05,
+			"Slow rolling wheel omega syncs with ground speed"
+		)
 	end)
 
 	Harness.test(
@@ -456,6 +532,51 @@ local function register(Harness: any)
 				cornerSlipRatio = { 0.02, 0.02, 0.02, 0.02 },
 			}, aOut)
 			Harness.assertTrue(aOut.launchActive, "Launch Control activates in 1st gear at rest")
+
+			Assists.evaluateInto(DEFAULT_ASSISTS, {
+				speedMs = 20,
+				forwardSpeedMs = 20,
+				yawRateRadSec = 0.15,
+				steerAngleRad = math.rad(12),
+				wheelbaseMeters = 2.7,
+				throttleInput = 0.5,
+				brakeInput = 0,
+				gear = 2,
+				cornerCount = 4,
+				cornerGrounded = { true, true, true, true },
+				cornerIsFront = { true, true, false, false },
+				cornerIsLeft = { true, false, true, false },
+				cornerDriven = { true, true, true, true },
+				cornerSlipRatio = { 0, 0, 0, 0 },
+			}, aOut)
+			Harness.assertTrue(
+				aOut.escActive
+					and aOut.cornerEscBrakeNm[4] > 0
+					and aOut.cornerEscBrakeNm[1] == 0
+					and aOut.cornerEscBrakeNm[2] == 0,
+				"ESC brakes inside rear wheel on right understeer without stealing front grip"
+			)
+
+			Assists.evaluateInto(DEFAULT_ASSISTS, {
+				speedMs = 20,
+				forwardSpeedMs = 20,
+				yawRateRadSec = 0.15,
+				steerAngleRad = math.rad(12),
+				wheelbaseMeters = 2.7,
+				throttleInput = 0,
+				brakeInput = 0.8,
+				gear = 2,
+				cornerCount = 4,
+				cornerGrounded = { true, true, true, true },
+				cornerIsFront = { true, true, false, false },
+				cornerIsLeft = { true, false, true, false },
+				cornerDriven = { true, true, true, true },
+				cornerSlipRatio = { 0, 0, 0, 0 },
+			}, aOut)
+			Harness.assertTrue(
+				aOut.cornerEscBrakeNm[1] == 0 and aOut.cornerEscBrakeNm[2] == 0,
+				"ESC skips extra front braking under heavy driver braking during understeer"
+			)
 		end
 	)
 

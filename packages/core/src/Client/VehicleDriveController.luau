@@ -212,8 +212,9 @@ function VehicleDriveController.step(
 	state.boostBar = ptOut.boostBar
 
 	if math.abs(ptOut.aeroDragN) > 1e-4 then
-		local aeroImpulse = chassisLook * (ptOut.aeroDragN * dt * Units.FORCE_N_TO_ROBLOX)
-		weightBrick:ApplyImpulseAtPosition(aeroImpulse, chassisCf.Position)
+		susState.aeroForce.Force = chassisLook * (ptOut.aeroDragN * Units.FORCE_N_TO_ROBLOX)
+	else
+		susState.aeroForce.Force = Vector3.zero
 	end
 
 	CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt)

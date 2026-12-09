@@ -152,7 +152,6 @@ local function connectSeatHandlers(
 	local driveSeat = rig.driveSeat
 	local driveSeatCharState: CollisionHullBuilder.SeatCharRestore = {
 		storedMassless = {},
-		noCollide = {},
 	}
 
 	for _, desc in rig.model:GetDescendants() do
@@ -161,7 +160,7 @@ local function connectSeatHandlers(
 		end
 		local charState: CollisionHullBuilder.SeatCharRestore = if desc == driveSeat
 			then driveSeatCharState
-			else { storedMassless = {}, noCollide = {} }
+			else { storedMassless = {} }
 		table.insert(
 			connections,
 			desc:GetPropertyChangedSignal("Occupant"):Connect(function()
@@ -213,6 +212,11 @@ local function connectSeatHandlers(
 				elseif flip:IsA("BodyGyro") then
 					flip.MaxTorque = Vector3.zero
 				end
+			end
+
+			if driveSeat.AssemblyLinearVelocity.Magnitude < 2.0 then
+				driveSeat.AssemblyLinearVelocity = Vector3.zero
+				driveSeat.AssemblyAngularVelocity = Vector3.zero
 			end
 
 			pcall(function()

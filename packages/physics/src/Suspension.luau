@@ -46,7 +46,8 @@ export type CornerOutput = {
 }
 
 local TWO_PI = Units.TWO_PI
-local MIN_SURFACE_NORMAL_DOT_UP = 0.35
+local MIN_SURFACE_NORMAL_DOT_UP = 0.25
+local MAX_CORNER_LOAD_G = 8.0
 
 local Suspension = {}
 
@@ -146,21 +147,26 @@ function Suspension.solveCornerInto(
 	local bumpStopStiff = math.max(tune.bumpStopStiffnessRatio, 0)
 	local bumpStopForceN = kEff * bumpStopStiff * (excess * excess) / bumpZone
 
-	-- Analytically energy-capped exponential damper with rest micro-deadband and hard bottom-out.
-	local rawCompVel = input.compressionVelocityMs
-	local compVel = if math.abs(rawCompVel) < 0.015 then 0 else rawCompVel
+	-- Analytically energy-capped exponential damper scaled by min 60 Hz horizon for FPS-invariant VectorForce.
+	local compVel = input.compressionVelocityMs
+	local dtCap = math.max(dt, 1 / 60)
 	local bottomedOut = input.hitDistanceMeters <= 0.005
 	local dampingNsm = if compVel >= 0 then cal.dampingBumpNsm else cal.dampingReboundNsm
 	local rate = dampingNsm / cal.cornerMassKg
 	if bottomedOut and compVel > 0 then
-		rate = math.max(rate, 25)
+		rate = math.max(rate, 15)
 	end
-	local exponent = math.clamp(rate * dt, 0, 50)
+	local exponent = math.clamp(rate * dtCap, 0, 50)
 	local expFactor = 1 - math.exp(-exponent)
-	local damperForceN = (cal.cornerMassKg / dt) * expFactor * compVel
+	local damperForceN = (cal.cornerMassKg / dtCap) * expFactor * compVel
 
 	local normalScale = math.clamp(input.surfaceNormalDotUp, 0, 1)
-	local normalForceN = math.max(0, springForceN + bumpStopForceN + damperForceN) * normalScale
+	local maxNormalForceN =
+		math.max(MAX_CORNER_LOAD_G * cal.cornerMassKg * cal.gravityMs2, springForceN * 1.15)
+	local normalForceN = math.min(
+		math.max(0, springForceN + bumpStopForceN + damperForceN) * normalScale,
+		maxNormalForceN
+	)
 
 	out.grounded = true
 	out.bottomedOut = bottomedOut
