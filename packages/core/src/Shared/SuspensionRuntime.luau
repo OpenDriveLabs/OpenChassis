@@ -1,14 +1,16 @@
 --!strict
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
+local ContactSolve = require(ReplicatedStorage.OpenChassis.Physics.ContactSolve)
 local Suspension = require(ReplicatedStorage.OpenChassis.Physics.Suspension)
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
+local WheelContact = require(ReplicatedStorage.OpenChassis.Physics.WheelContact)
 
 local SuspensionCornerInit = require("./SuspensionCornerInit")
 local TuneTypes = require("./TuneTypes")
 local VehicleRig = require("./VehicleRig")
+local WheelContactQuery = require("./WheelContactQuery")
 
 type VehicleTune = TuneTypes.VehicleTune
 type ResolvedRig = VehicleRig.ResolvedRig
@@ -16,27 +18,10 @@ type ResolvedRig = VehicleRig.ResolvedRig
 export type WheelCornerState = SuspensionCornerInit.WheelCornerState
 export type SuspensionState = SuspensionCornerInit.SuspensionState
 
-local MIN_GROUND_DOT_UP = 0.25
-
 local SuspensionRuntime = {}
 
-local function castWheel(
-	origin: Vector3,
-	radiusStuds: number,
-	up: Vector3,
-	castLenStuds: number,
-	rayParams: RaycastParams
-): (RaycastResult?, number)
-	local res = Workspace:Spherecast(origin, radiusStuds, -up * castLenStuds, rayParams)
-	if res ~= nil and res.Normal:Dot(up) > MIN_GROUND_DOT_UP then
-		return res, res.Distance
-	end
-	local rayRes = Workspace:Raycast(origin, -up * (castLenStuds + radiusStuds), rayParams)
-	if rayRes ~= nil and rayRes.Normal:Dot(up) > MIN_GROUND_DOT_UP then
-		return rayRes, math.max(0, rayRes.Distance - radiusStuds)
-	end
-	return nil, castLenStuds
-end
+-- Scratch contact for queries that do not drive forces (initial sync, visual wheels).
+local scratchContact = WheelContactQuery.newContact()
 
 local function applyAxleArb(
 	left: WheelCornerState?,
@@ -47,20 +32,22 @@ local function applyAxleArb(
 	if left == nil or right == nil or arbStiffnessNm <= 0 then
 		return
 	end
-	if not left.output.grounded or not right.output.grounded then
+	local l, r = left.output, right.output
+	if not l.grounded or not r.grounded then
 		return
 	end
-	local fArb = Suspension.computeArbForceN(
-		left.output.compressionMeters,
-		right.output.compressionMeters,
-		arbStiffnessNm
+	-- Clamp to the donor load first, then scale by the support weight (spec §3.3).
+	local arb = WheelContact.arbTransferN(
+		Suspension.computeArbForceN(l.compressionMeters, r.compressionMeters, arbStiffnessNm),
+		l.normalForceN,
+		r.normalForceN,
+		l.supportWeight,
+		r.supportWeight
 	)
-	local maxTransfer = if fArb >= 0 then right.output.normalForceN else left.output.normalForceN
-	local clampedArb = math.clamp(fArb, -maxTransfer, maxTransfer)
-	left.output.normalForceN = math.max(0, left.output.normalForceN + clampedArb)
-	left.output.normalImpulseNs = left.output.normalForceN * dt
-	right.output.normalForceN = math.max(0, right.output.normalForceN - clampedArb)
-	right.output.normalImpulseNs = right.output.normalForceN * dt
+	l.normalForceN = math.max(0, l.normalForceN + arb)
+	l.normalImpulseNs = l.normalForceN * dt
+	r.normalForceN = math.max(0, r.normalForceN - arb)
+	r.normalImpulseNs = r.normalForceN * dt
 end
 
 function SuspensionRuntime.create(
@@ -80,22 +67,22 @@ function SuspensionRuntime.syncInitial(state: SuspensionState)
 	for _, corner in state.corners do
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
-		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
-		local res, hitDistStuds =
-			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
-		local travelM = corner.tune.restLengthMeters
-		if res ~= nil then
-			travelM = math.clamp(Units.studsToMeters(hitDistStuds) - marginM, 0, travelM)
-			corner.input.grounded = true
-			corner.input.hitDistanceMeters = travelM
-			corner.contactNormal = res.Normal
-			corner.hitMaterial = res.Material
-			corner.output.grounded = true
-		else
-			corner.input.grounded = false
-			corner.input.hitDistanceMeters = travelM
-			corner.output.grounded = false
-		end
+		local restLen = corner.tune.restLengthMeters
+		WheelContactQuery.query(
+			scratchContact,
+			origin,
+			corner.wheelRadiusStuds,
+			up,
+			corner.tune.restLengthMeters,
+			marginM,
+			state.raycastParams
+		)
+		local firstTravel = WheelContactQuery.firstSupportedTravel(scratchContact, restLen)
+		local grounded = firstTravel < restLen
+		local travelM = math.clamp(firstTravel, 0, restLen)
+		corner.input.grounded = grounded
+		corner.input.hitDistanceMeters = travelM
+		corner.output.grounded = grounded
 		corner.currTravelMeters = travelM
 		corner.visualTravelMeters = travelM
 		corner.output.wheelTravelMeters = travelM
@@ -111,30 +98,50 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 	for _, corner in state.corners do
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
-		local castLenStuds = marginStuds + Units.metersToStuds(corner.tune.restLengthMeters)
-		local res, hitDistStuds =
-			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
-
+		local contact = corner.contact
+		local params = state.raycastParams
+		local count = WheelContactQuery.query(
+			contact,
+			origin,
+			corner.wheelRadiusStuds,
+			up,
+			corner.tune.restLengthMeters,
+			marginM,
+			params
+		)
+		local pointVelMs = state.weightBrick:GetVelocityAtPosition(mountWorld)
+			* Units.METERS_PER_STUD
+		local compressionVelMs = -pointVelMs:Dot(up)
+		local contactState, first = ContactSolve.solveCandidatesInto(
+			corner.calibration,
+			corner.tune,
+			contact.candidates,
+			count,
+			compressionVelMs,
+			dt,
+			corner.output
+		)
+		contact.state, contact.first = contactState, first
+		local res = if first > 0 then contact.results[first] else nil
 		if res ~= nil then
-			local normal = res.Normal
-			local pointVelMs = state.weightBrick:GetVelocityAtPosition(mountWorld)
-				* Units.METERS_PER_STUD
 			local wetAttr = res.Instance:GetAttribute("Wetness")
 			corner.input.grounded = true
-			corner.input.hitDistanceMeters = Units.studsToMeters(hitDistStuds) - marginM
-			corner.input.compressionVelocityMs = -pointVelMs:Dot(up)
-			corner.input.surfaceNormalDotUp = normal:Dot(up)
-			corner.contactNormal, corner.hitMaterial = normal, res.Material
+			corner.input.hitDistanceMeters = contact.candidates[first].hitDistanceMeters
+			corner.input.compressionVelocityMs = compressionVelMs
+			corner.input.surfaceNormalDotUp = contact.candidates[first].normalDotUp
+			corner.contactNormal =
+				WheelContactQuery.resolveSupportDirection(contact, origin, up, marginM, params)
+			corner.hitMaterial = res.Material
 			corner.hitWetness = if typeof(wetAttr) == "number" then math.clamp(wetAttr, 0, 1) else 0
 		else
 			corner.input.grounded = false
 			corner.input.hitDistanceMeters = corner.tune.restLengthMeters
 			corner.input.compressionVelocityMs = 0
 			corner.input.surfaceNormalDotUp = 1
+			corner.contactNormal = Vector3.yAxis
+			contact.supportDirection = Vector3.yAxis
 			corner.hitWetness = 0
 		end
-
-		Suspension.solveCornerInto(corner.calibration, corner.tune, corner.input, dt, corner.output)
 		corner.camberRad = Suspension.computeDynamicCamberRad(
 			corner.staticCamberDeg,
 			corner.camberGainDegPerM,
@@ -149,10 +156,8 @@ function SuspensionRuntime.step(state: SuspensionState, dt: number)
 
 	for _, corner in state.corners do
 		if corner.output.normalForceN > 0 then
-			local forceDir = if corner.contactNormal.Y >= 0.85
-				then corner.contactNormal
-				else Vector3.yAxis
-			corner.susForce.Force = forceDir
+			-- Along the supporting face normal, never the edge-to-centre vector (spec §3.3).
+			corner.susForce.Force = corner.contact.supportDirection
 				* (corner.output.normalForceN * Units.FORCE_N_TO_ROBLOX)
 		else
 			corner.susForce.Force = Vector3.zero
@@ -217,12 +222,20 @@ function SuspensionRuntime.updateVisualWheels(state: SuspensionState, dtRender: 
 		local restLen = corner.tune.restLengthMeters
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local origin = mountWorld + up * marginStuds
-		local castLenStuds = marginStuds + Units.metersToStuds(restLen)
-		local res, hitDistStuds =
-			castWheel(origin, corner.wheelRadiusStuds, up, castLenStuds, state.raycastParams)
-		local targetTravelM = if res ~= nil
-			then math.clamp(Units.studsToMeters(hitDistStuds) - marginM, -0.15, restLen)
-			else restLen
+		WheelContactQuery.query(
+			scratchContact,
+			origin,
+			corner.wheelRadiusStuds,
+			up,
+			corner.tune.restLengthMeters,
+			marginM,
+			state.raycastParams
+		)
+		local targetTravelM = math.clamp(
+			WheelContactQuery.firstSupportedTravel(scratchContact, restLen),
+			-WheelContact.OVER_TRAVEL_M,
+			restLen
+		)
 		if targetTravelM < corner.visualTravelMeters then
 			-- Immediate upward compression prevents ground penetration on drops and bumps.
 			corner.visualTravelMeters = targetTravelM

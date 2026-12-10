@@ -34,3 +34,15 @@ Two major failure modes plague Roblox vehicle systems:
 ### Compliance & Verification
 - Verified via automated Lune multi-FPS (20 / 60 / 240 FPS) test assertions in `packages/physics/tests/`.
 - Verified in Studio via `PhysicsSteppingMethod` runtime health checks and MCP telemetry playtests.
+
+## Amendment (v0.8.1, issue #29)
+The model is unchanged. The amendment records how it is applied:
+- **Actuators.** Since `v0.5.3`, forces go through continuous per-corner `VectorForce` actuators,
+  not `ApplyImpulseAtPosition`.
+- **Contact classes.** The Spherecast and the centre ray produce contact candidates. Each one is
+  classified `Airborne`, `Supported` or `Blocked`. The load is the largest weighted solver load,
+  and travel comes from the first contact.
+- **Force direction.** The force acts along the supporting face normal, found by a short
+  world-down probe. It is never the edge-to-centre hit normal and never the chassis strut axis.
+  See [wheel-contact-edge-force](../specs/wheel-contact-edge-force.md) §0 and
+  [Learning-0004](../learnings/0004-suspension-force-direction-on-edges.md).

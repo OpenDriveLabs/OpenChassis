@@ -122,11 +122,13 @@ function DriveStabilityManeuvers.wheelJitterCheck(car: Model, bridge: DriverBrid
 		"WheelJitterCheck",
 		passed,
 		string.format(
-			"restJitter=%.2fmm cruiseJitter=%.2fmm clientSamples=%d/%d",
+			"restJitter=%.2fmm cruiseJitter=%.2fmm clientSamples=%d/%d clientHeartbeats=%d/%d",
 			restReport.maxWheelJitterMm,
 			cruiseReport.maxWheelJitterMm,
 			restWheel.samples,
-			cruiseWheel.samples
+			cruiseWheel.samples,
+			restWheel.heartbeats or -1,
+			cruiseWheel.heartbeats or -1
 		),
 		{ rest = restReport, cruise = cruiseReport }
 	)

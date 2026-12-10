@@ -51,6 +51,7 @@ local function simulateDropAtFps(fps: number, durationSec: number): (number, num
 		bumpStopForceN = 0,
 		normalForceN = 0,
 		normalImpulseNs = 0,
+		supportWeight = 0,
 	}
 
 	local frameDt = 1 / fps
@@ -139,7 +140,8 @@ local function register(Harness: any)
 			)
 			Harness.assertTrue(reb.normalForceN >= 0, "unilateral rebound clamp")
 
-			-- Steep surface: ignored when normalDotUp <= 0.35, attenuated at 45 deg
+			-- Steep surface (spec wheel-contact-edge-force §3.3): no load at normal·up <= 0.25,
+			-- a linear support weight up to 0.50 and full load at or above it.
 			local wall = Suspension.solveCorner(
 				cal,
 				DEFAULT_CORNER_TUNE,
@@ -147,17 +149,34 @@ local function register(Harness: any)
 				dt
 			)
 			Harness.assertEqual(wall.normalForceN, 0, "steep wall zero normal force")
+			Harness.assertEqual(wall.grounded, false, "c = 0.25 is not support")
 
-			local edge45 = Suspension.solveCorner(
+			local edge47 = Suspension.solveCorner(
 				cal,
 				DEFAULT_CORNER_TUNE,
-				makeInput(true, eqHit, 0, 0.7071),
+				makeInput(true, eqHit, 0, 0.47),
 				dt
 			)
-			Harness.assertTrue(
-				edge45.normalForceN < eq.normalForceN * 0.75,
-				"45 deg edge normal attenuates suspension force"
+			Harness.assertNear(
+				edge47.normalForceN,
+				eq.normalForceN * 0.88,
+				1e-6,
+				"edge at c = 0.47 carries 0.88x the static load"
 			)
+			for _, c in { 0.5, 0.7071, 1.0 } do
+				local edge = Suspension.solveCorner(
+					cal,
+					DEFAULT_CORNER_TUNE,
+					makeInput(true, eqHit, 0, c),
+					dt
+				)
+				Harness.assertNear(
+					edge.normalForceN,
+					eq.normalForceN,
+					1e-6,
+					string.format("edge at c = %.4f carries the full static load", c)
+				)
+			end
 
 			-- Deep compression & bottomedOut flag
 			local deepHit = DEFAULT_CORNER_TUNE.restLengthMeters * 0.05
@@ -239,6 +258,7 @@ local function register(Harness: any)
 				bumpStopForceN = 0,
 				normalForceN = 0,
 				normalImpulseNs = 0,
+				supportWeight = 0,
 			}
 			local sink = 0
 			local bench = Harness.benchmarkHotPath("Suspension4CornerStep", 5000, function()

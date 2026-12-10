@@ -3,6 +3,7 @@
 --!optimize 2
 
 local Units = require("./Units")
+local WheelContact = require("./WheelContact")
 
 export type SuspensionCornerTune = {
 	naturalFrequencyHz: number,
@@ -43,10 +44,11 @@ export type CornerOutput = {
 	bumpStopForceN: number,
 	normalForceN: number,
 	normalImpulseNs: number,
+	-- w = w_c(normal·up) · w_e(travel) of the candidate that set the load (0 when unsupported).
+	supportWeight: number,
 }
 
 local TWO_PI = Units.TWO_PI
-local MIN_SURFACE_NORMAL_DOT_UP = 0.25
 local MAX_CORNER_LOAD_G = 8.0
 
 local Suspension = {}
@@ -113,12 +115,12 @@ function Suspension.solveCornerInto(
 	out: CornerOutput
 )
 	local restLen = math.max(tune.restLengthMeters, 0.01)
-	if
-		not input.grounded
-		or input.surfaceNormalDotUp <= MIN_SURFACE_NORMAL_DOT_UP
-		or dt <= 0
-		or cal.cornerMassKg <= 0
-	then
+	-- The support weight replaces the old `normal·up` load scale (spec §3.3); the shared boundary
+	-- c <= C_MIN gives w = 0, so the guard and the classification agree.
+	local supportWeight = if input.grounded
+		then WheelContact.candidateWeight(input.surfaceNormalDotUp, input.hitDistanceMeters)
+		else 0
+	if not input.grounded or supportWeight <= 0 or dt <= 0 or cal.cornerMassKg <= 0 then
 		out.grounded = false
 		out.bottomedOut = false
 		out.compressionMeters = 0
@@ -129,6 +131,7 @@ function Suspension.solveCornerInto(
 		out.bumpStopForceN = 0
 		out.normalForceN = 0
 		out.normalImpulseNs = 0
+		out.supportWeight = 0
 		return
 	end
 
@@ -160,11 +163,10 @@ function Suspension.solveCornerInto(
 	local expFactor = 1 - math.exp(-exponent)
 	local damperForceN = (cal.cornerMassKg / dtCap) * expFactor * compVel
 
-	local normalScale = math.clamp(input.surfaceNormalDotUp, 0, 1)
 	local maxNormalForceN =
 		math.max(MAX_CORNER_LOAD_G * cal.cornerMassKg * cal.gravityMs2, springForceN * 1.15)
 	local normalForceN = math.min(
-		math.max(0, springForceN + bumpStopForceN + damperForceN) * normalScale,
+		math.max(0, springForceN + bumpStopForceN + damperForceN) * supportWeight,
 		maxNormalForceN
 	)
 
@@ -178,6 +180,7 @@ function Suspension.solveCornerInto(
 	out.bumpStopForceN = bumpStopForceN
 	out.normalForceN = normalForceN
 	out.normalImpulseNs = normalForceN * dt
+	out.supportWeight = supportWeight
 end
 
 function Suspension.solveCorner(
@@ -197,6 +200,7 @@ function Suspension.solveCorner(
 		bumpStopForceN = 0,
 		normalForceN = 0,
 		normalImpulseNs = 0,
+		supportWeight = 0,
 	}
 	Suspension.solveCornerInto(cal, tune, input, dt, out)
 	return out

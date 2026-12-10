@@ -6,9 +6,11 @@ local Workspace = game:GetService("Workspace")
 
 local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 
+local ContactEdgeProbe = require(script.Parent.ContactEdgeProbe)
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
 local DriveStabilityManeuvers = require(script.Parent.DriveStabilityManeuvers)
 local DriveStaticChecks = require(script.Parent.DriveStaticChecks)
+local ObstacleEdgeManeuvers = require(script.Parent.ObstacleEdgeManeuvers)
 
 local Profiler = OpenChassisCore.Profiler
 local Version = OpenChassisCore.Version
@@ -33,6 +35,11 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	HighSpeedWallImpact = DriveStabilityManeuvers.highSpeedWallImpact,
 	ObstacleCurbCheck = DriveStabilityManeuvers.obstacleCurbCheck,
 	ObstacleCoastNoBoost = DriveStabilityManeuvers.obstacleCoastNoBoost,
+	FlatCoastControl = ObstacleEdgeManeuvers.flatCoastControl,
+	ObstacleEdgeRest = ObstacleEdgeManeuvers.edgeRest,
+	ObstacleStepCoastLowSpeed = ObstacleEdgeManeuvers.stepCoastLowSpeed,
+	ObstacleTallStepCoast = ObstacleEdgeManeuvers.tallStepCoast,
+	ObstacleWallCoast = ObstacleEdgeManeuvers.wallCoast,
 }
 
 function DriveBench.tryRun()
@@ -78,7 +85,9 @@ function DriveBench.tryRun()
 	local results: { ScenarioResult } = {}
 	local allPassed = true
 	for _, name in requested do
-		local staticRunner = (DriveStaticChecks :: { [string]: () -> ScenarioResult })[name]
+		local staticRunner: (() -> ScenarioResult)? = if name == "ContactEdgeProbe"
+			then ContactEdgeProbe.ContactEdgeProbe
+			else (DriveStaticChecks :: { [string]: () -> ScenarioResult })[name]
 		local maneuverRunner = MANEUVER_RUNNERS[name]
 		local res: ScenarioResult
 		if staticRunner ~= nil then

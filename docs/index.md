@@ -28,6 +28,7 @@ This directory is designed to work simultaneously as:
 - [v0.6.0 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
 - [v0.7.0 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
 - [v0.8.0 — Standalone Telemetry Dashboard Plugin](./specs/telemetry-dashboard-plugin.md)
+- [v0.8.1 — Wheel Contact Classification & Support-Face Edge Force](./specs/wheel-contact-edge-force.md)
 
 ## Architecture Decision Records (ADRs)
 

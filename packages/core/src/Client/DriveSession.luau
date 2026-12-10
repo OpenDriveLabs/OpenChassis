@@ -31,6 +31,7 @@ type VirtualInput = DriveTypes.VirtualInput
 export type SessionHandle = {
 	getTelemetry: () -> TelemetrySnapshot,
 	getState: () -> DriveState,
+	getSuspension: () -> SuspensionRuntime.SuspensionState,
 	setVirtualInput: (override: VirtualInput?) -> (),
 	resetState: () -> (),
 	destroy: () -> (),
@@ -57,20 +58,22 @@ local function fillTelemetry(
 	return out
 end
 
+local function releaseFlip(seat: BasePart)
+	local flip = seat:FindFirstChild("Flip")
+	if flip ~= nil and flip:IsA("AlignOrientation") then
+		flip.Enabled = false
+	elseif flip ~= nil and flip:IsA("BodyGyro") then
+		flip.MaxTorque = Vector3.zero
+		flip.P = 0
+		flip.D = 0
+	end
+end
+
 local function stepAutoFlip(state: DriveState, rig: ResolvedRig, tune: VehicleTune)
 	local seat = rig.driveSeat
 	if state.flipDebouncing then
 		if os.clock() - state.flipResetClock >= 1.0 then
-			local flip = seat:FindFirstChild("Flip")
-			if flip ~= nil then
-				if flip:IsA("AlignOrientation") then
-					flip.Enabled = false
-				elseif flip:IsA("BodyGyro") then
-					flip.MaxTorque = Vector3.zero
-					flip.P = 0
-					flip.D = 0
-				end
-			end
+			releaseFlip(seat)
 			state.flipDebouncing = false
 			state.flipWaitClock = os.clock()
 		end
@@ -230,6 +233,9 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		getState = function(): DriveState
 			return state
 		end,
+		getSuspension = function(): SuspensionRuntime.SuspensionState
+			return susState
+		end,
 		setVirtualInput = function(override: VirtualInput?)
 			virtualInput = override
 			if override == nil then
@@ -283,15 +289,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			disconnectInput()
 			debugOverlay.destroy()
 			SuspensionRuntime.clearDriveForces(susState)
-
-			local flip = rig.driveSeat:FindFirstChild("Flip")
-			if flip ~= nil then
-				if flip:IsA("AlignOrientation") then
-					flip.Enabled = false
-				elseif flip:IsA("BodyGyro") then
-					flip.MaxTorque = Vector3.zero
-				end
-			end
+			releaseFlip(rig.driveSeat)
 		end,
 	}
 end

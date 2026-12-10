@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
 local InfiniteGround = require(script.Parent.InfiniteGround)
+local ObstacleTrackBuilder = require(script.Parent.ObstacleTrackBuilder)
 
 local DECK_THICKNESS_M = 0.4
 local DECK_CENTER_Y_M = -0.18 -- top surface sits cleanly at +0.02 m above Y=0 infinite tiles
@@ -289,6 +290,7 @@ function TestTrackBuilder.ensureBuilt(): Folder
 	buildRamps(track, pads)
 	buildBumpField(track, pads)
 	buildSkidpadAndMaterials(track, pads)
+	ObstacleTrackBuilder.build(track, pads)
 
 	track.Parent = Workspace
 	return track

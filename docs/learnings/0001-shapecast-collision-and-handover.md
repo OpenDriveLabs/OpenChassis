@@ -21,4 +21,8 @@ Manual Studio playtesting revealed three defects missed by the 20 Hz endpoint `D
 - Added frictionless `#CollisionHull` (`CollisionHullBuilder.luau`) with `CanCollide = false` on loose visual `Body`/`Misc` parts, elevated `CastStartMarginMeters = 0.55`, and added an energy-capped hard bottom-out impulse + `0.015 m/s` damper deadband + `MIN_SURFACE_NORMAL_DOT_UP = 0.35` in `Suspension.luau`.
 - Applied suspension impulses strictly along chassis `UpVector` at `mountWorld`, measured `compressionVelocityMs` along `up`, and fell back to `chassisUp` in `CornerTractionStep.luau` when `contactNormal:Dot(chassisUp) < 0.80`.
 - Added `NoCollisionConstraint` between `#CollisionHull` and occupant character parts, synchronous `DriveSession` attachment, `SuspensionRuntime.syncInitial`, `0.25 s` entry rest grace damping, and `BindToRenderStep(Character)` visual travel smoothing + `Spherecast` render ground clamp.
+- **Regression note (`v0.8.1`):** `v0.5.3` brought root cause 4 back by applying the force along
+  the hit normal whenever its world `Y >= 0.85`. The strut-axis fix above also pumped energy
+  through pitch. Both are replaced by the support-face direction, see
+  [Learning-0004](./0004-suspension-force-direction-on-edges.md).
 - Built `PhysicsAuditor.luau` (60 Hz `Heartbeat` + client `BindToRenderStep(Last)` invariant monitor) and 6 permanent `DriveBench` scenarios (`SeatEntryStability`, `WheelJitterCheck`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`, `ObstacleCoastNoBoost`) plus `F8` 3D `DebugOverlay.luau`.

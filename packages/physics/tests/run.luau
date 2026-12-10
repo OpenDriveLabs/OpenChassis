@@ -7,10 +7,12 @@ local Physics = require("../src")
 local PropertyTests = require("./PropertyTests")
 local SdkTests = require("./SdkTests")
 local SimcadePhysicsTests = require("./SimcadePhysicsTests")
+local StepTraversalTests = require("./StepTraversalTests")
 local SuspensionTests = require("./SuspensionTests")
 local TirePowertrainTests = require("./TirePowertrainTests")
 local Units = require("../src/Units")
 local Version = require("../../core/src/Shared/Version")
+local WheelContactTests = require("./WheelContactTests")
 
 local EPSILON = 1e-6
 
@@ -174,6 +176,8 @@ SimcadePhysicsTests.register(Harness)
 MultiplayerTests.register(Harness)
 SdkTests.register(Harness)
 DashboardFormatTests.register(Harness)
+WheelContactTests.register(Harness)
+StepTraversalTests.register(Harness)
 PropertyTests.register()
 
 Harness.runAll()

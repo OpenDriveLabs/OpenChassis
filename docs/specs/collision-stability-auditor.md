@@ -5,6 +5,8 @@
 - **Owner:** OpenDriveLabs
 
 ## 1. Goal & Scope
+> Edge contacts and the suspension force direction were later revised in [wheel-contact-edge-force](./wheel-contact-edge-force.md) (v0.8.1).
+
 Resolve three Studio-observed physical bugs — (1) seat-entry impulse/jump, (2) high-frequency visual wheel jitter, and (3) wheel/chassis collision penetration on high drops, curbs, and high-speed impacts — and introduce a 60 Hz automated `PhysicsAuditor` in `DriveBench` plus an optional `F8` 3D `DebugOverlay` so similar regressions are detected automatically.
 
 Included in `v0.5.1`:
@@ -36,6 +38,8 @@ $$y_{\text{hull,bottom}} = y_{\text{wheel,bottom,min}} + \text{studs}(\text{clea
 With `CastStartMarginMeters = 0.55`, the `Spherecast` origin lies $0.55\text{ m}$ above the suspension mount point, well above `y_hull_bottom`, so even at `hitDistanceMeters == 0` (`bottomedOut`), `#CollisionHull` arrests vertical motion before the `Spherecast` origin can enter the floor.
 
 ### 3.2 Hard Bottom-Out Energy-Capped Stop & Rest Deadband (`Suspension.luau`)
+> The current damping equations (no deadband, bottomed rate floor) are in [wheel-contact-edge-force](./wheel-contact-edge-force.md) §3.1 (since v0.8.1).
+
 - **Compression velocity deadband:** if $|v_c| < 0.015\text{ m/s}$, treat $v_c = 0$ to eliminate solver micro-oscillation at rest.
 - **Hard bottom-out:** when grounded and `hitDistanceMeters <= 0.005` (`bottomedOut = true`) with $v_c > 0$:
   $$F_{\text{stop}} = \frac{m_c}{\Delta t}\left(1 - e^{-25 \Delta t}\right) v_c$$

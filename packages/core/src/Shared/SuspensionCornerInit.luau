@@ -8,6 +8,7 @@ local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
 local TuneTypes = require("./TuneTypes")
 local VehicleRig = require("./VehicleRig")
+local WheelContactQuery = require("./WheelContactQuery")
 
 type VehicleTune = TuneTypes.VehicleTune
 type ResolvedRig = VehicleRig.ResolvedRig
@@ -46,6 +47,7 @@ export type WheelCornerState = {
 	staticCamberDeg: number,
 	camberGainDegPerM: number,
 	contactNormal: Vector3,
+	contact: WheelContactQuery.Contact,
 	hitMaterial: Enum.Material,
 	hitWetness: number,
 	susAttachment: Attachment,
@@ -142,11 +144,7 @@ function SuspensionCornerInit.createState(
 	local frontMassKg, rearMassKg =
 		Suspension.computeCornerMasses(tune.Weight, tune.WeightDist / 100, frontCount, rearCount)
 
-	local rayParams = RaycastParams.new()
-	rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	rayParams.FilterDescendantsInstances = { rig.model }
-	rayParams.IgnoreWater = true
-	rayParams.RespectCanCollide = true
+	local rayParams = WheelContactQuery.newParams(rig.model)
 
 	local susCfg = tune.ShapecastSuspension
 	local arbCfg = tune.Simcade.arbCamber
@@ -256,6 +254,7 @@ function SuspensionCornerInit.createState(
 			staticCamberDeg = staticCamberDeg,
 			camberGainDegPerM = camberGainDegPerM,
 			contactNormal = Vector3.yAxis,
+			contact = WheelContactQuery.newContact(),
 			hitMaterial = Enum.Material.Asphalt,
 			hitWetness = 0,
 			susAttachment = susAtt,

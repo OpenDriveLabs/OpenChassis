@@ -252,6 +252,11 @@ function Client.getActiveTelemetry(): TelemetrySnapshot?
 	return activeSession.getTelemetry()
 end
 
+-- The active drive session (diagnostics such as DriveBench read its state and suspension).
+function Client.getActiveSession(): DriveSession.SessionHandle?
+	return activeSession
+end
+
 function Client.getRegistry(): VehicleRegistry.RegistryHandle?
 	return registry
 end
