@@ -7,18 +7,21 @@ local PropertyVehicle = require("./PropertyVehicle")
 local Suspension = Physics.Suspension
 
 local GRAVITY = Physics.Units.GRAVITY_EARTH_MS2
-local POTENTIAL_SAMPLES = 100
+local POTENTIAL_SAMPLES = 400
 
 local PropertyEnergy = {}
 
 -- Potential of the static (zero damper velocity) suspension force, tabulated from the solver itself
--- so bump stops and force caps are included exactly. Returns J as a function of compression.
+-- so bump stops, force caps and the over-travel support fade (spec wheel-contact-edge-force §3.3)
+-- are included exactly. Returns J as a function of compression; past the fade the force is zero,
+-- so the potential stays constant.
 local function springPotential(
 	c: PropertyVehicle.Corner,
 	dt: number
 ): (compression: number) -> number
 	local rest = c.tune.restLengthMeters
-	local step = rest / POTENTIAL_SAMPLES
+	local span = rest + Physics.WheelContact.OVER_TRAVEL_M
+	local step = span / POTENTIAL_SAMPLES
 	local energy, force = { 0 }, { 0 }
 	for i = 0, POTENTIAL_SAMPLES do
 		local out = Suspension.solveCorner(c.calibration, c.tune, {
@@ -35,8 +38,8 @@ local function springPotential(
 	return function(compression: number): number
 		if compression <= 0 then
 			return 0
-		elseif compression >= rest then
-			return energy[#energy] + force[#force] * (compression - rest)
+		elseif compression >= span then
+			return energy[#energy]
 		end
 		local index = math.floor(compression / step)
 		local t = compression / step - index

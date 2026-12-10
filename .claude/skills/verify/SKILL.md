@@ -16,7 +16,7 @@ Runs stylua, selene, Umbilical sourcemap, luau-lsp strict analysis, Lune physics
 Must exit 0 with zero warnings. Never relax a test to make it pass.
 
 ## 2. DriveBench (runtime or physics changes)
-One headless call (~2 min); it opens its own hidden Studio and runs all 24 scenarios:
+One headless call (~2 min); it opens its own hidden Studio and runs all 29 scenarios:
 ```powershell
 .\scripts\drivebench.ps1
 ```

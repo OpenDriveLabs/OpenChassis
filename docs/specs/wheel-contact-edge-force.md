@@ -1,8 +1,53 @@
-# Spec: Wheel Contact Classification & Strut-Axis Suspension Force on Obstacle Edges
+# Spec: Wheel Contact Classification & Support-Face Suspension Force on Obstacle Edges
 
 - **Target Version:** `v0.8.1` (fix, issue #29)
-- **Status:** Draft (rev. 2: addresses the first spec review on PR #30)
+- **Status:** Verified (rev. 3: implementation, see §0)
 - **Owner:** OpenDriveLabs
+
+## 0. Revision 3 (implementation findings)
+Rev. 2 was reviewed and approved. While implementing it, the `StepTraversal` harness (§5.1) showed
+that its force direction fails its own assertion (a). Rev. 3 records that and the other changes.
+
+**Force direction: support face, not strut axis.** §3.3 is replaced as follows.
+- The force acts along the normal of the face that supports the first contact. A short probe
+  finds it: a `Raycast` along world −Y, `PROBE_LENGTH_M` = 0.10 m long. It starts
+  `PROBE_RISE_M` = 0.05 m above the contact point and `PROBE_INSET_M` = 0.01 m further from the
+  wheel centre, measured horizontally. A contact under the centre (< 1 mm) is probed in place.
+- If the probe misses, or the face has $n_y \le$ `C_MIN`, the direction is world up.
+- The edge-to-centre vector never enters the force. On level ground and plateau tops the force
+  is vertical, so fixture A's $|\mathbf F\cdot\hat f| = 0$ still holds. On a ramp it follows the
+  ramp normal.
+- Helpers: `WheelContact.probeOrigin`, `WheelContact.supportDirection` and
+  `WheelContact.forceVector`. The runtime uses them in
+  `WheelContactQuery.resolveSupportDirection`, and Lune uses the same helpers.
+- Why the strut axis failed: the chassis pitches as an axle climbs. The strut force
+  $F_z\hat u$ then has a horizontal part $F_z\sin\theta$. That part is correlated with the
+  pitch motion, so it pumps longitudinal energy.
+- Lune evidence. Same body, free-rolling tires, no drive, 0.10 / 0.20 / 0.30 m plateaus,
+  3 / 6 / 12 km/h, fixed steps of 1/20, 1/60 and 1/240 s:
+
+| Direction | Max $K_{long}$ gain over entry | Rest 0.16 m before a 0.20 m face, 3 s |
+|---|---|---|
+| strut axis (rev. 2) | +19 % … +151 % | drifts 0.86 m |
+| edge normal (baseline) | 0 % (only loses energy) | drifts 2.5 m |
+| support face (rev. 3) | 0 %, $W_{sus,long} \le 0$ in all 27 runs | 0.000 m |
+
+**Combination module.** The candidate combination (§3.3) is
+`ContactSolve.solveCandidatesInto` in `packages/physics/src/ContactSolve.luau`. It is not
+`WheelContact.combine`: `WheelContact` cannot require `Suspension` without a cycle, and
+`Suspension.luau` would pass 300 lines.
+
+**Not in this PR (follow-up).** The PR covers the behaviour, and the items below are diagnosis
+and measurement tools. Lune (§5.1) covers the energy and frame-rate assertions with fixed steps.
+- The overlap flag and the `GetPartBoundsInRadius` query (§3.4 step 2). The runtime keeps the
+  sphere plus centre ray, which is the baseline overlap behaviour.
+- `ContactWorkLedger` (§3.6).
+- The `ContactEdgeProbe` static fixtures (§5.2). Fixture D's continuity is covered in Lune by
+  `WheelContactTests` (0.1 mm sweep, bound 0.02 $m_c g$).
+- `ObstacleStepCoastMultiFps` (§5.4). Lune `StepTraversal` runs every case at 20 / 60 / 240 FPS.
+- The interaction evidence (i)/(ii), the matched-distance $v_{ctl}(x)$ comparison and the
+  per-scenario $W_{sus,long}$ in §5.3. The DriveBench lanes assert peak horizontal speed after
+  gate G ≤ $v_G$ + tolerance, the height gain and `minUpY`.
 
 ## 1. Goal & Scope
 This spec fixes the mechanisms behind the rejected v0.8.1 release candidate. In that candidate the
@@ -28,8 +73,8 @@ Deliverables:
   load and force-vector helpers, and both the runtime and Lune use it.
 - `packages/core/src/Shared/WheelContactQuery.luau`, which runs the Roblox queries.
   `SuspensionRuntime` (285 lines) delegates to it and stays at or under 300 lines.
-- The suspension force is applied along the chassis strut axis (`weightBrick.CFrame.UpVector`),
-  never along the hit normal or world `+Y`.
+- The suspension force is applied along the supporting face normal (rev. 3, §0; rev. 2 said the
+  chassis strut axis), never along the edge-to-centre hit normal.
 - Explicit contact states (`Airborne`, `Supported`, `Blocked`) and an overlap flag with defined
   certainty.
 - A load that is continuous across competing surfaces and across classification boundaries.
@@ -216,7 +261,8 @@ baseline behaviour (energy-capped, §3.1).
 - ARB: the baseline force is clamped to $\pm$ the donor load as today, then multiplied by
   $\min(W_L, W_R)$. A corner with $W = 0$ therefore neither gives nor receives ARB load.
 
-**Force vector.** `WheelContact.forceVector(ux, uy, uz, Fz)` returns $\hat u\,F_z$ in N. The
+**Force vector (rev. 2, superseded by §0: the direction is the support face, not $\hat u$).**
+`WheelContact.forceVector(ux, uy, uz, Fz)` returns $\hat u\,F_z$ in N. The
 runtime converts it once, `susForce.Force = forceVector(...) * Units.FORCE_N_TO_ROBLOX`, and the
 Lune harness uses the same function. The hit normal never enters the force. With a level
 chassis, $\mathbf F_{sus}\cdot\hat f = 0$ exactly at both edges, where the issue measured
@@ -366,8 +412,11 @@ guards.
       change of contact height under corner $j$. The assertion is
       $\Delta(E_{mech} + U_{spring}) \le W_{prof} + 0.5\%\,E_{entry}$, because the dampers only
       dissipate.
-    - (c) Negative control: rerun with the force along the analytic edge normal. Assertion (a)
-      must then fail, which proves the test is sensitive.
+    - (c) Negative controls (rev. 3): the strut axis must fail (a). The edge normal only loses
+      energy while traversing, so its control is the rest case instead: 0.16 m before the
+      0.20 m face it must drift more than 0.05 m in 3 s. The support face drifts 0.
+  - (rev. 3) Combination is `ContactSolve.solveCandidatesInto`, wherever this section says
+    `WheelContact.combine`.
 
 ### 5.2 DriveBench probe `ContactEdgeProbe` (static, deterministic)
 Setup:

@@ -9,6 +9,7 @@ local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
 local DriveStabilityManeuvers = require(script.Parent.DriveStabilityManeuvers)
 local DriveStaticChecks = require(script.Parent.DriveStaticChecks)
+local ObstacleEdgeManeuvers = require(script.Parent.ObstacleEdgeManeuvers)
 
 local Profiler = OpenChassisCore.Profiler
 local Version = OpenChassisCore.Version
@@ -33,6 +34,11 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	HighSpeedWallImpact = DriveStabilityManeuvers.highSpeedWallImpact,
 	ObstacleCurbCheck = DriveStabilityManeuvers.obstacleCurbCheck,
 	ObstacleCoastNoBoost = DriveStabilityManeuvers.obstacleCoastNoBoost,
+	FlatCoastControl = ObstacleEdgeManeuvers.flatCoastControl,
+	ObstacleEdgeRest = ObstacleEdgeManeuvers.edgeRest,
+	ObstacleStepCoastLowSpeed = ObstacleEdgeManeuvers.stepCoastLowSpeed,
+	ObstacleTallStepCoast = ObstacleEdgeManeuvers.tallStepCoast,
+	ObstacleWallCoast = ObstacleEdgeManeuvers.wallCoast,
 }
 
 function DriveBench.tryRun()

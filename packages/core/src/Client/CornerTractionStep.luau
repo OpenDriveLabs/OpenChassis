@@ -6,6 +6,7 @@ local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local PacejkaTire = Physics.PacejkaTire
 local SurfaceMap = Physics.SurfaceMap
 local Units = Physics.Units
+local WheelContact = Physics.WheelContact
 
 local DriveTypes = require("./DriveTypes")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
@@ -106,11 +107,15 @@ function CornerTractionStep.stepCorners(
 			+ (ptOut.pBrakeTorqueNm * pBrakeShare) / axleCount
 			+ ptOut.engineBrakeTorqueNm * engineBrakeShare
 
-		local grounded = corner.output.grounded
-			and (corner.output.normalForceN > 0 or corner.output.springForceN > 0)
-		local tireLoadN = if grounded
-			then math.max(corner.output.normalForceN, corner.output.springForceN * 0.35)
+		-- The rebound floor fades with the support weight, so an edge or wall gives no grip.
+		local tireLoadN = if corner.output.grounded
+			then WheelContact.tireLoadN(
+				corner.output.normalForceN,
+				corner.output.supportWeight,
+				corner.output.springForceN
+			)
 			else 0
+		local grounded = tireLoadN > 0
 		local mountWorld = chassisCf:PointToWorldSpace(corner.mountLocalPos)
 		local travelStuds = Units.metersToStuds(corner.currTravelMeters)
 		local wheelWorld = mountWorld - chassisUp * travelStuds

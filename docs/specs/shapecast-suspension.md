@@ -54,6 +54,8 @@ $$c_{\text{rebound}} = \text{dampingReboundNsmOverride} \text{ or } 2 \zeta_{\te
 $$x_{\text{static}} = \frac{m_c g}{\max(k, 10^{-6})}$$
 
 ### 3.2 Contact & Energy-Capped Spring-Damper Solve
+> Current solver and contact classification: [wheel-contact-edge-force](./wheel-contact-edge-force.md) §3.1 and §3.3 (since v0.8.1).
+
 Let $L_{\text{rest}}$ be `restLengthMeters`, $d_{\text{hit}}$ be the cast travel minus `CastStartMarginMeters`, $v_c = -(\mathbf{v}_{\text{contact}} \cdot \hat{\mathbf{n}})$ (`m/s`), and $\Delta t$ (`s`) be the fixed physics step:
 
 1. **Ground Guard:** If not `grounded`, `surfaceNormalDotUp <= 0.1`, $\Delta t \le 0$, or $m_c \le 0$, output `grounded = false`, `wheelTravelMeters = L_rest`, and all forces/impulses `= 0`.
@@ -73,6 +75,8 @@ Let $L_{\text{rest}}$ be `restLengthMeters`, $d_{\text{hit}}$ be the cast travel
    $$F_z = \max(0,\, F_{\text{spring}} + F_{\text{bump}} + F_{\text{damper}}), \qquad J_z = F_z \cdot \Delta t$$
 
 ### 3.3 Roblox World Integration (`SuspensionRuntime`)
+> Since v0.8.1, the queries and the force direction (supporting face normal) are in [wheel-contact-edge-force](./wheel-contact-edge-force.md) §0 and §3.4.
+
 - Mount position in `weightBrick` local space: $\mathbf{p}_{\text{mount,local}} = \mathbf{p}_{\text{design,local}} + (0,\, (L_{\text{rest}} - x_{\text{static}}) \cdot \text{STUDS\_PER\_METER},\, 0)$.
 - Cast origin: $\mathbf{o} = \mathbf{p}_{\text{mount,world}} + \hat{\mathbf{u}} \cdot m_{\text{margin,studs}}$; cast vector: $-\hat{\mathbf{u}} \cdot (m_{\text{margin,studs}} + L_{\text{rest,studs}})$.
 - Impulse applied to `weightBrick`: $\mathbf{J}_{\text{rbx}} = \hat{\mathbf{n}} \cdot (J_z \cdot \text{FORCE\_N\_TO\_ROBLOX})$ at `result.Position`.

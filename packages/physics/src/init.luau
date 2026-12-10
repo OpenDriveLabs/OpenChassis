@@ -3,6 +3,7 @@
 --!optimize 2
 
 local Assists = require("@self/Assists")
+local ContactSolve = require("@self/ContactSolve")
 local FixedTimestep = require("@self/FixedTimestep")
 local ForcedInduction = require("@self/ForcedInduction")
 local PacejkaTire = require("@self/PacejkaTire")
@@ -12,6 +13,7 @@ local SurfaceMap = require("@self/SurfaceMap")
 local Suspension = require("@self/Suspension")
 local Tire = require("@self/Tire")
 local Units = require("@self/Units")
+local WheelContact = require("@self/WheelContact")
 
 export type FixedTimestepConfig = FixedTimestep.FixedTimestepConfig
 export type AccumulatorState = FixedTimestep.AccumulatorState
@@ -19,6 +21,7 @@ export type SuspensionCornerTune = Suspension.SuspensionCornerTune
 export type CornerCalibration = Suspension.CornerCalibration
 export type CornerInput = Suspension.CornerInput
 export type CornerOutput = Suspension.CornerOutput
+export type ContactCandidate = WheelContact.ContactCandidate
 export type BasicTireTune = Tire.BasicTireTune
 export type TireCornerInput = Tire.TireCornerInput
 export type TireCornerOutput = Tire.TireCornerOutput
@@ -51,6 +54,8 @@ local Physics = {}
 Physics.Units = Units
 Physics.FixedTimestep = FixedTimestep
 Physics.Suspension = Suspension
+Physics.WheelContact = WheelContact
+Physics.ContactSolve = ContactSolve
 Physics.Tire = Tire
 Physics.PacejkaTire = PacejkaTire
 Physics.SurfaceMap = SurfaceMap

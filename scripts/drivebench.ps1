@@ -14,7 +14,8 @@ param(
 		"BrakeAndSteer", "SuspensionDrop", "SuspensionBumps", "SuspensionSlope",
 		"SurfaceGripComparison", "SeatEntryStability", "WheelJitterCheck",
 		"HighDropNoPenetration", "HighSpeedWallImpact", "ObstacleCurbCheck",
-		"ObstacleCoastNoBoost",
+		"ObstacleCoastNoBoost", "FlatCoastControl", "ObstacleEdgeRest",
+		"ObstacleStepCoastLowSpeed", "ObstacleTallStepCoast", "ObstacleWallCoast",
 		# Budgets last, so it measures the whole run
 		"ProfilerSanity"
 	),
