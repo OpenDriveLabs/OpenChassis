@@ -1,297 +1,459 @@
 # Spec: Wheel Contact Classification & Strut-Axis Suspension Force on Obstacle Edges
 
 - **Target Version:** `v0.8.1` (fix, issue #29)
-- **Status:** Draft
+- **Status:** Draft (rev. 2: addresses the first spec review on PR #30)
 - **Owner:** OpenDriveLabs
 
 ## 1. Goal & Scope
-Fix the two mechanisms behind the rejected v0.8.1 release candidate, where the demo car lost grip
-over obstacles and surged forward at low speed or over larger obstacles:
+This spec fixes the mechanisms behind the rejected v0.8.1 release candidate. In that candidate the
+demo car lost grip over obstacles and surged forward at low speed or over larger obstacles.
 
 1. **Edge-normal force (spurious push).** `SuspensionRuntime.step` applies the suspension force
    along the `Spherecast` hit normal whenever its **world** `Y >= 0.85`
-   (`packages/core/src/Shared/SuspensionRuntime.luau:152`). On a step edge the sphere touches the
-   corner, so the normal points from the corner to the wheel centre. With `r = 0.34 m` and the
-   centre `0.16 m` past either edge of a `0.20 m` step,
-   $n_y = \sqrt{r^2 - 0.16^2}/r = 0.882$ and $|n_{long}| = 0.16/r = 0.470$. About 3.8 kN acts
+   (`packages/core/src/Shared/SuspensionRuntime.luau:152`). On a step edge, the sphere touches
+   the corner, so the normal points from the corner to the wheel centre. Take `r = 0.34 m` and a
+   wheel centre `0.16 m` past either edge of a `0.20 m` step. Then
+   $n_y = \sqrt{r^2 - 0.16^2}/r = 0.882$ and $|n_{long}| = 0.16/r = 0.470$, so about 3.8 kN acts
    rearward at the leading edge and forward at the trailing edge, with no drive torque.
-2. **Silent initial overlap (false support loss).** `WorldRoot:Spherecast` does not report parts
-   the sphere already intersects at its origin. `castWheel`
-   (`SuspensionRuntime.luau:23-39`) then falls back to one centre ray. If that ray misses, the
-   corner is treated as airborne without checking what is under the wheel or flagging the overlap.
-   It then gets zero load, and `CornerTractionStep` / `PacejkaTire` give it no grip.
+2. **Edge load loss.** `Suspension.solveCornerInto` multiplies the load by
+   $c = \hat n\cdot\hat u$ (`Suspension.luau:163-167`). An edge contact therefore carries only
+   $c\times$ its spring load: 0.882× at 0.16 m and 0.47× at 0.30 m. This is a false loss of
+   usable support, and the tire grip drops with it.
+3. **Silent initial overlap.** `WorldRoot:Spherecast` ignores parts that the sphere already
+   intersects. `castWheel` (`SuspensionRuntime.luau:23-39`) then falls back to a single centre
+   ray, and nothing records that the overlap happened.
 
 Deliverables:
-- A pure `packages/physics/src/WheelContact.luau` (support weight, ray-profile distance, travel
-  envelope classification) and a core `packages/core/src/Shared/WheelContactQuery.luau` that runs
-  the Roblox queries. `SuspensionRuntime` (285 lines) delegates to it and stays <= 300 lines.
+- `packages/physics/src/WheelContact.luau`, pure. It holds the weights, candidate combination,
+  load and force-vector helpers, and both the runtime and Lune use it.
+- `packages/core/src/Shared/WheelContactQuery.luau`, which runs the Roblox queries.
+  `SuspensionRuntime` (285 lines) delegates to it and stays at or under 300 lines.
 - The suspension force is applied along the chassis strut axis (`weightBrick.CFrame.UpVector`),
   never along the hit normal or world `+Y`.
-- Explicit contact states (`Airborne`, `Supported`, `Blocked`) and an `overlapAtOrigin` flag per
-  corner, exposed to diagnostics.
-- A per-channel work ledger (suspension, tire, aero, propulsion torque, collision residual) for
-  DriveBench diagnosis.
-- Deterministic regressions (Lune + DriveBench) for both mechanisms, plus new permanent DriveBench
-  scenarios in the default run.
+- Explicit contact states (`Airborne`, `Supported`, `Blocked`) and an overlap flag with defined
+  certainty.
+- A load that is continuous across competing surfaces and across classification boundaries.
+- An SI work ledger for DriveBench diagnosis.
+- Deterministic Lune and DriveBench regressions, including the same traversal at measured
+  20 / 60 / 240 FPS.
 
-**Out of scope:** tire enveloping / effective-road-plane models (longitudinal obstacle resistance
-from the tire); a wheel collision body; changes to spring, damper, bump-stop or tire formulas;
-multiplayer snapshot format.
+**Out of scope:**
+- Tire enveloping / effective-road-plane models (longitudinal obstacle resistance from the tire).
+- A wheel collision body.
+- Changes to the spring, damper, bump-stop, tire or powertrain formulas.
+- Multiplayer snapshot format.
+- Non-convex support parts (unions, meshes) beyond the conservative rules in §3.4.
 
 ## 2. References & Sources (No Coding From Memory)
-- **Official Roblox Creator Docs / API Reference** (read in `Roblox/creator-docs`, `content/en-us/reference/engine/`):
+- **Official Roblox Creator Docs / API Reference.** Each entry was read in `Roblox/creator-docs`,
+  `content/en-us/reference/engine/`.
   - `WorldRoot:Spherecast(position: Vector3, radius: number, direction: Vector3, params: RaycastParams): RaycastResult?`:
     "this method does not detect BaseParts that **initially** intersect the shape". `Distance` is
-    how far the shape travelled to the hit and `Position` is the intersection point. Maximum
-    radius is 256 studs and maximum distance 1024 studs. It returns `nil` if nothing eligible is
-    hit. <https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Spherecast>
+    the travel to the hit, and `Position` is the intersection point. The method hits a `BasePart`
+    or a `Terrain` cell. Maximum radius is 256 studs and maximum distance is 1024 studs.
+    <https://create.roblox.com/docs/reference/engine/classes/WorldRoot#Spherecast>
   - Engine team, *Introducing Shapecasts* (2023-05-05): "shapecasts do not return hits with parts
-    that they already collide with", and "shapecasts do not use a margin yet". A part that is
-    infinitesimally close does not register.
+    that they already collide with". Only the initially intersecting part is skipped, so other
+    parts can still be hit. The post also says "shapecasts do not use a margin yet".
     <https://devforum.roblox.com/t/introducing-shapecasts/2320655/1>
-  - `RaycastParams.Margin` (now documented, default `0`): expands the cast shape uniformly; for
-    `Spherecast` radius and margin are the same thing. Not used here, because it does not change
-    the initial-overlap rule. <https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams>
-  - `WorldRoot:Raycast(origin, direction, params): RaycastResult?`: direction magnitude is the
-    tested length (max 15,000 studs). The docs do not say what happens when the origin is inside a
-    part, so this spec does not rely on it (see §3.2).
+  - `RaycastParams.Margin` (default `0`): for `Spherecast`, radius and margin are the same thing.
+    It is not used here, because it does not change the initial-overlap rule.
+    <https://create.roblox.com/docs/reference/engine/datatypes/RaycastParams>
+  - `WorldRoot:Raycast(origin, direction, params): RaycastResult?`: the direction magnitude is the
+    tested length. The docs do not say what happens to an origin that is inside a part, so this
+    spec never casts from such an origin (§3.4).
   - `WorldRoot:GetPartBoundsInRadius(position, radius, overlapParams): {BasePart}`: tests
-    **bounding boxes** (conservative for non-block shapes). `GetPartsInPart` is the exact,
-    costlier alternative. <https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInRadius>
-  - `RaycastResult.Normal`: "the normal vector of the intersected face". For a sphere touching an
-    edge, it is the edge-to-centre direction measured by the issue probe.
+    **bounding boxes**, so it can over-report. `WorldRoot:GetPartsInPart(part, overlapParams)`
+    performs an exact geometric check.
+    <https://create.roblox.com/docs/reference/engine/classes/WorldRoot#GetPartBoundsInRadius>
+  - `OverlapParams`: `ExcludeInstances`, `CollisionGroup`, `RespectCanCollide` (use `CanCollide`
+    instead of `CanQuery`), `MaxParts` ("zero represents no limit") and `Tolerance` (0 to 0.05
+    studs). <https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams>
+  - `RaycastResult.Normal`: "the normal vector of the intersected face".
   - `VectorForce`: with `RelativeTo = World` the force is in world coordinates. With
-    `ApplyAtCenterOfMass = false` it is applied at `Attachment0`, so an off-COM force also applies
-    torque. <https://create.roblox.com/docs/reference/engine/classes/VectorForce>
-- **Mechanics:**
-  - Work–energy theorem $W_{net} = K_B - K_A$ (OpenStax *University Physics Vol. 1*, §7.3)
-    and instantaneous power $P = \vec F \cdot \vec v$ (§7.4).
-    <https://openstax.org/books/university-physics-volume-1/pages/7-3-work-energy-theorem>,
-    <https://openstax.org/books/university-physics-volume-1/pages/7-4-power>
-  - Circle geometry: a circle of radius $r$ whose centre is at horizontal offset $x$ from a point
-    touches that point when the centre is $\sqrt{r^2 - x^2}$ above it.
+    `ApplyAtCenterOfMass = false` it acts at `Attachment0`.
+    <https://create.roblox.com/docs/reference/engine/classes/VectorForce>
+  - `RunService.PreSimulation(deltaTimeSim)`: fires every frame before physics. After it, "the
+    simulation then runs, potentially multiple times". `deltaTimeSim` is the time this frame
+    steps physics, not accounting for throttling.
+    <https://create.roblox.com/docs/reference/engine/classes/RunService#PreSimulation>
+  - *Adaptive timestepping* guide: physics runs at 240 Hz by default, about 4 worldsteps per
+    60 FPS frame, and `Fixed` mode is 240 Hz. The demo place sets
+    `PhysicsSteppingMethod = "Fixed"` (`apps/demo-place/default.project.json:30`).
+    <https://create.roblox.com/docs/physics/adaptive-timestepping>
+- **Mechanics** (OpenStax *University Physics Vol. 1*):
+  - Work–energy theorem, $W_{net} = K_B - K_A$ (§7.3).
+  - Power, $P = \vec F\cdot\vec v$ (§7.4).
+  - Rotational work and power, $P = \tau\omega$ (§10.8).
+  - <https://openstax.org/books/university-physics-volume-1/pages/7-3-work-energy-theorem>,
+    <https://openstax.org/books/university-physics-volume-1/pages/7-4-power>,
+    <https://openstax.org/books/university-physics-volume-1/pages/10-8-work-and-power-for-rotational-motion>
+  - For one rigid body, Newton's second law at the centre of mass gives
+    $M\,\dot{\vec v}_{com} = \sum \vec F$. The translational energy therefore changes by
+    $\sum \vec F\cdot\vec v_{com}$, whatever the application points.
+- **Geometry:**
+  - A circle of radius $r$ whose centre is at horizontal offset $s$ from a point touches that
+    point when the centre is $\sqrt{r^2-s^2}$ above it.
+  - A convex body lies entirely on the inner side of each of its face planes. The proof in §3.4
+    uses this.
 - **Prior art (not adopted):** Bullet `btRaycastVehicle.cpp` applies the suspension force along
-  the contact normal, scaled by $-1/(\hat n \cdot \hat d_{wheel})$ and clipped when that dot is
-  $\ge -0.1$ (`m_clippedInvContactDotSuspension`).
+  the contact normal, scaled by $-1/(\hat n\cdot\hat d_{wheel})$ and clipped at $-0.1$
+  (`m_clippedInvContactDotSuspension`). That is exactly the horizontal edge reaction this issue
+  removes.
   <https://github.com/bulletphysics/bullet3/blob/master/src/BulletDynamics/Vehicle/btRaycastVehicle.cpp>
-  That rule gives exactly the horizontal edge reaction this issue removes, so it is rejected
-  (§3.3).
 - **Existing OpenChassis code and docs inspected:**
-  - `packages/core/src/Shared/SuspensionRuntime.luau:19-39` (`castWheel`, `MIN_GROUND_DOT_UP = 0.25`),
-    `:118-135` (input from hit), `:150-159` (force direction gate `contactNormal.Y >= 0.85`),
-    `:204-253` (visual wheels reuse `castWheel`).
-  - `packages/physics/src/Suspension.luau:49` (`MIN_SURFACE_NORMAL_DOT_UP = 0.25`), `:116-133`
-    (ground guard), `:163-169` (`normalScale = surfaceNormalDotUp` multiplies the load).
-  - `packages/core/src/Shared/SuspensionCornerInit.luau:93-98` (`VectorForce`, `RelativeTo = World`),
-    `:145-149` (`RaycastParams`: exclude car, `RespectCanCollide = true`).
-  - `packages/core/src/Client/CornerTractionStep.luau:109-125` (tire load
-    `max(normalForceN, 0.35·springForceN)`, tire frame falls back to `chassisUp` when
-    `contactNormal·chassisUp < 0.80`).
-  - `packages/core/src/Shared/Tunes/DefaultPhysics.luau:25-38` (`RestLength 0.42 m`,
-    `CastStartMarginMeters 0.55`).
-  - `apps/demo-place/src/server/DriveStabilityManeuvers.luau:206-288` (`ObstacleCurbCheck`,
-    `ObstacleCoastNoBoost`), `TestTrackBuilder.luau:129-156` (bump field: 0.05 / 0.10 / 0.20 m,
-    0.6 m long), `PhysicsAuditor.luau`.
-  - `packages/physics/tests/PropertyVehicle.luau`, `PropertyEnergy.luau` (pure 4-corner vehicle
-    and mechanical-energy tabulation).
-  - ADR-0002, `docs/specs/shapecast-suspension.md`, `docs/specs/collision-stability-auditor.md`,
-    `docs/learnings/0001-shapecast-collision-and-handover.md`, `CHANGELOG.md` 0.5.3.
+  - `packages/physics/src/Suspension.luau:49,108-181`: the baseline solver, restated in §3.1.
+  - `packages/core/src/Shared/SuspensionRuntime.luau:19-39,105-162,204-253` and
+    `SuspensionCornerInit.luau:93-98,145-149`: `VectorForce` uses `RelativeTo = World`, and
+    `RaycastParams` excludes the car model, uses `RespectCanCollide = true` and
+    `IgnoreWater = true`.
+  - `packages/core/src/Client/DriveSession.luau:143-186` and `packages/core/src/Server/init.luau:52-60`:
+    `SuspensionRuntime.step` runs once per `PreSimulation`, with
+    `dt = clamp(dtSim, 1/240, 1/20)`.
+  - `packages/core/src/Client/CornerTractionStep.luau:109-125`: tire load
+    $\max(F_z, 0.35\,F_{spring})$, and a tire frame that falls back to the chassis up axis when
+    $\hat n\cdot\hat u_{chassis} < 0.80$.
+  - `packages/core/src/Shared/Tunes/DefaultPhysics.luau:25-38`: $f_n$ 1.55 / 1.65 Hz,
+    $\zeta$ 0.52 / 0.80, $L = 0.42$ m, $m = 0.55$ m.
+  - `apps/demo-place/src/server/DriveStabilityManeuvers.luau:206-288`, `TestTrackBuilder.luau:129-156`
+    and `PhysicsAuditor.luau`.
+  - `packages/physics/tests/PropertyVehicle.luau` and `PropertyEnergy.luau`.
+  - ADR-0002, `shapecast-suspension.md`, `collision-stability-auditor.md`, Learning-0001,
+    `CHANGELOG.md` 0.5.3.
 
 ### 2.1 Reconciliation of existing docs with the code
 | Document | States | Code today | This spec |
 |---|---|---|---|
-| `shapecast-suspension.md` §3.3 | impulse along $\hat n$ via `ApplyImpulseAtPosition` | `VectorForce` since 0.5.3 | strut axis $\hat u$, `VectorForce` |
-| `collision-stability-auditor.md` §1 | force strictly along chassis `UpVector`, `MIN_SURFACE_NORMAL_DOT_UP = 0.35` | hit normal if world `Y >= 0.85`, threshold `0.25` | strut axis $\hat u$; thresholds `0.25` / `0.50` (§3.2) |
-| Learning-0001 root cause 4 | edge boost fixed by up-axis force | regressed by the 0.5.3 `VectorForce` migration | restored, with regression tests |
-| ADR-0002 Decision 1 | `ApplyImpulseAtPosition` | `VectorForce` | ADR-0002 gets an amendment note (§5.4) |
-
-The `Spherecast` "returns `nil` if the sphere already intersects geometry" note in both specs
-matches the official docs. Neither spec defines what happens next. §3.2 defines it.
+| `shapecast-suspension.md` §3.2–3.3 | contact-normal velocity, raw-$\Delta t$ damper, impulse along $\hat n$ | mount velocity along $\hat u$, $\max(\Delta t, 1/60)$ horizon, `VectorForce` | restates the code as the baseline (§3.1); force along $\hat u$ |
+| `collision-stability-auditor.md` §1, §3.2 | force along chassis `UpVector`; `MIN_SURFACE_NORMAL_DOT_UP = 0.35`; 25 s⁻¹ stop term; 0.015 m/s deadband | hit normal if world `Y >= 0.85`; `0.25`; rate floor 15 s⁻¹; no deadband | force along $\hat u$; boundary `0.25` (§3.3); keeps the code's 15 s⁻¹ and no deadband |
+| Learning-0001, root cause 4 | edge boost fixed by up-axis force | regressed by the 0.5.3 `VectorForce` migration | restored, with regressions |
+| ADR-0002, Decision 1 | `ApplyImpulseAtPosition` | `VectorForce` | amendment note (§5.5) |
 
 ## 3. Mathematical Model & Exact Formulas (SI)
-Axes: forward `-Z` (`LookVector` $\hat f$), right `+X`, up `+Y` (`UpVector` $\hat u$), all from
-`weightBrick.CFrame`. Lengths in metres. Studs are converted only through `Units` at the Roblox
-boundary.
+Axes come from `weightBrick.CFrame`: forward `-Z` (`LookVector`, $\hat f$), right `+X`, and up
+`+Y` (`UpVector`, $\hat u$). Lengths are in metres. Studs are converted only through `Units`.
 
-Per corner: wheel radius $r$, rest length $L$ (`restLengthMeters`), cast margin $m$
-(`CastStartMarginMeters`), mount $\mathbf p_m$, origin $\mathbf o = \mathbf p_m + \hat u\, m$.
-Constants (in `WheelContact`):
+The per-corner quantities are:
+- $r$: wheel radius.
+- $L$: `restLengthMeters`.
+- $m$: `CastStartMarginMeters`.
+- $m_c$: corner mass.
+- $\mathbf p_m$: the mount.
+- $\mathbf o = \mathbf p_m + \hat u\,m$: the cast origin.
 
-| Name | Value | Meaning |
-|---|---|---|
-| `C_MIN` | `0.25` | $\hat n\cdot\hat u$ below this is never support (wall / grazing contact) |
-| `C_FULL` | `0.50` | $\hat n\cdot\hat u$ at or above this gives full support |
-| `OVER_TRAVEL_M` ($\delta$) | `0.15` | largest accepted travel above the mount; same as the visual clamp at `SuspensionRuntime.luau:224` |
-| `PROFILE_OFFSET` ($k$) | `0.7` | longitudinal ray offsets $x_i \in \{-k r, 0, +k r\}$ |
+### 3.1 Baseline solver: unchanged, restated from `Suspension.luau:108-181`
+Inputs are the travel $h$ (`hitDistanceMeters`), the compression velocity
+$v_c = -\mathbf v(\mathbf p_m)\cdot\hat u$ (mount point velocity, `SuspensionRuntime.luau:120,125`)
+and the step $\Delta t$.
+- $x = \operatorname{clamp}(L - h, 0, L)$, $k_{eff} = \min(k, m_c/\Delta t^2)$ (raw $\Delta t$),
+  and $F_{spring} = k_{eff}\,x$.
+- $F_{bump} = k_{eff}\,s_b\,\max(0, x - L r_b)^2 / \max(L(1-r_b), 0.01)$, with
+  $r_b = \operatorname{clamp}(\text{ratio}, 0.1, 0.99)$ and $s_b = \max(\text{stiffRatio}, 0)$.
+- Damper:
+  - Horizon $\Delta t_c = \max(\Delta t, 1/60)$.
+  - Rate $\lambda = c/m_c$, with $c = c_{bump}$ if $v_c \ge 0$ and $c_{rebound}$ otherwise.
+  - If $h \le 0.005$ (bottomed out) and $v_c > 0$, then $\lambda \leftarrow \max(\lambda, 15\ \text{s}^{-1})$.
+  - $F_{damper} = \dfrac{m_c}{\Delta t_c}\left(1 - e^{-\operatorname{clamp}(\lambda\Delta t_c, 0, 50)}\right) v_c$.
+  - No deadband is applied.
+- Cap: $F_{max} = \max(8\,m_c g,\ 1.15\,F_{spring})$.
+- Old load: $F_z = \min(\max(0, F_{spring}+F_{bump}+F_{damper})\cdot c,\ F_{max})$. This spec
+  replaces only the factor $c$ (§3.3).
 
-### 3.1 Candidate distance and travel
-A candidate is a wheel-centre sweep distance $d$ (from $\mathbf o$ along $-\hat u$) with a
-surface normal $\hat n$:
-- **Sphere candidate:** $d = $ `Spherecast.Distance`, $\hat n = $ `Normal`.
-- **Ray-profile candidate:** a ray from $\mathbf o + \hat f x_i$ along $-\hat u$, with length
-  $m + L + \sqrt{r^2 - x_i^2}$, that hits at distance $d_i$ gives the circle-equivalent centre
-  distance
-  $$d = d_i - \sqrt{r^2 - x_i^2}$$
-  so the wheel circle touches the hit point (circle geometry, §2).
+### 3.2 Candidates
+A candidate $j$ is a wheel-centre sweep distance $d_j$ from $\mathbf o$ along $-\hat u$, with a
+normal $\hat n_j$, a hit `Instance` and travel $h_j = d_j - m$. There are at most two candidates:
+- **Sphere**: `Spherecast(o, r, -û·(m+L))`, with $d = $ `Distance`.
+- **Centre ray**: `Raycast(o, -û·(m+L+r))`. A hit at $d_{ray}$ gives $d = d_{ray} - r$.
 
-Travel (`hitDistanceMeters`) is $h = d - m$. Compression is unchanged:
-$x = \operatorname{clamp}(L - h, 0, L)$.
+The longitudinal ray profile from rev. 1 is removed. Rays at $\pm 0.7r$ are contained in the
+sphere, so they never find support that the sphere misses, except through overlap. §3.4 shows
+that overlap cannot hide reachable support within the stated bounds.
 
-### 3.2 Classification (`WheelContact.classify`, pure)
-Let $c = \hat n \cdot \hat u$ (non-finite $\Rightarrow$ `Airborne`).
-1. No candidate, or $h > L$ $\Rightarrow$ **Airborne**: no load.
-2. $c < C_{MIN}$, or $h < -\delta$ $\Rightarrow$ **Blocked**: the surface is a wall, or lies above
-   the wheel's reachable envelope. No load. Chassis collision (`#CollisionHull`) handles it.
-3. Otherwise **Supported**, with support weight
-   $$w(c) = \operatorname{clamp}\left(\frac{c - C_{MIN}}{C_{FULL} - C_{MIN}},\, 0,\, 1\right)$$
-   $w$ is a continuity guard, not a physical law. Without it, load would jump between full and
-   zero when an edge contact crosses $C_{MIN}$. For an edge contact at horizontal offset $s$,
-   $c = \sqrt{r^2 - s^2}/r$, so $w = 1$ for $s \le 0.866\,r$ ($0.294$ m for $r = 0.34$).
+### 3.3 Weights, states and continuous load (`WheelContact`, pure)
+Constants: $C_{MIN} = 0.25$, $C_{FULL} = 0.50$, $\delta = 0.15$ m and $\delta_f = 0.05$ m.
 
-**Query order (`WheelContactQuery.query`, per corner per fixed step):**
-1. Run `Spherecast(o, r, -û·(m+L))`. If it returns a candidate classified **Supported** with
-   $w = 1$, use it. This is the hot path, and its cost is the same as today.
-2. Otherwise compute `overlapAtOrigin`: `GetPartBoundsInRadius(o, r, overlapParams)`, with the
-   same filter as the `RaycastParams`, returns at least one part. This is only diagnostic and
-   ray-guard input. Bounding boxes can over-report, never under-report.
-3. Cast the 3 profile rays. Drop a ray whose origin lies inside the oriented box of any part from
-   step 2. The test uses `part.CFrame:PointToObjectSpace` against `Size/2` for `Block` parts and
-   always drops for other shapes, which is conservative. This keeps a ray started inside a solid
-   from passing through it and reporting the floor below as support.
-4. Of all **Supported** candidates (sphere and remaining rays), take the smallest $d$, which is
-   the first contact of the wheel profile. If none exists, report **Blocked** if any candidate
-   was Blocked, else **Airborne**.
+$$w_c(c) = \operatorname{clamp}\!\left(\frac{c - C_{MIN}}{C_{FULL}-C_{MIN}}, 0, 1\right), \qquad
+w_e(h) = \operatorname{clamp}\!\left(\frac{h + \delta}{\delta_f}, 0, 1\right), \qquad
+w_j = w_c(c_j)\,w_e(h_j)$$
 
-`syncInitial`, `step` and `updateVisualWheels` all use this query, so visual travel matches the
-physics.
+- **Supported** iff $w_j > 0$ and $h_j \le L$. One boundary is shared with the solver guard:
+  at $c = 0.25$, $w = 0$, so the candidate is not Supported, which matches the existing
+  `<= MIN_SURFACE_NORMAL_DOT_UP` test.
+- **Blocked** iff $h_j \le L$ and $w_j = 0$: a wall, a grazing contact, or a surface 0.15 m or
+  more above the mount.
+- The corner state is Supported if any candidate is Supported, else Blocked if any is Blocked,
+  else Airborne.
+- `w_e` replaces rev. 1's hard 0.15 m cut. Load fades to zero over 0.10–0.15 m of over-travel
+  instead of jumping off at full bump.
 
-### 3.3 Force (`SuspensionRuntime.step`)
-The spring, bump-stop and damper scalar $F_s$ and the compression velocity
-$v_c = -\mathbf v(\mathbf p_m)\cdot\hat u$ stay as in `shapecast-suspension.md` §3.2 and
-`collision-stability-auditor.md` §3.2. In `Suspension.solveCornerInto`, the multiplier
-`normalScale = surfaceNormalDotUp` is replaced by $w$:
-$$F_z = \min\!\big(\max(0, F_{spring} + F_{bump} + F_{damper})\cdot w,\; F_{max}\big)$$
-$\Rightarrow$ `normalForceN`. After ARB transfer, the world force on `susForce` is
-$$\mathbf F_{sus} = \hat u \, F_z \cdot \text{FORCE\_N\_TO\_ROBLOX}$$
+**Load.** $F(h)$ is the baseline solver output of §3.1 at travel $h$, with the same $v_c$ and
+$\Delta t$ for every candidate:
+$$F_z = \max_{j\ \in\ \text{Supported}} \min\big(w_j\,F(h_j),\ F_{max}\big), \qquad W = w_{j^*}\ \text{for the maximising } j^*$$
 
-Consequence: with a level chassis, $\mathbf F_{sus}\cdot\hat f = 0$ exactly at both edges. The
-issue's 3.8 kN longitudinal component becomes 0. On a slope the chassis is tilted, so
-$\hat u \approx \hat n_{slope}$ and uphill/downhill behaviour still comes from gravity and the
-tire (Ramp15/Ramp30 unchanged).
+**Continuity, at zero relative velocity.** Each term is continuous in pose:
+- $w_j \to 0$ at $C_{MIN}$ and at $h = -\delta$.
+- $F(h) \to 0$ as $h \to L$.
 
-Accepted trade-off: wheels give no horizontal obstacle resistance; that is the enveloping model,
-out of scope. Tall obstacles are stopped by `#CollisionHull` (`Blocked` corners carry no load).
-The tire keeps its own frame rule (`CornerTractionStep:123`) and gets load $F_z$.
+A max of continuous terms is continuous. So the load is continuous when a candidate appears or
+disappears, and when two surfaces compete. Worked case: an $r = 0.34$ wheel on the floor beside
+a 0.20 m step.
+- Both surfaces have equal $d$ at horizontal offset $s^* = \sqrt{0.34^2 - 0.14^2} = 0.310$ m.
+  There, $c_{edge} = 0.14/0.34 = 0.412$ and $w_{edge} = 0.647$.
+- With the old "first supported hit" rule, the load fell from $F$ to $0.647F$ at $s^*$.
+- Now $F_z = \max(1\cdot F, 0.647F) = F$ at $s^*$. On the edge side,
+  $F_z = \max(0.647\,F(h_{edge}), F(h_{floor}))$. Both terms are continuous and equal at $s^*$.
 
-### 3.4 Work ledger (diagnosis, `packages/core/src/Client/ContactWorkLedger.luau`)
-Each fixed step $\Delta t$, accumulate with $P = \mathbf F\cdot\mathbf v$ at each force's
-application point:
-- $W_{sus} = \sum \Delta t\,\sum_{corners} \mathbf F_{sus}\cdot\mathbf v(\mathbf p_{att})$, plus
-  its longitudinal part $W_{sus,long}$ (force and velocity projected on the horizontal travel
-  direction).
-- $W_{tire}$ (tire `VectorForce`) and $W_{aero}$, computed the same way.
-- $\int \max(0, T_{drive})\,dt$ over the driven corners (propulsion actually applied).
-- Mechanical energy $E = \tfrac12 M |\mathbf v_{com}|^2 + M g\, y_{com}$ from `AssemblyMass`
-  (kg via `Units`), `AssemblyLinearVelocity` and `AssemblyCenterOfMass`.
-- Collision residual $W_{coll} = \Delta E - (W_{sus} + W_{tire} + W_{aero})$. By the work–energy
-  theorem, this includes hull/obstacle contact and the error of sampling continuous forces at the
-  fixed step.
+The step onset of $F_{damper}$ when contact begins with a closing velocity is unchanged
+baseline behaviour (energy-capped, §3.1).
 
-The ledger is exposed through the DriveBench bridge with per-corner contact-state counts keyed by
-the hit `Instance.Name`. Disabled outside DriveBench, it costs nothing.
+**Derived outputs:**
+- `compressionMeters` / `wheelTravelMeters` come from the first contact: the minimum $h$ among
+  Supported candidates. Visuals and camber already smooth these values.
+- Tire load: $F_{tire} = \max(F_z,\ 0.35\,W\,F_{spring}(h_{j^*}))$. This replaces the
+  unweighted `0.35·springForceN` floor, so tire load reaches 0 together with $W$.
+  `CornerTractionStep` treats the corner as grounded iff the state is Supported and
+  $F_{tire} > 0$.
+- ARB: the baseline force is clamped to $\pm$ the donor load as today, then multiplied by
+  $\min(W_L, W_R)$. A corner with $W = 0$ therefore neither gives nor receives ARB load.
+
+**Force vector.** `WheelContact.forceVector(ux, uy, uz, Fz)` returns $\hat u\,F_z$ in N. The
+runtime converts it once, `susForce.Force = forceVector(...) * Units.FORCE_N_TO_ROBLOX`, and the
+Lune harness uses the same function. The hit normal never enters the force. With a level
+chassis, $\mathbf F_{sus}\cdot\hat f = 0$ exactly at both edges, where the issue measured
+≈ 0.47·|F|. On a slope the chassis tilts, so $\hat u \approx \hat n_{slope}$, and uphill and
+downhill motion still come from gravity plus the tire. The accepted trade-off is no horizontal
+obstacle resistance from the wheels (enveloping is out of scope). The chassis collision hull
+stops tall obstacles.
+
+### 3.4 Query order, overlap flag and supported geometry (`WheelContactQuery`)
+Per corner, each time the runtime steps (§3.5):
+1. Run the sphere. If it is Supported with $w = 1$, use it, set `overlap = Unchecked`, and stop.
+   This early exit is exact. Without overlap, the sphere is the first contact of the whole
+   profile, so a centre-ray hit has $h_{ray} \ge h_{sphere}$, and $F$ is monotone in $h$ for
+   equal $v_c$. With overlap, the skipped part cannot hold reachable support (proof below).
+2. Otherwise, `GetPartBoundsInRadius(o, r, overlapParams)` sets `overlap = None` (empty) or
+   `Possible` (non-empty; bounding boxes can over-report). The exact `Observed` value exists only
+   in DriveBench probes, which call `GetPartsInPart` with an anchored, non-colliding `Ball` probe
+   part of diameter $2r$ at $\mathbf o$, excluded from its own filter.
+3. Cast the centre ray unless its origin $\mathbf o$ lies inside a returned part. The inside test
+   depends on the part:
+   - `Block` parts: test the oriented box (`CFrame:PointToObjectSpace` against `Size/2`).
+   - Any other shape, `Terrain` or an unknown class: treat as inside, which is conservative and
+     skips the ray.
+4. Combine the candidates as in §3.3.
+
+**OverlapParams** (built once per vehicle, mirroring the corner `RaycastParams`):
+- `ExcludeInstances = {vehicle model}`.
+- `CollisionGroup` equal to the raycast's group (`Default` today).
+- `RespectCanCollide = true`.
+- `MaxParts = 0` (no limit).
+- `Tolerance = 0`.
+
+**Supported geometry:**
+- Convex `BasePart`s are fully covered.
+- `Terrain`, unions and meshes are covered by Spherecast hits only. Their overlap can only be
+  `Possible`, and the centre ray is skipped (conservative: possible false Airborne, never false
+  support).
+
+**Proof: overlap never hides reachable support on the overlapped convex part.**
+- Suppose part $A$ intersects the origin sphere at a point $P$, so
+  $(\mathbf P-\mathbf o)\cdot\hat u \ge -r$.
+- Reachable support on $A$ means a hit point $Q$ on a face of $A$ with normal $\hat n$ and
+  $h > -\delta$. Seen from the centre, $Q$ lies at least $m - \delta + r$ below $\mathbf o$, and
+  its lateral offset from $P$ is at most $r$.
+- Write $\mathbf P - \mathbf Q = a\hat u + b\hat t$, with $a \ge m - \delta = 0.40$ m and
+  $|b| \le r$.
+- Let $\alpha = \angle(\hat n, \hat u)$. Convexity requires
+  $(\mathbf P - \mathbf Q)\cdot\hat n \le 0$, but
+  $(\mathbf P - \mathbf Q)\cdot\hat n \ge a\cos\alpha - |b|\sin\alpha > 0$ whenever
+  $\tan\alpha < a/|b|$, that is, $\alpha < \arctan(0.40/0.34) = 49.6°$.
+- So for $c = \cos\alpha > 0.648$, overlap with a convex part excludes reachable support on that
+  part. Support on other parts is still found, because Spherecast skips only the overlapping
+  part.
+- Faces with $0.25 < c \le 0.648$ (steeper than 49.6°) are a documented limitation. Those
+  corners report `Possible` overlap and stay Airborne, as in the baseline.
+
+The `syncInitial`, `step` and `updateVisualWheels` paths all use this query.
+
+### 3.5 Runtime cadence (unchanged, now specified)
+- `SuspensionRuntime.step` runs once per `RunService.PreSimulation`. On the client it runs for the
+  driven car (`DriveSession`); on the server it runs for unoccupied cars (`Server/init`).
+- It uses $\Delta t = \operatorname{clamp}(dtSim, 1/240, 1/20)$.
+- It reads the pre-frame pose and velocity, and writes every `VectorForce`. Roblox then runs
+  `deltaTimeSim · 240` Fixed-mode worldsteps (about 1, 4 or 12 at 240, 60 or 20 FPS) with those
+  forces held.
+- Frames with $dtSim > 1/20$ simulate longer than $\Delta t$ (physics throttling aside).
+
+This spec does not change the cadence. Frame-rate independence of the new behaviour is therefore
+not claimed from geometry. It must be measured (§5.4).
+
+### 3.6 Work ledger (diagnosis, `packages/core/src/Client/ContactWorkLedger.luau`)
+All forces are SI (N) **before** conversion to Roblox units. Velocities are in m/s and heights in
+m. Each runtime step $\Delta t$ uses the frame-start COM velocity $\mathbf v_{com}$
+(`AssemblyLinearVelocity` at `AssemblyCenterOfMass`) and $\hat\ell$, the horizontal lane
+direction.
+- $W_{ch} \mathrel{+}= \Delta t\,\sum \mathbf F_{ch}\cdot\mathbf v_{com}$ and
+  $W_{ch,long} \mathrel{+}= \Delta t\,(\sum\mathbf F_{ch}\cdot\hat\ell)(\mathbf v_{com}\cdot\hat\ell)$,
+  for each channel $ch \in \{sus, tire, aero\}$. This is a translational balance, because
+  rotational work is excluded by construction (§2, Newton at the COM).
+- $K_{long} = \tfrac12 M(\mathbf v_{com}\cdot\hat\ell)^2$, and
+  $E_{trans} = \tfrac12 M|\mathbf v_{com}|^2 + M g\,y_{com}$, where $M$ is `AssemblyMass`
+  converted through `Units` to kg.
+- Collision and integration residuals:
+  - $W_{coll,long} = \Delta K_{long} - \sum_{ch} W_{ch,long}$. Gravity has no horizontal part on
+    a level lane.
+  - $W_{coll} = \Delta E_{trans} - \sum_{ch} W_{ch}$. This also absorbs the error of holding
+    forces over a frame.
+- Propulsion: the torque impulse $\int\max(0, T_{drive})\,dt$ in N·m·s (diagnostic), and the
+  drive energy $\int T_{drive}\,\omega_{wheel}\,dt$ in J (§10.8), summed over the driven corners.
+- The ledger is exposed through the DriveBench bridge together with per-corner state counts keyed
+  by the hit `Instance.Name`. It is off outside DriveBench.
 
 ## 4. Expected Behavior & Edge Cases
-- **0 km/h / rest on an edge:** a car parked with its front wheel centres 0.16 m past the trailing
-  edge of a 0.20 m plateau gets no longitudinal suspension force. It stays put, held by
-  `stepParkedDamping` / tire rest damping like on flat ground. Baseline: creeps forward.
-- **Leading edge / climb:** the corner is Supported on the edge with $w = 1$ for $s \le 0.866r$.
-  Load rises continuously as the edge enters the profile, and there is no Airborne gap between the
-  sphere and ray candidates.
-- **Initial overlap:** never silently Airborne. `overlapAtOrigin = true` is reported, and support
-  comes from the ray profile when it exists within reach. Issue fixture: 1.18 m block, origin
-  1.37 m above the floor, 0.16 m beyond the face. The floor is out of reach, because the deepest
-  profile contact is $m + L + r = 1.31$ m below $\mathbf o$, against 1.37 m. The expected result
-  is therefore **Airborne + overlap**, with zero load, which is correct. The block top is above
-  the envelope, so it is never support.
-- **Walls / steep faces:** grazing contacts ($c < 0.25$) and surfaces more than 0.15 m above the
-  mount are Blocked, never drivable.
-- **Genuinely airborne** (drop, jump): no candidate within $m + L$ $\Rightarrow$ Airborne, zero
-  load. `SuspensionDrop` and `HighDropNoPenetration` are unchanged.
-- **Slopes:** Ramp15 / Ramp30 give $c \approx 1$, so $w = 1$, and the force is along the tilted
-  $\hat u$. `SuspensionSlope` must not change beyond noise.
-- **Multi-FPS (20 / 60 / 240):** classification and $w$ depend only on geometry at the fixed step.
-  The damper energy cap is unchanged. Contact transitions add no $\Delta t$ term.
-- **Invalid config:** $r \le 0$ falls back to the existing radius default
-  (`SuspensionCornerInit:169`). $L \le 0$ is handled by the existing ground guard. NaN normals or
-  distances give Airborne, never NaN force.
-- **Performance:** the hot path is still one `Spherecast` per corner. The fallback (1 overlap
-  query + 3 rays) runs only on misses. `ProfilerSanity` budgets are unchanged.
+- **Rest on an edge (0 km/h):** a car with its front wheel centres 0.16 m past the trailing edge
+  of a 0.20 m plateau gets no longitudinal suspension force and stays put, like on flat ground.
+  The baseline creeps.
+- **Leading or trailing edge:** the load is continuous through every handoff (floor → edge →
+  plateau top). With $c \ge 0.50$ the corner gets full load; with $c = 0.47$ it gets 0.88× (the
+  old rule gave 0.47×).
+- **Initial overlap:**
+  - In the issue's 1.18 m fixture (§5.2 B), the result is Airborne with zero load: the floor is
+    beyond the $m + L + r = 1.31$ m reach, and the block top is above the envelope.
+  - When an overlapping obstacle sits beside a reachable floor (§5.2 E), the floor is still found.
+- **Walls / steep faces:** grazing contacts and surfaces above the envelope are Blocked and carry
+  no load.
+- **Genuinely airborne:** no candidate within reach gives zero load. `SuspensionDrop` and
+  `HighDropNoPenetration` are unchanged.
+- **Slopes:** Ramp15 and Ramp30 give $c \approx 1$, so the corner is fully supported along the
+  tilted $\hat u$.
+- **Multi-FPS:** the cadence follows §3.5, and invariance is measured (§5.4).
+- **Invalid config:** if $r \le 0$, the existing radius default applies (`SuspensionCornerInit:169`).
+  $L \le 0$ is caught by the existing guard. A NaN distance or normal makes that candidate absent.
+- **Performance:** the hot path is still one `Spherecast` per corner. The fallback (one bounds
+  query and one ray) runs only when the hot path does not resolve. `ProfilerSanity` budgets are
+  unchanged.
 
 ## 5. Verification Plan
-Every new regression first runs on the baseline (`main` at `0c28fe7`). The PR reports the
-before/after values. Expected baseline failures are marked *(baseline: fail)*.
+Every regression runs first on the baseline (`main` at `0c28fe7`), and the PR reports before and
+after values. *(baseline: fail)* marks the expected failures. Fixtures without that mark are
+guards.
 
 ### 5.1 Lune (`.\scripts\check.ps1`)
-- `WheelContactTests.luau`: $w(0.25) = 0$, $w(0.5) = w(1) = 1$, monotonic. Profile distance
-  equals $d_i - \sqrt{r^2 - x_i^2}$. Classification boundaries: $h = L + 10^{-6}$ is Airborne,
-  $h = -0.149$ is Supported, $h = -0.151$ is Blocked, $c = 0.249$ is Blocked. NaN input is
-  Airborne.
-- `solveCornerInto` with $c = 0.47$ and $w = 1$ gives the full static load. The old rule gave
-  $0.47\times$.
-- Property test `StepTraversalEnergy` (extends `PropertyVehicle` with a per-corner ground height
-  from the analytic circle-vs-step profile): coasting with no drive torque at 3 / 6 / 12 km/h over
-  0.10 / 0.20 / 0.30 m plateaus at 20 / 60 / 240 FPS. Horizontal KE never exceeds entry by more
-  than 0.1 %. Mechanical + spring energy does not increase over the traversal (tolerance 0.5 % of
-  entry). Per-corner load has no Airborne gap while the profile is within reach.
+- **`WheelContactTests`:**
+  - $w_c$ at $c$ = 0.249 / 0.250 / 0.251 / 0.47 / 0.50 / 1 gives 0 / 0 / 0.004 / 0.88 / 1 / 1. The
+    state is Blocked at 0.249 and 0.250, and Supported at 0.251.
+  - $w_e$ at $h$ = −0.151 / −0.150 / −0.125 / −0.100 gives 0 / 0 / 0.5 / 1.
+  - Load at $c = 0.47$ equals 0.88× the static load; at $c \ge 0.50$ it equals 1×.
+  - Tire load and ARB transfer at $W$ = 0 / 0.004 / 1 come out as 0, small and baseline.
+- **`WheelContactContinuity`:**
+  - Drive the actual `WheelContact.combine` with analytic candidates (sphere first contact plus
+    centre ray) for an $r = 0.34$ wheel crossing a 0.20 m step.
+  - Sweep $s \in [0.25, 0.37]$ in 0.001 m steps on both sides of $s^* = 0.310$.
+  - Between adjacent samples, $|\Delta F_z| \le 0.02\,m_c g$, and at $s^*$ the load equals the
+    floor load.
+- **`StepTraversal` (pitch-plane harness):**
+  - The harness is a 2-axle rigid body with longitudinal, heave and pitch DOF and free-rolling
+    tires with zero drive.
+  - Candidates come from analytic circle-vs-step geometry, are combined by `WheelContact.combine`,
+    and are applied as the vector from `WheelContact.forceVector`, so both the selection and the
+    force direction are exercised.
+  - Runs cover 3 / 6 / 12 km/h over 0.10 / 0.20 / 0.30 m plateaus, at fixed steps of 1/20, 1/60
+    and 1/240 s.
+  - Asserts:
+    - (a) $K_{long}$ never exceeds entry by more than 0.1 %, and $W_{sus,long} = 0$ (≤ 10⁻⁶ J).
+    - (b) The energy balance includes the profile work. The moving contact does work
+      $W_{prof} = \sum_j\int F_{z,j}\,\dot y_{g,j}\,dt$, where $\dot y_{g,j}$ is the rate of
+      change of contact height under corner $j$. The assertion is
+      $\Delta(E_{mech} + U_{spring}) \le W_{prof} + 0.5\%\,E_{entry}$, because the dampers only
+      dissipate.
+    - (c) Negative control: rerun with the force along the analytic edge normal. Assertion (a)
+      must then fail, which proves the test is sensitive.
 
-### 5.2 DriveBench probes (static, deterministic)
-`ContactEdgeProbe`: a one-corner `SuspensionState` on an anchored probe part, built through
-`SuspensionCornerInit`. It calls `SuspensionRuntime.step` once per pose, like the issue probe.
-- **A, edges:** 0.20 m step, centre ±0.16 m outside each edge. $|\mathbf F\cdot\hat f| \le
-  0.01\,|\mathbf F|$ and $\mathbf F\cdot\hat u > 0$ *(baseline: fail, ≈0.47)*.
-- **B, overlap, out of reach:** the issue's 1.18 m fixture gives `overlapAtOrigin`, Airborne and
-  $F = 0$. It is never Supported on the block.
-- **B′, overlap, in reach:** the same block with the origin 1.20 m above the floor gives
-  Supported on the floor, through the ray profile, and $F > 0$.
-- **C, wall:** a vertical face grazing the sphere, with no floor in reach, gives Blocked and
-  $F = 0$.
-- **D, transitions:** sweep the centre from −0.50 to +0.50 m in 0.01 m steps around each edge of
-  the 0.20 m step. No longitudinal force anywhere. While the profile is in reach the corner is
-  Supported. Between adjacent samples, $|\Delta F_z| \le 0.15\,m_c g$ outside the bump-stop zone.
+### 5.2 DriveBench probe `ContactEdgeProbe` (static, deterministic)
+Setup:
+- A one-corner `SuspensionState` on an anchored probe part, built through `SuspensionCornerInit`
+  with the default tune ($r = 0.34$, $L = 0.42$, $m = 0.55$).
+- The chassis is level and yaw-aligned with the fixture. `SuspensionRuntime.step` (real query
+  order) is called once per pose.
+- The probe track has its own floor: a 20 × 0.4 × 20 m `Block` with its top at $y = 0$.
+- Origin height $y_o$ is above the floor. Static ride height is $y_o \approx 1.207$ m
+  ($r + L - g/\omega_n^2 + m$).
 
-### 5.3 DriveBench maneuvers (new, added to `scripts/drivebench.ps1` defaults and `MANEUVER_RUNNERS`)
-New `ObstacleLane` in `TestTrackBuilder`: separate lanes holding a 0.20 m × 3.0 m plateau, a
-0.30 m × 3.0 m plateau and a 1.18 m wall, with a flat control lane of equal length. Approach
-uses a closed-loop throttle to the target speed. The throttle is released 3.0 m before the first
-edge, and entry speed is measured at the front-axle edge crossing (must be within ±1 km/h).
-`ObstacleEdgeRest` and `ContactEdgeProbe` need no approach. Every coast window asserts
-$\int \max(0,T_{drive})\,dt \le 1$ N·m·s. If the powertrain creeps at zero throttle, the
-scenario selects neutral and documents it.
-
-| Scenario | Setup | Pass |
+| Fixture | Geometry (all `Block`, anchored, `CanCollide = true`) | Pass |
 |---|---|---|
-| `FlatCoastControl` | flat lane, 6 km/h and 10 km/h, coast 8 m | reference exit speed $v_{ctl}(x)$ |
-| `ObstacleStepCoastLowSpeed` | 0.20 m plateau, 6 km/h | interaction: ≥ 1 front and ≥ 1 rear corner Supported on the plateau ≥ 0.1 s; $v_{exit} \le v_{ctl} + 0.5$ km/h at matched distance; peak horizontal speed ≤ entry + 0.5 km/h; $W_{sus,long} \le 50$ J *(baseline: fail)* |
-| `ObstacleTallStepCoast` | 0.30 m plateau, 10 km/h | the same, or a stop against the plateau with Blocked contacts; no corner Airborne while the profile is in reach |
-| `ObstacleWallCoast` | 1.18 m wall, 5 km/h | 0 Supported steps on the wall; height gain ≤ 0.10 m; stops (< 0.5 km/h) without tunnelling; speed never > entry + 0.3 km/h; $W_{sus,long} \le 50$ J |
-| `ObstacleEdgeRest` | front wheel centres 0.16 m past the 0.20 m trailing edge, zero input, 3 s | drift ≤ 0.05 m, peak speed ≤ 0.5 km/h *(baseline: fail expected)* |
+| **A, edges** | step 0.20 m high, 3.0 m long, 4.0 m wide; $y_o$ = 1.207 + 0.20; centre 0.16 m outside each edge, over the low floor | $\lvert\mathbf F\cdot\hat f\rvert \le 0.01\lvert\mathbf F\rvert$; $\mathbf F\cdot\hat u = F_z$ of the edge candidate with $w = 1$ *(baseline: fail, 0.47 ratio)* |
+| **B, issue overlap** | block 1.18 m high, 3.0 m long, 4.0 m wide; face perpendicular to $\hat f$; centre 0.16 m outside the face; $y_o = 1.37$ | sphere skips the block; overlap `Possible` (`Observed` exact); centre ray misses (1.31 m reach < 1.37 m); **Airborne**, $F = 0$; never Supported on the block. Same as baseline (guard) |
+| **B′, centre-ray recovery** | as B, with $y_o = 1.20$ | centre ray hits the floor at $h = 0.31$ m; Supported, $F > 0$. Same as baseline (guard for the ray path and its inside test) |
+| **C, wall graze** | block 1.18 m; centre 0.33 m from the face; $y_o$ = 1.18 + 0.30; floor out of reach | sphere grazes the top edge with $c < 0.25$ → **Blocked**, $F = 0$ |
+| **D, transitions** | fixture A geometry; sweep the centre from −0.50 to +0.50 m around each edge in 0.01 m steps, plus 0.300 / 0.305 / 0.310 / 0.315 / 0.320 m on both sides of $s^*$ at both edges | no longitudinal force; Supported wherever a surface is in reach; $\lvert\Delta F_z\rvert \le 0.05\,m_c g$ between adjacent samples outside the bump-stop zone *(baseline: fail, $c$-scaled drop at $s^*$)* |
+| **E, overlap + separate floor** | block 1.18 m high, 3.0 m long, 0.5 m wide, inner face parallel to $\hat f$ at 0.20 m lateral from the wheel plane; $y_o = 1.207$ | sphere skips the block and hits the floor; Supported with $w = 1$; runtime overlap `Unchecked`, probe exact check `Observed`; $F_z$ within 1 % of the flat-floor value |
 
-All five also keep the auditor invariants (no NaN, `maxGroundPenetrationM <= 0.18`,
-`maxVerticalVelMs <= 4.5`, `minUpY > 0.90`). Each result string prints entry/exit speed,
-$W_{sus}$, $W_{sus,long}$, $W_{tire}$, $W_{coll}$, drive-torque integral and contact-state counts,
-so that suspension, tire, propulsion and collision effects stay separate.
+### 5.3 DriveBench maneuvers (added to the `scripts/drivebench.ps1` defaults and `MANEUVER_RUNNERS`)
+`TestTrackBuilder` gains an `ObstacleLane` with four separate lanes:
+- a 0.20 m × 3.0 m × 4.0 m plateau;
+- a 0.30 m × 3.0 m × 4.0 m plateau;
+- a 1.18 m × 1.0 m × 6.0 m wall;
+- a flat control lane, with a virtual face at the same lane distance.
 
-**Must stay green, thresholds unchanged:** `SuspensionBumps`, `SuspensionSlope`,
+Gates are measured along the lane axis $\hat\ell$ from the obstacle's first face to the
+front-axle midpoint:
+- **Release gate R**, at −4.0 m. A closed-loop throttle (P on speed) holds the target until R,
+  then sets throttle to 0. If the powertrain creeps at zero throttle, it also selects neutral and
+  documents this.
+- **Entry gate G**, at −2.0 m. Entry speed $v_G$ is measured here and must be within ±1 km/h of
+  the target.
+- The flat control uses the same virtual R and G. "Matched distance" means equal distance
+  travelled past G.
+
+Interaction is verified separately from the gates. A scenario counts as interacting when either
+of these holds:
+- (i) a corner is Supported or Blocked on the named obstacle `Instance` for at least 3 runtime
+  steps; or
+- (ii) the gap between the `#CollisionHull` oriented box and the obstacle face reaches 0.05 m or
+  less (geometric test each `Heartbeat`).
+
+| Scenario | Target $v_G$ | Pass (all also require interaction) |
+|---|---|---|
+| `FlatCoastControl` | 6 and 10 km/h | records the reference $v_{ctl}(x)$ |
+| `ObstacleStepCoastLowSpeed` | 6 km/h, 0.20 m | $v(x) \le v_{ctl}(x) + 0.5$ km/h at matched distance until 2 m past the last face; peak horizontal speed ≤ $v_G$ + 0.5 km/h; $W_{sus,long} \le 50$ J *(baseline: fail)* |
+| `ObstacleTallStepCoast` | 10 km/h, 0.30 m | same bounds while moving; a stop against the step is allowed; no Airborne corner while a surface is in reach (in reach = §5.2 rule, using the probe query) |
+| `ObstacleWallCoast` | 5 km/h, 1.18 m | 0 Supported steps on the wall; height gain ≤ 0.10 m; stops (< 0.5 km/h) with no tunnelling; speed never exceeds $v_G$ + 0.3 km/h; $W_{sus,long} \le 50$ J |
+| `ObstacleEdgeRest` | parked, front wheel centres 0.16 m past the 0.20 m trailing edge; zero input for 3 s | drift ≤ 0.05 m; peak speed ≤ 0.5 km/h *(baseline: fail expected)* |
+
+- Every coast window must stay at or below 1 N·m·s of positive drive-torque impulse.
+- All maneuvers keep the auditor invariants: no NaN, `maxGroundPenetrationM <= 0.18`,
+  `maxVerticalVelMs <= 4.5`, `minUpY > 0.90`.
+- Result strings print $v_G$, exit speed, $W_{sus}$, $W_{sus,long}$, $W_{tire}$, $W_{coll}$,
+  $W_{coll,long}$, drive impulse and energy, and state counts.
+
+### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, in the default run)
+The scenario runs `ObstacleStepCoastLowSpeed` three times, at client frame rates of 20, 60 and
+240 FPS.
+- The frame rate is the median of $1/dtSim$ in the client `PreSimulation` and must be within
+  ±10 % of the target.
+- 20 FPS is produced by a DriveBench-only client `RunService.PreRender` busy-wait to a 50 ms
+  frame.
+- 240 FPS needs a host whose Studio frame cap is 240 or higher. The PR records how the harness
+  sets it.
+- Not reaching the target rate is a **failure**, not a skip.
+
+Each run is compared with the 240 FPS run:
+- exit speed at matched distance: ≤ 0.5 km/h difference;
+- peak front-corner $F_z$ on the plateau: within ±10 %;
+- the front-axle distance of each Supported-on-plateau onset and loss: within ±0.05 m;
+- time Supported on the plateau: within ±10 %;
+- $W_{sus,long} \le 50$ J in each run.
+
+**Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,
 `ObstacleCoastNoBoost`, `WheelJitterCheck`, `RestStability`, `ProfilerSanity`, and the rest of the
 default suite.
 
-### 5.4 Docs updated by the implementation PR
+### 5.5 Docs updated by the implementation PR
 - This spec: set `Status: Verified`.
-- `shapecast-suspension.md` §3.3 and `collision-stability-auditor.md` §1: point to this spec for
-  force direction and thresholds.
-- Learning-0001: note the 0.5.3 regression of root cause 4 and the overlap gap.
-- ADR-0002: add an amendment note covering `VectorForce` actuators since 0.5.3, force along the
-  strut axis, and explicit contact classes. There is no new ADR: this restores ADR-0002's model
-  and does not replace it.
+- `shapecast-suspension.md` §3.2–3.3 and `collision-stability-auditor.md` §1/§3.2: point to §3.1
+  and §3.3 here.
+- Learning-0001: note the 0.5.3 regression of root cause 4.
+- ADR-0002: add an amendment note covering `VectorForce` since 0.5.3, the strut-axis force and
+  the explicit contact classes. No new ADR is needed, because this restores ADR-0002's model.
 - Report the full `.\scripts\check.ps1` and `.\scripts\drivebench.ps1` results in the PR.
