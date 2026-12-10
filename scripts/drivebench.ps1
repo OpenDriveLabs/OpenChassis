@@ -8,7 +8,7 @@ param(
 		# Static checks (apps/demo-place/src/server/DriveStaticChecks.luau)
 		"BaselineTrackCheck", "BaselineCarHealth",
 		"Phase1CleanCarCheck", "Phase2ShapecastCheck", "Phase3TirePowertrainCheck",
-		"Phase4SimcadeCheck", "Phase5MultiplayerCheck", "Phase6SdkCheck",
+		"Phase4SimcadeCheck", "Phase5MultiplayerCheck", "Phase6SdkCheck", "ContactEdgeProbe",
 		# Maneuvers (apps/demo-place/src/server/DriveBench.luau MANEUVER_RUNNERS)
 		"RestStability", "StraightAcceleration", "StepSteerLeftRight", "BrakeAndReverse",
 		"BrakeAndSteer", "SuspensionDrop", "SuspensionBumps", "SuspensionSlope",

@@ -131,6 +131,73 @@ local function register(Harness: any)
 		Harness.assertEqual(y, 1, "NaN falls back to world up")
 	end)
 
+	Harness.test("WheelContact: a 30 deg tilted chassis gets no support from a wall", function()
+		local cal = Suspension.calibrateCorner(360, TUNE)
+		local reach = MARGIN_M + TUNE.restLengthMeters
+		-- Strut axis tilted 30 deg toward +x: the sweep runs along -u = (0.5, -0.866).
+		local ux, uy = -0.5, math.sqrt(3) / 2
+		local function tiltedCandidates(boxes: { StepGeometry.Box }, ox: number, oy: number)
+			local cands = newCandidates()
+			local count = 0
+			local sphere = StepGeometry.sweepCircle(
+				boxes,
+				ox,
+				oy,
+				-ux,
+				-uy,
+				RADIUS_M,
+				reach,
+				StepGeometry.newHit()
+			)
+			if sphere.hit then
+				count += 1
+				cands[count].hitDistanceMeters = sphere.distance - MARGIN_M
+				cands[count].normalDotUp =
+					WheelContact.supportCosine(sphere.nx * ux + sphere.ny * uy, sphere.ny)
+			end
+			local ray = StepGeometry.castRay(
+				boxes,
+				ox,
+				oy,
+				-ux,
+				-uy,
+				reach + RADIUS_M,
+				StepGeometry.newHit()
+			)
+			if ray.hit then
+				count += 1
+				cands[count].hitDistanceMeters = ray.distance - RADIUS_M - MARGIN_M
+				cands[count].normalDotUp =
+					WheelContact.supportCosine(ray.nx * ux + ray.ny * uy, ray.ny)
+			end
+			return cands, count, sphere
+		end
+		local floor: StepGeometry.Box = { x0 = -100, x1 = 100, y0 = -1, y1 = 0 }
+
+		-- Wall 1.18 m high whose -x face is hit inside the travel: n = (-1, 0), n.u = 0.5.
+		local wallBoxes = { floor, { x0 = 0, x1 = 1, y0 = 0, y1 = 1.18 } :: StepGeometry.Box }
+		local cands, count, sphere = tiltedCandidates(wallBoxes, -0.69, 1.2)
+		Harness.assertTrue(sphere.hit and sphere.nx < -0.99, "sphere hits the vertical face")
+		Harness.assertNear(sphere.nx * ux + sphere.ny * uy, 0.5, 1e-9, "strut cosine alone is 0.5")
+		Harness.assertTrue(cands[1].hitDistanceMeters <= TUNE.restLengthMeters, "within travel")
+		local out = newOutput()
+		local state = ContactSolve.solveCandidatesInto(cal, TUNE, cands, count, 0, 1 / 60, out)
+		Harness.assertEqual(state, WheelContact.BLOCKED, "tilted wall: blocked")
+		Harness.assertEqual(out.normalForceN, 0, "tilted wall: no load")
+		Harness.assertEqual(out.supportWeight, 0, "tilted wall: no support weight")
+
+		-- Same tilt over a 0.25 m step corner whose top is reachable: still supported.
+		local stepBoxes = { floor, { x0 = 0, x1 = 2, y0 = 0, y1 = 0.25 } :: StepGeometry.Box }
+		cands, count, sphere = tiltedCandidates(stepBoxes, -0.38, 1.2)
+		Harness.assertTrue(
+			sphere.hit and sphere.nx < -0.01 and sphere.ny > 0.9,
+			"sphere hits the corner"
+		)
+		state = ContactSolve.solveCandidatesInto(cal, TUNE, cands, count, 0, 1 / 60, out)
+		Harness.assertEqual(state, WheelContact.SUPPORTED, "corner with reachable top: supported")
+		Harness.assertTrue(out.normalForceN > 0, "corner with reachable top carries load")
+	end)
+
 	Harness.test("WheelContact: tire load floor and ARB transfer follow the weight", function()
 		Harness.assertEqual(WheelContact.tireLoadN(0, 0, 5000), 0, "W = 0 gives no tire load")
 		Harness.assertNear(WheelContact.tireLoadN(0, 0.004, 5000), 7, 1e-9, "W = 0.004")
@@ -139,6 +206,28 @@ local function register(Harness: any)
 		Harness.assertEqual(WheelContact.arbScale(0, 1), 0, "unsupported side blocks ARB")
 		Harness.assertNear(WheelContact.arbScale(0.004, 1), 0.004, 1e-12, "small weight")
 		Harness.assertEqual(WheelContact.arbScale(1, 1), 1, "full ARB")
+		-- Saturation: clamp to the donor load first, then scale (1000 N raw, 100 N donor, W 0.2).
+		Harness.assertNear(
+			WheelContact.arbTransferN(1000, 4000, 100, 1, 0.2),
+			20,
+			1e-9,
+			"+ saturated"
+		)
+		Harness.assertNear(
+			WheelContact.arbTransferN(-1000, 100, 4000, 0.2, 1),
+			-20,
+			1e-9,
+			"- saturated"
+		)
+		Harness.assertNear(WheelContact.arbTransferN(50, 4000, 100, 1, 1), 50, 1e-9, "unsaturated")
+		Harness.assertEqual(
+			WheelContact.arbTransferN(1000, 4000, 100, 0, 1),
+			0,
+			"W = 0: no transfer"
+		)
+		Harness.assertEqual(WheelContact.supportCosine(0.5, 0), 0, "vertical face: 0")
+		Harness.assertEqual(WheelContact.supportCosine(0.9, 0.95), 0.9, "min of both")
+		Harness.assertEqual(WheelContact.supportCosine(0 / 0, 1), 0, "NaN: 0")
 	end)
 
 	Harness.test(

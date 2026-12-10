@@ -92,14 +92,16 @@ local function query(
 	if sphereHit.hit then
 		count += 1
 		axle.cands[count].hitDistanceMeters = sphereHit.distance - MARGIN
-		axle.cands[count].normalDotUp = sphereHit.nx * ux + sphereHit.ny * uy
+		axle.cands[count].normalDotUp =
+			WheelContact.supportCosine(sphereHit.nx * ux + sphereHit.ny * uy, sphereHit.ny)
 		axle.normals[count][1], axle.normals[count][2] = sphereHit.nx, sphereHit.ny
 	end
 	StepGeometry.castRay(boxes, ox, oy, -ux, -uy, reach + RADIUS, rayHit)
 	if rayHit.hit then
 		count += 1
 		axle.cands[count].hitDistanceMeters = rayHit.distance - RADIUS - MARGIN
-		axle.cands[count].normalDotUp = rayHit.nx * ux + rayHit.ny * uy
+		axle.cands[count].normalDotUp =
+			WheelContact.supportCosine(rayHit.nx * ux + rayHit.ny * uy, rayHit.ny)
 		axle.normals[count][1], axle.normals[count][2] = rayHit.nx, rayHit.ny
 	end
 	return count

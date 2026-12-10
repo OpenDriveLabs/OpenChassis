@@ -66,7 +66,7 @@ function WheelContactQuery.query(
 		count += 1
 		local cand = contact.candidates[count]
 		cand.hitDistanceMeters = Units.studsToMeters(sphere.Distance) - marginMeters
-		cand.normalDotUp = sphere.Normal:Dot(up)
+		cand.normalDotUp = WheelContact.supportCosine(sphere.Normal:Dot(up), sphere.Normal.Y)
 		contact.results[count] = sphere
 	end
 	local ray = Workspace:Raycast(origin, -up * (castLenStuds + radiusStuds), params)
@@ -74,7 +74,7 @@ function WheelContactQuery.query(
 		count += 1
 		local cand = contact.candidates[count]
 		cand.hitDistanceMeters = Units.studsToMeters(ray.Distance - radiusStuds) - marginMeters
-		cand.normalDotUp = ray.Normal:Dot(up)
+		cand.normalDotUp = WheelContact.supportCosine(ray.Normal:Dot(up), ray.Normal.Y)
 		contact.results[count] = ray
 	end
 	for j = count + 1, 2 do

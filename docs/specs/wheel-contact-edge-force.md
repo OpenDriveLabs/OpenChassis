@@ -1,12 +1,15 @@
 # Spec: Wheel Contact Classification & Support-Face Suspension Force on Obstacle Edges
 
 - **Target Version:** `v0.8.1` (fix, issue #29)
-- **Status:** Verified (rev. 3: implementation, see §0)
+- **Status:** Implemented in PR #30. Rev. 3 is under independent review there; it becomes
+  Verified when that review approves it and the full DriveBench run passes.
 - **Owner:** OpenDriveLabs
 
 ## 0. Revision 3 (implementation findings)
 Rev. 2 was reviewed and approved. While implementing it, the `StepTraversal` harness (§5.1) showed
 that its force direction fails its own assertion (a). Rev. 3 records that and the other changes.
+Rev. 3 changes the model (force direction, classification cosine), so it needs its own independent
+review under AGENTS.md. That review runs on PR #30, and the PR is not merged before it approves.
 
 **Force direction: support face, not strut axis.** §3.3 is replaced as follows.
 - The force acts along the normal of the face that supports the first contact. A short probe
@@ -32,22 +35,62 @@ that its force direction fails its own assertion (a). Rev. 3 records that and th
 | edge normal (baseline) | 0 % (only loses energy) | drifts 2.5 m |
 | support face (rev. 3) | 0 %, $W_{sus,long} \le 0$ in all 27 runs | 0.000 m |
 
+**Classification cosine (rev. 3, review of PR #30).** Rev. 2 classified a candidate with
+$c = \hat n\cdot\hat u$, the strut axis. With the chassis tilted 30° toward a vertical wall, a
+face hit inside the travel then has $c = \sin 30° = 0.5$ and gets full weight, so the wall would
+carry the suspension and give grip.
+- Rev. 3 uses $c = \min(\hat n\cdot\hat u,\ n_y)$ (`WheelContact.supportCosine`), where $n_y$ is
+  the world-up component.
+- A world-vertical face ($n_y = 0$) is therefore Blocked before any load is computed.
+- An edge with a reachable top keeps $n_y > 0$, so it stays Supported. Its centre ray also finds
+  the top face.
+- Lune covers both cases with a 30° tilt in `WheelContactTests`, and so does `ContactEdgeProbe`
+  fixture T.
+
+**ARB order (rev. 3, review of PR #30).** §3.3 is now implemented as written: the raw ARB force is
+clamped to ± the donor load first, then multiplied by $\min(W_L, W_R)$
+(`WheelContact.arbTransferN`). Example: raw 1000 N, donor 100 N and $W = 0.2$ transfer 20 N,
+not 100 N.
+
 **Combination module.** The candidate combination (§3.3) is
 `ContactSolve.solveCandidatesInto` in `packages/physics/src/ContactSolve.luau`. It is not
 `WheelContact.combine`: `WheelContact` cannot require `Suspension` without a cycle, and
 `Suspension.luau` would pass 300 lines.
 
-**Not in this PR (follow-up).** The PR covers the behaviour, and the items below are diagnosis
-and measurement tools. Lune (§5.1) covers the energy and frame-rate assertions with fixed steps.
-- The overlap flag and the `GetPartBoundsInRadius` query (§3.4 step 2). The runtime keeps the
-  sphere plus centre ray, which is the baseline overlap behaviour.
-- `ContactWorkLedger` (§3.6).
-- The `ContactEdgeProbe` static fixtures (§5.2). Fixture D's continuity is covered in Lune by
-  `WheelContactTests` (0.1 mm sweep, bound 0.02 $m_c g$).
-- `ObstacleStepCoastMultiFps` (§5.4). Lune `StepTraversal` runs every case at 20 / 60 / 240 FPS.
-- The interaction evidence (i)/(ii), the matched-distance $v_{ctl}(x)$ comparison and the
-  per-scenario $W_{sus,long}$ in §5.3. The DriveBench lanes assert peak horizontal speed after
-  gate G ≤ $v_G$ + tolerance, the height gain and `minUpY`.
+**`ContactEdgeProbe` (§5.2), as implemented.** It is a DriveBench static check and uses the real
+`WheelContactQuery` + `ContactSolve` on anchored fixtures. Each fixture is reported next to the
+baseline query and force rule.
+
+| Fixture | This PR | Baseline |
+|---|---|---|
+| Flat | Supported, 3517 N | 3517 N |
+| A, lead / trail edge | Supported, 2151 N, horizontal fraction 0.000 | 1898 N, horizontal fraction 0.470 |
+| B, 1.18 m block, no support in reach | Airborne, 0 N | 0 N |
+| E, overlapped block beside a reachable floor | Supported, 3517 N (= flat) | 3517 N |
+| T, 30° tilted chassis against a wall | Blocked, 0 N | 4608 N |
+
+B and E are the initial-overlap cases of issue #29. The sphere skips the overlapped part. B then
+has zero load, and E keeps the floor support.
+
+**DriveBench evidence (§5.3), as implemented.**
+- Interaction is proven in each run:
+  - (i) a corner Supported or Blocked on the named obstacle for ≥ 3 frames, read on the client by
+    `ContactAudit`; or
+  - (ii) the `#CollisionHull` within 0.05 m of the face.
+- Each run also reports the signed lane speed, the corner states and the peak load on the
+  obstacle, and the positive drive-torque impulse (≤ 1 N·m·s).
+- Coasts are compared with `FlatCoastControl`, entered with the same proportional speed hold.
+  Entry speeds still differ by a few tenths of a km/h, and at matched distance that gap grows as
+  the car slows. The comparison therefore shifts the control's kinetic-energy loss to the run's
+  entry speed: $v_{pred}(d)^2 = v_G^2 + v_{ctl}(d)^2 - v_{ctl,G}^2$, with
+  $v(d) \le v_{pred}(d) + 0.5$ km/h (0.3 for the wall).
+
+**Not in this PR (follow-up).** These are diagnosis and measurement tools:
+- the overlap flag and the `GetPartBoundsInRadius` query (§3.4 step 2), with the runtime keeping
+  the baseline sphere-plus-ray overlap behaviour that `ContactEdgeProbe` B/E pins down;
+- `ContactWorkLedger` (§3.6);
+- `ObstacleStepCoastMultiFps` (§5.4), where Lune `StepTraversal` covers 20 / 60 / 240 FPS with
+  fixed steps.
 
 ## 1. Goal & Scope
 This spec fixes the mechanisms behind the rejected v0.8.1 release candidate. In that candidate the

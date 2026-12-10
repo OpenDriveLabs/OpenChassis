@@ -32,21 +32,22 @@ local function applyAxleArb(
 	if left == nil or right == nil or arbStiffnessNm <= 0 then
 		return
 	end
-	if not left.output.grounded or not right.output.grounded then
+	local l, r = left.output, right.output
+	if not l.grounded or not r.grounded then
 		return
 	end
-	local fArb = Suspension.computeArbForceN(
-		left.output.compressionMeters,
-		right.output.compressionMeters,
-		arbStiffnessNm
+	-- Clamp to the donor load first, then scale by the support weight (spec §3.3).
+	local arb = WheelContact.arbTransferN(
+		Suspension.computeArbForceN(l.compressionMeters, r.compressionMeters, arbStiffnessNm),
+		l.normalForceN,
+		r.normalForceN,
+		l.supportWeight,
+		r.supportWeight
 	)
-	fArb *= WheelContact.arbScale(left.output.supportWeight, right.output.supportWeight)
-	local maxTransfer = if fArb >= 0 then right.output.normalForceN else left.output.normalForceN
-	local clampedArb = math.clamp(fArb, -maxTransfer, maxTransfer)
-	left.output.normalForceN = math.max(0, left.output.normalForceN + clampedArb)
-	left.output.normalImpulseNs = left.output.normalForceN * dt
-	right.output.normalForceN = math.max(0, right.output.normalForceN - clampedArb)
-	right.output.normalImpulseNs = right.output.normalForceN * dt
+	l.normalForceN = math.max(0, l.normalForceN + arb)
+	l.normalImpulseNs = l.normalForceN * dt
+	r.normalForceN = math.max(0, r.normalForceN - arb)
+	r.normalImpulseNs = r.normalForceN * dt
 end
 
 function SuspensionRuntime.create(

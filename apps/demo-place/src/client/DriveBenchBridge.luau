@@ -8,6 +8,8 @@ local OpenChassisCore = require(ReplicatedStorage.OpenChassis.Core)
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local Units = Physics.Units
 
+local ContactAudit = require(script.Parent.ContactAudit)
+
 local DriveBenchBridge = {}
 
 type ClientWheelTrack = {
@@ -18,8 +20,16 @@ type ClientWheelTrack = {
 	prevDeltaY: number,
 }
 
-local function startClientWheelAudit(): (
-) -> { maxWheelJitterMm: number, maxGroundPenetrationM: number, samples: number }
+-- `samples` counts render frames; `heartbeats` counts physics frames, so a run whose client never
+-- renders (samples = 0, heartbeats > 0) is told apart from one whose client never ran.
+type WheelAuditResult = {
+	maxWheelJitterMm: number,
+	maxGroundPenetrationM: number,
+	samples: number,
+	heartbeats: number,
+}
+
+local function startClientWheelAudit(): () -> WheelAuditResult
 	local vehicles = Workspace:FindFirstChild("Vehicles")
 	local car = if vehicles ~= nil then vehicles:FindFirstChild("DemoCar") else nil
 	local tracks: { ClientWheelTrack } = {}
@@ -63,6 +73,10 @@ local function startClientWheelAudit(): (
 	local maxJitterMm = 0
 	local maxPenM = 0
 	local bindName = "OpenChassisClientWheelAudit"
+	local heartbeats = 0
+	local heartbeatConn = RunService.Heartbeat:Connect(function()
+		heartbeats += 1
+	end)
 
 	RunService:BindToRenderStep(bindName, Enum.RenderPriority.Last.Value, function()
 		samples += 1
@@ -98,14 +112,16 @@ local function startClientWheelAudit(): (
 		end
 	end)
 
-	return function()
+	return function(): WheelAuditResult
 		pcall(function()
 			RunService:UnbindFromRenderStep(bindName)
 		end)
+		heartbeatConn:Disconnect()
 		return {
 			maxWheelJitterMm = maxJitterMm,
 			maxGroundPenetrationM = maxPenM,
 			samples = samples,
+			heartbeats = heartbeats,
 		}
 	end
 end
@@ -144,12 +160,22 @@ local function attachFolder(folder: Instance)
 		end
 	end
 
-	local activeStopAudit: (() -> { maxWheelJitterMm: number, maxGroundPenetrationM: number, samples: number })? =
-		nil
+	local activeStopAudit: (() -> WheelAuditResult)? = nil
 	local auditFn = folder:WaitForChild("WheelAudit", 5)
+	local stopContact: (() -> ContactAudit.ContactReport)? = nil
 	if auditFn ~= nil and auditFn:IsA("RemoteFunction") then
-		auditFn.OnClientInvoke = function(action: any)
-			if action == "start" then
+		auditFn.OnClientInvoke = function(action: any, arg: any)
+			if action == "contactStart" and typeof(arg) == "string" then
+				if stopContact ~= nil then
+					stopContact()
+				end
+				stopContact = ContactAudit.start(arg)
+				return true
+			elseif action == "contactStop" then
+				local res = if stopContact ~= nil then stopContact() else nil
+				stopContact = nil
+				return res
+			elseif action == "start" then
 				if activeStopAudit ~= nil then
 					activeStopAudit()
 				end
@@ -161,7 +187,12 @@ local function attachFolder(folder: Instance)
 					activeStopAudit = nil
 					return res
 				end
-				return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
+				return {
+					maxWheelJitterMm = 0,
+					maxGroundPenetrationM = 0,
+					samples = 0,
+					heartbeats = 0,
+				}
 			end
 			return nil
 		end

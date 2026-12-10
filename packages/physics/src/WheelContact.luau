@@ -137,4 +137,28 @@ function WheelContact.arbScale(leftWeight: number, rightWeight: number): number
 	return math.clamp(math.min(leftWeight, rightWeight), 0, 1)
 end
 
+-- ARB transfer (N, + moves load from right to left): the raw force is first clamped to the donor
+-- load, then scaled by `arbScale` (spec §3.3), so a weak support never empties the donor.
+function WheelContact.arbTransferN(
+	rawArbN: number,
+	leftLoadN: number,
+	rightLoadN: number,
+	leftWeight: number,
+	rightWeight: number
+): number
+	local donor = if rawArbN >= 0 then rightLoadN else leftLoadN
+	local clamped = math.clamp(rawArbN, -donor, donor)
+	return clamped * WheelContact.arbScale(leftWeight, rightWeight)
+end
+
+-- Cosine used to classify a candidate: the smaller of normal·strut-up and normal·world-up. A face
+-- that is vertical in the world (n_y = 0) can never carry load, even when a tilted chassis makes
+-- normal·strut-up large; an edge with a reachable top keeps n_y > 0 and stays supported.
+function WheelContact.supportCosine(normalDotUp: number, normalWorldY: number): number
+	if normalDotUp ~= normalDotUp or normalWorldY ~= normalWorldY then
+		return 0
+	end
+	return math.min(normalDotUp, normalWorldY)
+end
+
 return table.freeze(WheelContact)

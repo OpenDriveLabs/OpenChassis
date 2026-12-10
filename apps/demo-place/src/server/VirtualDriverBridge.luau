@@ -8,9 +8,24 @@ export type WheelAuditMetrics = {
 	maxWheelJitterMm: number,
 	maxGroundPenetrationM: number,
 	samples: number,
+	heartbeats: number?,
+}
+
+-- Client contact evidence on one named obstacle (client/ContactAudit.luau).
+export type ContactMetrics = {
+	frames: number,
+	supportedSteps: number,
+	blockedSteps: number,
+	airborneSteps: number,
+	peakObstacleLoadN: number,
+	minGroundedLoadN: number,
+	positiveDriveImpulseNms: number,
+	peakDriveTorqueNm: number,
 }
 
 export type DriverBridge = {
+	startContactAudit: (obstacleName: string) -> (),
+	stopContactAudit: () -> ContactMetrics?,
 	setInput: (throttle: number, brake: number, steer: number, pBrake: boolean?) -> (),
 	clearInput: () -> (),
 	resetVehicle: (targetCf: CFrame?) -> (),
@@ -145,6 +160,17 @@ function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string
 				return res :: WheelAuditMetrics
 			end
 			return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
+		end,
+		startContactAudit = function(obstacleName: string)
+			pcall(function()
+				wheelAuditFn:InvokeClient(player, "contactStart", obstacleName)
+			end)
+		end,
+		stopContactAudit = function(): ContactMetrics?
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(player, "contactStop")
+			end)
+			return if ok and typeof(res) == "table" then res :: ContactMetrics else nil
 		end,
 		readTelemetry = function(): any
 			return telemetryFn:InvokeClient(player)
