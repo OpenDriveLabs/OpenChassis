@@ -27,6 +27,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
     steps:
       # Opt in only after validating the installation on a disposable candidate.
       # Without a client ID the existing explicit CI approval requirement remains.
@@ -58,11 +59,16 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
+      RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
     steps:
       - name: Checkout the release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.release-please.outputs.tag_name }}
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+
+      - name: Check artifact verification logic
+        run: python -B scripts/test_release_assets.py
 
       - name: Setup Rokit toolchain
         uses: paradoxum-games/setup-rokit@29e6ee09651a3711e3a287a1037671d7b74db6d0 # v3
@@ -79,8 +85,8 @@ jobs:
       - name: Build OpenChassis-Demo.rbxl
         run: umbilical build apps/demo-place/default.project.json -o OpenChassis-Demo.rbxl
 
-      - name: Attach artifacts to the release
-        run: gh release upload "$env:TAG" OpenChassis.rbxm OpenChassis-TelemetryDashboard.rbxm OpenChassis-Demo.rbxl --clobber
+      - name: Attach missing artifacts and verify all downloaded bytes
+        run: python scripts/release_assets.py --repo "$env:GITHUB_REPOSITORY" --tag "$env:TAG" --sha "$env:RELEASE_SHA" --upload
 
       - name: Close the matching milestone
         shell: pwsh
