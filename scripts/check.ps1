@@ -1,67 +1,85 @@
-$ErrorActionPreference = "Stop"
+# The local and hosted gates deliberately share this entry point.
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+Set-Location (Split-Path -Parent $PSScriptRoot)
+$definitionsRevision = '0de6a18a0259de9596264e925c1bb4e12ad754e8'
+$definitionsHash = 'ca53b8cb9bf82d66690805b5d3bbd8e04d684cef3fe544e1becd061a64ca3ab0'
+$roots = @('packages/physics','packages/core','packages/plugins','apps/demo-place/src','apps/demo-place/tests')
+$completed = [Collections.Generic.List[string]]::new()
 
-Write-Host "==> OpenChassis Quality Gate" -ForegroundColor Cyan
-
-function Invoke-GateStep {
-	param(
-		[string]$Name,
-		[scriptblock]$Action
-	)
-
-	Write-Host "--> $Name" -ForegroundColor Yellow
-	& $Action
-	if ($LASTEXITCODE -ne 0) {
-		Write-Host "FAILED: $Name (exit code $LASTEXITCODE)" -ForegroundColor Red
-		exit $LASTEXITCODE
-	}
-	Write-Host "PASSED: $Name" -ForegroundColor Green
+function Invoke-GateStep([string]$Name, [scriptblock]$Action) {
+    Write-Host "--> $Name"
+    & $Action
+    if ($LASTEXITCODE -ne 0) { throw "$Name failed (exit $LASTEXITCODE)" }
+    $completed.Add($Name)
 }
 
-if (Get-Command stylua -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "StyLua format check" { stylua --check packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests }
-} else {
-	Write-Host "SKIPPED: stylua not found (run 'rokit install')" -ForegroundColor DarkYellow
+function Assert-OutputFile([string]$Path) {
+    if (!(Test-Path -LiteralPath $Path -PathType Leaf) -or (Get-Item -LiteralPath $Path).Length -eq 0) {
+        throw "Missing or empty output $Path"
+    }
 }
 
-if (Get-Command selene -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Selene lint" { selene packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests }
-} else {
-	Write-Host "SKIPPED: selene not found (run 'rokit install')" -ForegroundColor DarkYellow
+function Assert-Toolchain {
+    $manifest = Get-Content -LiteralPath 'rokit.toml' -Raw
+    foreach ($tool in 'stylua','selene','luau-lsp','umbilical','lune') {
+        if (!(Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
+            throw "Missing $tool. Run rokit install."
+        }
+        if ($manifest -notmatch "(?m)^$tool\s*=\s*`"[^@]+@([^`"]+)`"") { throw "Missing $tool pin" }
+        $expected = $Matches[1]
+        $version = (& $tool --version | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or ($version -split '\s+')[-1] -ne $expected) {
+            throw "Expected $tool $expected, got '$version'. Run rokit install."
+        }
+        Write-Host "$tool $expected"
+    }
 }
 
-if (Get-Command luau-lsp -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Luau LSP pure physics check" { luau-lsp analyze --platform=standard packages/physics/src }
-	if (Get-Command umbilical -ErrorAction SilentlyContinue) {
-		Invoke-GateStep "Umbilical sourcemap" { umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json }
-		if (-not (Test-Path "globalTypes.d.luau")) {
-			Invoke-GateStep "Download Roblox Luau definitions" {
-				Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau" -OutFile "globalTypes.d.luau"
-			}
-		}
-		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests }
-	} else {
-		Invoke-GateStep "Luau LSP strict analyze" { luau-lsp analyze packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests }
-	}
-} else {
-	Write-Host "SKIPPED: luau-lsp not found (run 'rokit install')" -ForegroundColor DarkYellow
+function Get-VerifiedDefinitions {
+    $cached = Join-Path $PWD 'globalTypes.d.luau'
+    if ((Test-Path -LiteralPath $cached -PathType Leaf) -and
+        (Get-FileHash -LiteralPath $cached -Algorithm SHA256).Hash -eq $definitionsHash) {
+        Copy-Item -LiteralPath $cached -Destination $definitions
+    } else {
+        $uri = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/$definitionsRevision/scripts/globalTypes.d.luau"
+        Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $definitions -TimeoutSec 60
+    }
+    Assert-OutputFile $definitions
+    if ((Get-FileHash -LiteralPath $definitions -Algorithm SHA256).Hash -ne $definitionsHash) {
+        throw 'Luau definitions checksum mismatch'
+    }
 }
 
-if (Get-Command umbilical -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Build OpenChassis.rbxm and telemetry dashboard .rbxm" {
-		$buildDir = Join-Path ([IO.Path]::GetTempPath()) "openchassis-check-build"
-		New-Item -ItemType Directory -Force $buildDir | Out-Null
-		umbilical build default.project.json -o (Join-Path $buildDir "OpenChassis.rbxm")
-		if ($LASTEXITCODE -eq 0) {
-			umbilical build packages/plugins/telemetry-dashboard/default.project.json -o (Join-Path $buildDir "OpenChassis-TelemetryDashboard.rbxm")
-		}
-	}
+$tmp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\','/')
+$build = Join-Path $tmp ('openchassis-check-' + [guid]::NewGuid())
+$definitions = Join-Path $build 'globalTypes.d.luau'
+$map = Join-Path $build 'sourcemap.json'
+$passed = $false
+try {
+    $null = New-Item -ItemType Directory -Path $build
+    Assert-Toolchain
+    Invoke-GateStep 'Format' { stylua --check @roots }
+    Invoke-GateStep 'Lint' { selene @roots }
+    Invoke-GateStep 'Physics types' { luau-lsp analyze --platform=standard packages/physics/src }
+    Invoke-GateStep 'Sourcemap' { umbilical sourcemap apps/demo-place/default.project.json --absolute -o $map }
+    Assert-OutputFile $map
+    Get-VerifiedDefinitions
+    Invoke-GateStep 'Roblox types' {
+        luau-lsp analyze --platform=roblox "--definitions:@roblox=$definitions" --sourcemap $map packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests
+    }
+    foreach ($project in 'default.project.json','packages/plugins/telemetry-dashboard/default.project.json') {
+        $name = if ($project -eq 'default.project.json') { 'OpenChassis' } else { 'OpenChassis-TelemetryDashboard' }
+        $out = Join-Path $build "$name.rbxm"
+        Invoke-GateStep "Build $name" { umbilical build $project -o $out }
+        Assert-OutputFile $out
+    }
+    Invoke-GateStep 'Lune tests' { lune run packages/physics/tests/run.luau }
+    Invoke-GateStep 'Docs and versions' { lune run scripts/check-docs-sync.luau }
+    $passed = $true
+} finally {
+    Write-Host (@{passed=$passed; completed=$completed; definitions=$definitionsRevision} | ConvertTo-Json -Compress)
+    if ((Split-Path $build) -eq $tmp -and (Split-Path $build -Leaf) -match '^openchassis-check-[a-f0-9-]{36}$' -and (Test-Path -LiteralPath $build)) {
+        Remove-Item -LiteralPath $build -Recurse -Force
+    }
 }
-
-if (Get-Command lune -ErrorAction SilentlyContinue) {
-	Invoke-GateStep "Lune physics & harness tests" { lune run packages/physics/tests/run.luau }
-	Invoke-GateStep "Docs, version & line-limit sync check" { lune run scripts/check-docs-sync.luau }
-} else {
-	Write-Host "SKIPPED: lune not found (run 'rokit install')" -ForegroundColor DarkYellow
-}
-
-Write-Host "==> Quality Gate Finished" -ForegroundColor Cyan
