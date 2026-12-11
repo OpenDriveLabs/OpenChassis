@@ -63,7 +63,7 @@ rokit install
 umbilical plugin install
 umbilical doctor
 
-# 3. Run formatting, lint, strict type checks, and Lune physics tests
+# 3. Run release asset tests (needs Python 3), formatting, lint, type checks, and Lune tests
 .\scripts\check.ps1
 
 # 4. Sync the demo place into Roblox Studio
