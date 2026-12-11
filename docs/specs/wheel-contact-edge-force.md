@@ -518,6 +518,43 @@ of these holds:
 - Result strings print $v_G$, exit speed, $W_{sus}$, $W_{sus,long}$, $W_{tire}$, $W_{coll}$,
   $W_{coll,long}$, drive impulse and energy, and state counts.
 
+#### Entry repeatability investigation (#39, draft)
+
+A valid obstacle comparison needs a valid flat control and a valid obstacle
+entry. Preserve the ±1 km/h limit at G for each run. Record the signed lane
+speed at throttle release and at G, target, actual release distance, elapsed
+time, sample count, deadline result and measured positive drive impulse for
+both runs. Include the control entry result when running a single obstacle
+scenario. A missed gate, timeout, empty control or invalid entry must fail
+the test and remain distinguishable from a post-entry speed gain.
+
+The existing release location differs from the design above. In
+[coastRun at 8d1bc60](https://github.com/OpenDriveLabs/OpenChassis/blob/8d1bc60df10f24132193a22aa91730b42407c067/apps/demo-place/src/server/ObstacleEdgeManeuvers.luau#L91-L126),
+G is 2 m before the face and the throttle cuts 1 m before G, so R is
+3 m before the face. The design places R 4 m before the face. Resolve this
+difference in review before tuning the approach. Moving R farther back
+increases the distance spent coasting. It cannot be assumed to fix an
+underspeed entry. The existing control also tests the 5 km/h wall target.
+
+On revision 8d1bc60, one full run recorded 3.93, 4.81 and 8.95 km/h for
+the 5, 6 and 10 km/h flat targets. The tall step entered at 8.93 km/h.
+A subsequent full run passed with 4.24, 5.27 and 9.05 km/h on the flat
+lane. Another serial run recorded 4.76 km/h on the flat lane and 4.90
+km/h on the low step for the 6 km/h target. Both missed the minimum
+5 km/h. The reported excess over the control was only 0.04 km/h.
+In the next serial run the flat 5 km/h control entered at 4.09 km/h,
+while the wall run entered at 3.79 km/h, below the 4 km/h minimum.
+These measurements establish an entry failure. They do not establish
+whether simulation timing, speed regulation or the test setup caused it.
+
+Reproduce from rest with the same car, tune and level lanes. Compare the
+full suite and isolated flat, low step, tall step and wall runs at 20,
+60 and 240 FPS with the actual frame rate recorded. Keep the per-run
+evidence, including failed attempts, and check all existing contact,
+energy, height, orientation and speed limits. Do not change runtime
+forces, grant speed at G, discard outliers or substitute a later passing
+run for a failure. Scope any approach correction to the test driver.
+
 ### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, in the default run)
 The scenario runs `ObstacleStepCoastLowSpeed` three times, at client frame rates of 20, 60 and
 240 FPS.
