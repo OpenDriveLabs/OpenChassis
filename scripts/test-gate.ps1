@@ -38,3 +38,6 @@ try {
         Remove-Item -LiteralPath $dir -Recurse -Force
     }
 }
+
+# Actions propagates the final negative fixture exit code unless we report success.
+exit 0
