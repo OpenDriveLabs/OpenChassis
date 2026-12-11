@@ -29,3 +29,6 @@ jobs:
       - name: Verify failure handling
         shell: pwsh
         run: ./scripts/test-gate.ps1
+      - name: Verify DriveBench result handling
+        shell: pwsh
+        run: ./scripts/test-drivebench-result.ps1
