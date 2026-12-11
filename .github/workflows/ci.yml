@@ -14,40 +14,18 @@ jobs:
   quality-gate:
     name: Format, Lint, Typecheck & Physics Tests
     runs-on: windows-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Rokit toolchain
-        uses: paradoxum-games/setup-rokit@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: paradoxum-games/setup-rokit@29e6ee09651a3711e3a287a1037671d7b74db6d0 # v3
         with:
           cache: true
           token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Check formatting (StyLua)
-        run: stylua --check packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Lint Luau code (Selene)
-        run: selene packages/physics packages/core packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Generate Umbilical sourcemap
-        run: umbilical sourcemap apps/demo-place/default.project.json --absolute -o sourcemap.json
-
-      - name: Download Roblox Luau definitions
-        run: curl.exe -sSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
-
-      - name: Static typecheck pure physics (Luau standard)
-        run: luau-lsp analyze --platform=standard packages/physics/src
-
-      - name: Static typecheck all packages (Luau LSP --!strict)
-        run: luau-lsp analyze --platform=roblox --definitions:@roblox=globalTypes.d.luau --sourcemap sourcemap.json packages/physics/src packages/core/src packages/plugins apps/demo-place/src apps/demo-place/tests
-
-      - name: Run pure physics & multi-FPS invariance tests (Lune)
-        run: lune run packages/physics/tests/run.luau
-
-      - name: Verify docs, version & line-limit sync
-        run: lune run scripts/check-docs-sync.luau
-
-      - name: Build telemetry dashboard plugin
-        run: umbilical build packages/plugins/telemetry-dashboard/default.project.json -o OpenChassis-TelemetryDashboard.rbxm
+      - name: Run the same gate as local development
+        shell: pwsh
+        run: ./scripts/check.ps1
+      - name: Verify failure handling
+        shell: pwsh
+        run: ./scripts/test-gate.ps1
