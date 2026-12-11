@@ -42,9 +42,10 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
    umbilical plugin install
    umbilical doctor
    ```
+   The quality gate also needs Python 3 on `PATH` as `python`.
 2. Run the full quality gate before opening a PR:
    ```powershell
    .\scripts\check.ps1
    ```
-   This verifies formatting (`stylua --check`), linting (`selene`), sourcemap (`umbilical sourcemap`), static types (`luau-lsp analyze`), and unit/multi-FPS tests (`lune run packages/physics/tests/run.luau`).
+   This verifies the offline release asset tests (`scripts/test_release_assets.py`), formatting (`stylua --check`), linting (`selene`), sourcemap (`umbilical sourcemap`), static types (`luau-lsp analyze`), and unit/multi-FPS tests (`lune run packages/physics/tests/run.luau`).
 3. **Mandatory DriveBench for runtime/physics changes**: run `.\scripts\drivebench.ps1` (headless virtual driver, all scenarios; see the `verify` skill) and paste its summary into the PR.

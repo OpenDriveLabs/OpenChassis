@@ -11,7 +11,7 @@ Nothing is done until it passes this. Tools come from `rokit install`.
 ```powershell
 .\scripts\check.ps1
 ```
-Runs stylua, selene, Umbilical sourcemap, luau-lsp strict analysis, Lune physics tests
+Runs the offline release asset tests (Python 3), stylua, selene, Umbilical sourcemap, luau-lsp strict analysis, Lune physics tests
 (including 20 / 60 / 240 FPS invariance) and `scripts/check-docs-sync.luau`.
 Must exit 0 with zero warnings. Never relax a test to make it pass.
 

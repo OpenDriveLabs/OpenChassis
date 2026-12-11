@@ -34,6 +34,9 @@ function Assert-Toolchain {
         }
         Write-Host "$tool $expected"
     }
+    if (!(Get-Command python -CommandType Application -ErrorAction SilentlyContinue)) {
+        throw 'Missing python. Install Python 3.'
+    }
 }
 
 function Get-VerifiedDefinitions {
@@ -59,6 +62,7 @@ $passed = $false
 try {
     $null = New-Item -ItemType Directory -Path $build
     Assert-Toolchain
+    Invoke-GateStep 'Release asset tests' { python -B scripts/test_release_assets.py }
     Invoke-GateStep 'Format' { stylua --check @roots }
     Invoke-GateStep 'Lint' { selene @roots }
     Invoke-GateStep 'Physics types' { luau-lsp analyze --platform=standard packages/physics/src }
