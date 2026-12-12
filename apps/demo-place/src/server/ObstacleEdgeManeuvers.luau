@@ -3,7 +3,8 @@
 -- that the car met the obstacle (a corner Supported or Blocked on it for >= 3 frames, or the
 -- collision hull within 0.05 m of its face). Coasts compare the signed lane speed at matched
 -- distance past gate G (front wheels 2.0 m before the face) with a flat control entered the same
--- way, and allow at most 1 N*m*s of positive drive torque impulse while coasting.
+-- way, and allow at most 1 N*m*s of positive drive torque impulse while coasting. An entry outside
+-- ±1 km/h at G, a timeout or an invalid control fails the run and is reported as such.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Units = require(ReplicatedStorage.OpenChassis.Physics.Units)
 
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
+local ObstacleApproach = require(script.Parent.ObstacleApproach)
 local ObstacleLaneProbe = require(script.Parent.ObstacleLaneProbe)
 local ObstacleTrackBuilder = require(script.Parent.ObstacleTrackBuilder)
 local PhysicsAuditor = require(script.Parent.PhysicsAuditor)
@@ -24,8 +26,9 @@ type ScenarioResult = DriveManeuvers.ManeuverResult
 type DriverBridge = DriveManeuvers.DriverBridge
 type ContactMetrics = VirtualDriverBridge.ContactMetrics
 type Sample = { d: number, v: number }
+type Control = { entry: ObstacleApproach.Entry, gateKmh: number, samples: { Sample } }
 
-local GATE_M = 2.0
+local GATE_M = ObstacleApproach.GATE_M
 local FACE_Z_M = ObstacleTrackBuilder.FACE_Z_M
 local EMPTY_CONTACT: ContactMetrics = {
 	frames = 0,
@@ -39,7 +42,7 @@ local EMPTY_CONTACT: ContactMetrics = {
 }
 
 local ObstacleEdgeManeuvers = {}
-local controls: { [number]: { gateKmh: number, samples: { Sample } } } = {}
+local controls: { [number]: Control } = {}
 
 function ObstacleEdgeManeuvers.edgeRest(car: Model, bridge: DriverBridge): ScenarioResult
 	-- Fixture A in the world: front wheel centres 0.16 m before the 0.20 m step face.
@@ -80,7 +83,7 @@ function ObstacleEdgeManeuvers.edgeRest(car: Model, bridge: DriverBridge): Scena
 	}
 end
 
--- Holds `targetKmh` until 1 m before G, coasts, then samples for 5 s from G.
+-- Approaches from rest (ObstacleApproach), coasts from R, then samples for 5 s from G.
 local function coastRun(
 	car: Model,
 	bridge: DriverBridge,
@@ -88,24 +91,13 @@ local function coastRun(
 	targetKmh: number,
 	obstacle: string
 )
-	placeBeforeFace(car, bridge, padName, 8.0)
+	placeBeforeFace(car, bridge, padName, ObstacleApproach.startM(targetKmh))
 	bridge.setInput(0, 0, 0, false)
 	local part = refPart(car)
 	local gateZ = FACE_Z_M + GATE_M
-	local deadline = os.clock() + 10
-	while frontWheelZ(car) > gateZ + 1.0 and os.clock() < deadline do
-		local _, h = laneKmh(part)
-		-- Proportional hold (no overshoot past the target): 0.08 throttle per km/h of error.
-		bridge.setInput(math.clamp(0.08 * (targetKmh - h), 0, 0.3), 0, 0, false)
-		RunService.Heartbeat:Wait()
-	end
-	bridge.setInput(0, 0, 0, false)
-	bridge.startContactAudit(obstacle)
-	while frontWheelZ(car) > gateZ and os.clock() < deadline do
-		RunService.Heartbeat:Wait()
-	end
-	local gateKmh = laneKmh(part)
-	local reached = os.clock() < deadline
+	local entry = ObstacleApproach.drive(car, bridge, part, targetKmh, function()
+		bridge.startContactAudit(obstacle)
+	end)
 	local stopAudit = PhysicsAuditor.start(car)
 	local samples: { Sample } = {}
 	local peakAbs, minGap = 0, math.huge
@@ -120,8 +112,8 @@ local function coastRun(
 	local contact = bridge.stopContactAudit() or EMPTY_CONTACT
 	bridge.clearInput()
 	return {
-		reached = reached,
-		gateKmh = gateKmh,
+		entry = entry,
+		gateKmh = entry.gateKmh,
 		samples = samples,
 		peakAbs = peakAbs,
 		minGap = minGap,
@@ -155,7 +147,7 @@ local function getControl(car: Model, bridge: DriverBridge, targetKmh: number)
 	local ctl = controls[targetKmh]
 	if ctl == nil then
 		local run = coastRun(car, bridge, "EdgeFlatPad", targetKmh, "EdgeFlat")
-		ctl = { gateKmh = run.gateKmh, samples = run.samples }
+		ctl = { entry = run.entry, gateKmh = run.gateKmh, samples = run.samples }
 		controls[targetKmh] = ctl
 	end
 	return ctl
@@ -186,22 +178,34 @@ local function coastInto(
 	local touched = if isWall
 		then c.blockedSteps >= 3 or run.minGap <= 0.05
 		else c.supportedSteps >= 3 and c.peakObstacleLoadN > 0
-	local passed = run.reached
-		and touched
+	-- Invalid entries fail on their own and are reported before any post-entry result.
+	local entryOk = ObstacleApproach.valid(run.entry)
+	local controlOk = ObstacleApproach.valid(ctl.entry) and #ctl.samples > 0
+	local behaviourOk = touched
 		and not report.nanDetected
-		and math.abs(run.gateKmh - targetKmh) <= 1.0
 		and excess <= tolKmh
 		and run.peakAbs <= run.gateKmh + tolKmh
 		and c.positiveDriveImpulseNms <= 1
 		and report.maxHeightGainM <= maxHeightGainM
 		and report.minUpY > 0.90
 		and (not isWall or c.supportedSteps == 0)
+	local passed = entryOk and controlOk and behaviourOk
+	local verdict = if not entryOk
+		then "invalid-entry"
+		elseif not controlOk then "invalid-control"
+		elseif not behaviourOk then "behaviour"
+		else "pass"
 	return {
 		name = name,
 		passed = passed,
 		details = string.format(
-			"gate=%.2fkm/h ctlGate=%.2fkm/h peak=%.2fkm/h overCtl=%.2fkm/h supported=%d blocked=%d "
+			"verdict=%s entry{%s} control{%s n=%d} "
+				.. "gate=%.2fkm/h ctlGate=%.2fkm/h peak=%.2fkm/h overCtl=%.2fkm/h supported=%d blocked=%d "
 				.. "airborne=%d obstacleLoad=%.0fN hullGap=%.3fm drive=%.2fN*m*s maxH=%.2fm minUpY=%.3f",
+			verdict,
+			ObstacleApproach.describe(run.entry),
+			ObstacleApproach.describe(ctl.entry),
+			#ctl.samples,
 			run.gateKmh,
 			ctl.gateKmh,
 			run.peakAbs,
@@ -215,26 +219,43 @@ local function coastInto(
 			report.maxHeightGainM,
 			report.minUpY
 		),
-		metrics = { contact = c, audit = report, gateKmh = run.gateKmh, overControlKmh = excess },
+		metrics = {
+			contact = c,
+			audit = report,
+			gateKmh = run.gateKmh,
+			overControlKmh = excess,
+			verdict = verdict,
+			entry = run.entry,
+			controlEntry = ctl.entry,
+		},
 	}
 end
 
 function ObstacleEdgeManeuvers.flatCoastControl(car: Model, bridge: DriverBridge): ScenarioResult
-	local parts, passed = {}, true
+	local parts, entries, passed = {}, {}, true
 	for _, target in { 5, 6, 10 } do
 		controls[target] = nil
 		local ctl = getControl(car, bridge, target)
+		entries[tostring(target)] = ctl.entry
 		local last = ctl.samples[#ctl.samples]
-		local ok = math.abs(ctl.gateKmh - target) <= 1.0
-			and last ~= nil
-			and last.v <= ctl.gateKmh + 0.3
+		local ok = ObstacleApproach.valid(ctl.entry) and last ~= nil and last.v <= ctl.gateKmh + 0.3
 		passed = passed and ok
 		table.insert(
 			parts,
-			string.format("%d:gate=%.2f end=%.2f", target, ctl.gateKmh, if last then last.v else -1)
+			string.format(
+				"%d:{%s} end=%.2f",
+				target,
+				ObstacleApproach.describe(ctl.entry),
+				if last then last.v else -1
+			)
 		)
 	end
-	return { name = "FlatCoastControl", passed = passed, details = table.concat(parts, " ") }
+	return {
+		name = "FlatCoastControl",
+		passed = passed,
+		details = table.concat(parts, " "),
+		metrics = { entries = entries },
+	}
 end
 
 function ObstacleEdgeManeuvers.stepCoastLowSpeed(car: Model, bridge: DriverBridge): ScenarioResult

@@ -489,8 +489,9 @@ Setup:
 
 Gates are measured along the lane axis $\hat\ell$ from the obstacle's first face to the
 front-axle midpoint:
-- **Release gate R**, at −4.0 m. A closed-loop throttle (P on speed) holds the target until R,
-  then sets throttle to 0. If the powertrain creeps at zero throttle, it also selects neutral and
+- **Release gate R**, at −3.0 m (amended by #39 from −4.0 m to the value shipped in #30; see
+  "Entry approach" below). A closed-loop throttle brings the car to the target at R, then sets
+  throttle to 0. If the powertrain creeps at zero throttle, it also selects neutral and
   documents this.
 - **Entry gate G**, at −2.0 m. Entry speed $v_G$ is measured here and must be within ±1 km/h of
   the target.
@@ -518,42 +519,68 @@ of these holds:
 - Result strings print $v_G$, exit speed, $W_{sus}$, $W_{sus,long}$, $W_{tire}$, $W_{coll}$,
   $W_{coll,long}$, drive impulse and energy, and state counts.
 
-#### Entry repeatability investigation (#39, draft)
+#### Entry approach (#39)
 
-A valid obstacle comparison needs a valid flat control and a valid obstacle
-entry. Preserve the ±1 km/h limit at G for each run. Record the signed lane
-speed at throttle release and at G, target, actual release distance, elapsed
-time, sample count, deadline result and measured positive drive impulse for
-both runs. Include the control entry result when running a single obstacle
-scenario. A missed gate, timeout, empty control or invalid entry must fail
-the test and remain distinguishable from a post-entry speed gain.
+A valid obstacle comparison needs a valid flat control and a valid obstacle entry. The ±1 km/h
+limit at G holds for every run, the obstacle run and its control alike.
 
-The existing release location differs from the design above. In
-[coastRun at 8d1bc60](https://github.com/OpenDriveLabs/OpenChassis/blob/8d1bc60df10f24132193a22aa91730b42407c067/apps/demo-place/src/server/ObstacleEdgeManeuvers.luau#L91-L126),
-G is 2 m before the face and the throttle cuts 1 m before G, so R is
-3 m before the face. The design places R 4 m before the face. Resolve this
-difference in review before tuning the approach. Moving R farther back
-increases the distance spent coasting. It cannot be assumed to fix an
-underspeed entry. The existing control also tests the 5 km/h wall target.
+**Evidence.** On revisions ef0e912 and 8d1bc60 (`ObstacleEdgeManeuvers.luau` is the same in
+both) six full serial runs entered below target every time and never above: 5 km/h at
+3.93–4.59, 6 km/h at 4.76–5.56 and 10 km/h at 8.95–9.36 km/h (means −0.77, −0.84 and
+−0.91 km/h). Four of them failed `FlatCoastControl`, `ObstacleStepCoastLowSpeed`,
+`ObstacleTallStepCoast` or `ObstacleWallCoast` on the entry alone. In the same runs the excess
+over the control stayed ≤ 0.18 km/h and the coast drive impulse at 0.00 N·m·s, so the post-entry
+checks were not involved. Instrumented Studio runs located the cause in the test driver:
+- The proportional hold `0.08·(v_t − v)`, capped at 0.3, needs a speed error to produce any
+  throttle. It settled 0.4–0.6 km/h under the 5 and 6 km/h targets.
+- With the car at rest 8 m before the face, the 5 m run-up ended while the throttle was still at
+  its cap for 10 km/h (8.31 and 8.70 km/h at R).
+- Below the clutch engagement speed (`clutchEngageSpeedMs` = 3.0 m/s) a throttle under about 0.05
+  makes the drivetrain surge by about ±0.5 km/h between frames. A driver that holds a constant
+  low speed therefore releases at a random point of that surge. A PI hold reproduced it
+  (gates 4.17–5.82 km/h for 5 km/h). With zero throttle the coast is smooth.
+- The 1 m coast from R to G costs 0.03–0.5 km/h, depending on the speed at release.
 
-On revision 8d1bc60, one full run recorded 3.93, 4.81 and 8.95 km/h for
-the 5, 6 and 10 km/h flat targets. The tall step entered at 8.93 km/h.
-A subsequent full run passed with 4.24, 5.27 and 9.05 km/h on the flat
-lane. Another serial run recorded 4.76 km/h on the flat lane and 4.90
-km/h on the low step for the 6 km/h target. Both missed the minimum
-5 km/h. The reported excess over the control was only 0.04 km/h.
-In the next serial run the flat 5 km/h control entered at 4.09 km/h,
-while the wall run entered at 3.79 km/h, below the 4 km/h minimum.
-These measurements establish an entry failure. They do not establish
-whether simulation timing, speed regulation or the test setup caused it.
+**Release gate.** The design above placed R at −4.0 m; #30 shipped −3.0 m. The 1 m coast already
+reads 0.00 N·m·s of drive impulse in every run, and a 2 m coast would only add loss before G, so
+the design is amended to the shipped −3.0 m.
 
-Reproduce from rest with the same car, tune and level lanes. Compare the
-full suite and isolated flat, low step, tall step and wall runs at 20,
-60 and 240 FPS with the actual frame rate recorded. Keep the per-run
-evidence, including failed attempts, and check all existing contact,
-energy, height, orientation and speed limits. Do not change runtime
-forces, grant speed at G, discard outliers or substitute a later passing
-run for a failure. Scope any approach correction to the test driver.
+**Approach** (`apps/demo-place/src/server/ObstacleApproach.luau`, test driver only). From rest,
+the throttle tracks a reference that rises with constant acceleration along the lane and reaches
+the target exactly at R. The car is still accelerating on a steady throttle when it is released,
+so it never holds a low constant speed.
+- Reference with $d$ metres left to R:
+  $v_{ref}(d) = \min\left(v_t,\ \sqrt{\max(v_t^2 - 2 a_{ref} d,\ v_0^2)}\right)$, with
+  $a_{ref}$ = 0.3 m/s² and floor $v_0$ = 0.5 m/s to start from rest.
+- Rest position: front wheel centres $3.0 + v_t^2 / (2 a_{ref})$ m before the face, i.e. 6.22,
+  7.63 and 15.86 m for 5, 6 and 10 km/h.
+- PI on $e = v_{ref} - v$ (km/h): $u = \mathrm{clamp}(0.05\,e + I,\ 0,\ 0.4)$,
+  $\dot I = 0.1\,e$, clamped to [0, 0.4]. $I$ grows only while $e \le 2$ km/h and $u$ is below
+  the cap, and always unwinds while $e < 0$.
+- At R the throttle is set to 0 and the contact audit starts; G is measured as before.
+- Timeout 15 s from rest to G (10 s before). The longest approach, 10 km/h, takes about 9.5 s.
+
+**Recording and verdict.** Every run reports, for itself and its control: target, rest distance,
+signed lane speed at R and at G, the actual release distance, elapsed time, hold and coast step
+counts, a timeout at R or at G, and a `t:v_ref:v:u` trace every 10 steps (in `metrics`). A run
+whose own entry misses ±1 km/h or times out fails with `verdict=invalid-entry`. One whose
+control does, or whose control has no samples, fails with `verdict=invalid-control`. Only a
+valid pair reaches the post-entry checks (`verdict=behaviour` on failure). `FlatCoastControl`
+fails on any invalid entry. No threshold, runtime force or post-entry limit changes, no speed
+is granted at G, and failed runs are kept as evidence.
+
+**Verification** (serial Studio runs, this driver, unchanged runtime and thresholds). Three
+completed full runs passed 30/30, and isolated `FlatCoastControl`, `ObstacleStepCoastLowSpeed`,
+`ObstacleTallStepCoast` and `ObstacleWallCoast` runs each passed. One more full run, and one
+isolated run during tuning, ended in a Studio launch timeout (0/2 steps reported) and produced no
+scenario result; they are kept as infrastructure failures. Over all 27 completed entries, flat
+and obstacle: 5 km/h at 4.55–4.76, 6 km/h at 5.86–5.92 and 10 km/h at 10.12–10.28 km/h, a spread
+of at most 0.21 km/h. Excess over the control stayed within −0.00 to 0.03 km/h and the coast drive
+impulse at 0.00 N·m·s.
+
+**Not covered.** §5.4 `ObstacleStepCoastMultiFps` is not implemented and is missing from the
+`scripts/drivebench.ps1` defaults, so the 20 / 60 / 240 FPS comparison has no harness yet. It
+needs its own issue.
 
 ### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, in the default run)
 The scenario runs `ObstacleStepCoastLowSpeed` three times, at client frame rates of 20, 60 and
