@@ -738,8 +738,8 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
 - The reference always has both crossings (usable reference). If a compared run lacks the
   crossing of $x = 0$ or of $x_e$, its exit-speed check is `inconclusive`. The other checks are
   still judged, and the comparison verdict combines all of them (Verdicts).
-- **Common distance.** For every compared run, whatever the verdict, report the smaller of the two
-  trace maxima $\max_k x_k$, the run's and the reference's, whenever both traces are usable. It is
+- **Common distance.** For each 60 and 20 FPS run, report the smaller of the two trace maxima
+  $\max_k x_k$, the run's and the reference's, whenever both traces are usable. It is
   `unavailable` when either trace is missing, broken or empty.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
   ±10 % of the reference's. A corner with no Supported sample in the run makes that check
