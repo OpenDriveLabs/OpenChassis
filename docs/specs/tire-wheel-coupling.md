@@ -59,8 +59,11 @@ $$v_{\text{long}} \leftarrow v_{\text{long}} + (F_x / m_c + a_{\text{long}})\,h,
 
 `a_long` and `a_lat` are `externalAccel*Ms2`: the acceleration the body receives from
 something other than this tire. They only predict the contact velocity; the returned force
-and impulse stay tire-only. `CornerTractionStep` passes gravity projected on the wheel's
-contact-plane forward and right axes. Without it a slow frame lets gravity carry the
+and impulse stay tire-only. `CornerTractionStep` passes the vehicle's effective gravity, the
+same value the suspension is calibrated with (`tune.GravComp` when positive, otherwise
+`Workspace.Gravity`, converted to m/s²), as the downward vector projected on the wheel's
+contact-plane forward and right axes: `a_long = -g (forward · up)`,
+`a_lat = -g (right · up)`. Without it a slow frame lets gravity carry the
 contact past the rest-damping cutoff, and a car released on a slope runs away.
 
 and carries the synchronised `ω` into the next substep. Normal load, torques, surface and
