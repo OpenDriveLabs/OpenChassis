@@ -726,6 +726,27 @@ without a result (Umbilical could not connect) and counts as an infrastructure f
 20 and 60 FPS qualified in their own windows in both runs. The `floor60` window of run 2 held one
 0.138 s client frame and stays within ±10 %.
 
+**Qualification host, 2026-12-12, frame cap raised for the test** (revision 19c2029, four-window
+protocol). With the maintainer's approval, Studio's `FramerateCap` was set to 240 for these runs
+and restored to −1 afterwards. Studio reads it from `GlobalBasicSettings_13_Studio.xml`, not from the
+Player's `GlobalBasicSettings_13.xml`: raising it only in the Player file left every window at 60 Hz.
+Host: Intel Core i7-3770 (8 threads), Intel HD Graphics 4000. Same units as above:
+
+| Run | Studio window | Quality | `natural` | `recovery` | Result |
+|---|---|---|---|---|---|
+| 1 | hidden | automatic | 140.5 / 149.5 / 120.0 | 132.0 / 136.4 / 120.0 | 240 `unsupported-rate` |
+| 2 | visible (`--show`) | automatic | 185.5 / 197.2 / 240.0 | 191.3 / 195.3 / 240.0 | 240 `unsupported-rate` |
+| 3 | visible (`--show`) | level 1 | 134.4 / 140.6 / 120.0 | 137.6 / 141.7 / 120.0 | 240 `unsupported-rate` |
+| 4 | visible (`--show`) | level 1 | 144.5 / 155.3 / 120.0 | 158.7 / 160.9 / 120.0 | 240 `unsupported-rate` |
+
+20 FPS qualified in every run, and 60 FPS in runs 1, 3 and 4. In run 2, `floor60` measured a wall
+mean of 52.5 Hz because of one 0.172 s frame, so 60 FPS did not qualify in that run. The best wall
+median, 197.2 Hz, is still below the 216 Hz floor (−10 %) for 240 FPS. Lowering graphics quality
+did not help, which suggests the limit is not the GPU. In every window the server `Heartbeat` rate
+matched the client's wall mean within 0.6 Hz. **This host cannot produce the 240 FPS reference.** §5.4 stays unimplemented
+until a host with a qualified `natural` window at 240 FPS is available. The limits and the
+mandatory reference stay unchanged.
+
 **Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,
 `ObstacleCoastNoBoost`, `WheelJitterCheck`, `RestStability`, `ProfilerSanity`, and the rest of the
