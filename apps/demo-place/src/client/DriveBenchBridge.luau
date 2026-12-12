@@ -9,6 +9,7 @@ local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local Units = Physics.Units
 
 local ContactAudit = require(script.Parent.ContactAudit)
+local FrameProbe = require(script.Parent.FrameProbe)
 
 local DriveBenchBridge = {}
 
@@ -163,9 +164,20 @@ local function attachFolder(folder: Instance)
 	local activeStopAudit: (() -> WheelAuditResult)? = nil
 	local auditFn = folder:WaitForChild("WheelAudit", 5)
 	local stopContact: (() -> ContactAudit.ContactReport)? = nil
+	local stopFrames: (() -> FrameProbe.FrameStats)? = nil
 	if auditFn ~= nil and auditFn:IsA("RemoteFunction") then
 		auditFn.OnClientInvoke = function(action: any, arg: any)
-			if action == "contactStart" and typeof(arg) == "string" then
+			if action == "frameStart" and typeof(arg) == "number" then
+				if stopFrames ~= nil then
+					stopFrames()
+				end
+				stopFrames = FrameProbe.start(math.clamp(arg, 0, 0.1))
+				return true
+			elseif action == "frameStop" then
+				local res = if stopFrames ~= nil then stopFrames() else nil
+				stopFrames = nil
+				return res
+			elseif action == "contactStart" and typeof(arg) == "string" then
 				if stopContact ~= nil then
 					stopContact()
 				end

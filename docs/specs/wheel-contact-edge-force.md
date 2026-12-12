@@ -579,26 +579,152 @@ of at most 0.21 km/h. Excess over the control stayed within −0.00 to 0.03 km/h
 impulse at 0.00 N·m·s.
 
 **Not covered.** §5.4 `ObstacleStepCoastMultiFps` is not implemented and is missing from the
-`scripts/drivebench.ps1` defaults, so the 20 / 60 / 240 FPS comparison has no harness yet. It
-needs its own issue.
+`scripts/drivebench.ps1` defaults, so the 20 / 60 / 240 FPS comparison has no harness yet. It is
+tracked in #45.
 
-### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, in the default run)
+### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, opt-in, not implemented)
 The scenario runs `ObstacleStepCoastLowSpeed` three times, at client frame rates of 20, 60 and
-240 FPS.
-- The frame rate is the median of $1/dtSim$ in the client `PreSimulation` and must be within
-  ±10 % of the target.
-- 20 FPS is produced by a DriveBench-only client `RunService.PreRender` busy-wait to a 50 ms
-  frame.
-- 240 FPS needs a host whose Studio frame cap is 240 or higher. The PR records how the harness
-  sets it.
-- Not reaching the target rate is a **failure**, not a skip.
+240 FPS. The protocol below applies the review of the #45 proposal on PR #46. The scenario itself
+is not implemented yet and stays tracked in #45: the qualification host does not reach 240 FPS.
 
-Each run is compared with the 240 FPS run:
+**Sources.**
+- `RunService.PreSimulation`: fires every frame before the physics simulation; `deltaTimeSim` is
+  the time the current frame steps the simulation, not accounting for physics throttling.
+  `RunService.PreRender` fires every frame before rendering
+  ([RunService](https://create.roblox.com/docs/reference/engine/classes/RunService#PreSimulation)).
+- `os.clock()`: "elapsed time in seconds since an arbitrary baseline with sub-microsecond
+  precision", unaffected by system clock adjustments
+  ([os](https://create.roblox.com/docs/reference/engine/libraries/os#clock)).
+- Client frame cap: "The default client frame rate cap is 60 FPS. However, users can raise their
+  frame rate cap up to 240 FPS on Windows"
+  ([Identify performance issues](https://create.roblox.com/docs/performance-optimization/identify#client-compute)).
+  No scriptable property sets this cap: `UserGameSettings` documents none, and
+  `RenderSettings.FrameRateManager` only scales render quality
+  ([UserGameSettings](https://create.roblox.com/docs/reference/engine/classes/UserGameSettings),
+  [FramerateManagerMode](https://create.roblox.com/docs/reference/engine/enums/FramerateManagerMode)).
+- `Workspace.PhysicsSteppingMethod = Fixed` (set in `default.project.json`) advances every
+  assembly at 240 Hz
+  ([PhysicsSteppingMethod](https://create.roblox.com/docs/reference/engine/enums/PhysicsSteppingMethod)).
+
+#### Rate measurement and qualification
+`deltaTimeSim` is simulation time per frame. Its inverse is a **simulation cadence**, not a measured
+frame rate, so each run also measures the client's own wall-clock cadence. Over the client window of
+that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events (`os.clock`):
+
+| Figure | Definition |
+|---|---|
+| Wall mean cadence | $N / \sum_i \Delta t_i$ (intervals per elapsed second) |
+| Wall median cadence | $1 / \operatorname{median}(\Delta t_i)$ |
+| Simulation cadence | $1 / \operatorname{median}(dtSim)$ over `PreSimulation` |
+| Server (recorded only) | `Heartbeat` count per elapsed second, median `GetRealPhysicsFPS` |
+
+- **Valid window:** at least one wall interval and one `dtSim` sample, positive medians, at least
+  one server `Heartbeat`, and $\sum_i \Delta t_i$ covering at least 90 % of the client recording
+  window (a client that stops rendering for part of the window is not measured). Otherwise the
+  result is `invalid-measurement`.
+- **Qualified rate:** a valid window in which all three client cadences are within ±10 % of the
+  target. A nominal setting or a busy-wait length is never taken as the rate.
+- **Measurement is not qualification.** A measurement that succeeds can still report
+  `unsupported-rate`.
+- 20 FPS is produced by a DriveBench-only client `PreRender` busy-wait to a 50 ms frame, and 60 FPS
+  by the same wait to a 1/60 s frame. The wait is only a lower bound on the frame time, so each rate
+  is still judged by its measured cadences. 240 FPS needs a host that already reaches it with no
+  floor; the harness never changes the user's frame cap.
+
+#### Run verdicts
+A run passes only with none of these verdicts. Each rate keeps its own measured result.
+- `invalid-entry`, `invalid-control`: as in §5.3.
+- `invalid-measurement`, `unsupported-rate`: from the rules above. They fail the scenario; no skip.
+- `inconclusive`: sampling uncertainty does not allow a decision. It does not pass.
+- `behaviour`: a limit is exceeded.
+
+The 240 FPS run is the reference and is mandatory for any qualification. Without it nothing
+passes; a 20 vs 60 FPS comparison may be printed, labelled informational. Each run is compared with
+the reference:
 - exit speed at matched distance: ≤ 0.5 km/h difference;
 - peak front-corner $F_z$ on the plateau: within ±10 %;
 - the front-axle distance of each Supported-on-plateau onset and loss: within ±0.05 m;
 - time Supported on the plateau: within ±10 %;
 - $W_{sus,long} \le 50$ J in each run.
+
+#### Transition brackets
+Contact state is binary and sampled once per client frame, so a transition is only known to lie
+between two samples. It is never interpolated or taken at a midpoint.
+- Sample $k$ holds the front-axle distance $x_k$ at the `PreSimulation` pose the runtime
+  classified, the accumulated simulation time $t_k$, and the state the runtime computed from that
+  pose. All samples come from the client.
+- Where the state differs between samples $k$ and $k+1$, the transition is bracketed by
+  $[a, b] = [x_k, x_{k+1}]$. Report $a$, $b$ and the width $b - a$ for the run and the reference.
+- The offset from the reference lies in $[a - b_{ref},\ b - a_{ref}]$. It passes if that whole
+  interval is inside ±0.05 m, is `behaviour` if the whole interval is outside, and is
+  `inconclusive` otherwise.
+- Time Supported is bounded the same way: each Supported segment lasts at least from the first
+  sample after its onset to the last sample before its loss, and at most from the last sample
+  before its onset to the first sample after its loss. The interval of possible run/reference
+  ratios is judged against 0.90–1.10 with the same three outcomes.
+- A different number of transitions, or a segment already open at the first sample or still open at
+  the last, is `inconclusive`. A change and its reversal between two samples cannot be observed.
+
+At 6 km/h a 50 ms frame covers 0.083 m and a 240 FPS frame 0.007 m, so the offset interval of a
+20 FPS run is about 0.090 m wide. It fits inside ±0.05 m only when the two bracket centres differ
+by about 0.005 m or less: expect `inconclusive` at 20 FPS unless sampling becomes finer. The limit
+stays ±0.05 m.
+
+#### Default run
+The scenario is opt-in. It joins the `scripts/drivebench.ps1` defaults only after the
+qualification host reaches a qualified 240 FPS.
+
+#### Diagnostic and host evidence
+`ClientFrameRateProbe` (opt-in; `apps/demo-place/src/server/FrameRateProbe.luau`,
+`FrameRateVerdict.luau`, `src/client/FrameProbe.luau`) applies the rate rules to four 3 s windows,
+run in this order. Each target is judged **only in its own window**:
+
+| Window | `PreRender` floor | Must qualify |
+|---|---|---|
+| `natural` | none | 240 FPS |
+| `floor60` | 1/60 s | 60 FPS |
+| `floor20` | 50 ms | 20 FPS |
+| `recovery` | none | no target; it only has to be a valid measurement |
+
+- **Amendment (review of PR #46).** The first protocol had no `floor60` window, so a host running a
+  stable 240 FPS would never have measured 60 FPS in either no-floor window.
+- The client accepts floors in $[0, 0.1]$ s, which holds 1/60 s and 50 ms. A window is a valid
+  measurement only if the client reports back the requested floor.
+- The probe passes when all four windows are present and valid measurements. A missing or partial
+  window is `invalid-measurement`. It reports `qualification=rates-reached` only if all three targets
+  qualified, otherwise `unsupported-rate`. `recovery` records the cadence after the floors are
+  removed and never counts for or against a target.
+- It reads settings and never writes them.
+- The Lune tests feed the rules **synthetic** windows, including a stable 240 FPS host. They check
+  the verdict logic only and are not evidence that any host reaches a rate; only the measured runs
+  below are.
+
+The busy-wait does not slow only the client: in a Studio playtest the server `Heartbeat` also drops
+to about 20 Hz, so the server-side driver (`ObstacleApproach`, gate sampling) runs at that rate.
+`deltaTimeSim` is quantized to 1/240 s under `Fixed` stepping (20 FPS window: 11/240–13/240 s).
+
+**Qualification host, 2026-12-12, measured with the first three-window protocol** (revision 28a2454, `umbilical test --hidden`, Studio
+`FramerateCap` = −1, read only). Cadences are wall mean / wall median / simulation, in Hz:
+
+| Run | No floor | 50 ms floor | No floor again | Server `Heartbeat` | Result |
+|---|---|---|---|---|---|
+| 1 | 60.3 / 60.3 / 60.0 | 20.0 / 20.0 / 20.0 | 60.0 / 59.9 / 60.0 | 60.3 / 20.4 / 60.3 | 240 `unsupported-rate` |
+| 2 | 60.0 / 60.1 / 60.0 | 20.0 / 20.0 / 20.0 | 57.7 / 60.2 / 60.0 | 60.3 / 20.4 / 58.0 | 240 `unsupported-rate` |
+
+The third window of run 2 held one 0.138 s client frame; it stays within ±10 % of 60 FPS. 240 FPS
+is not reachable on this host without raising the user's frame cap. An earlier `-Open` attempt ended
+without a result (Umbilical could not connect) and counts as an infrastructure failure.
+
+**Qualification host, 2026-12-12, measured with the four-window protocol** (revision 093f65a,
+`umbilical test --hidden`, settings untouched), same units:
+
+| Run | `natural` | `floor60` | `floor20` | `recovery` | Server `Heartbeat` | Result |
+|---|---|---|---|---|---|---|
+| 1 | 60.1 / 59.7 / 60.0 | 60.0 / 60.0 / 60.0 | 19.7 / 20.0 / 20.0 | 60.0 / 60.0 / 60.0 | 60.3 / 60.3 / 20.1 / 60.3 | 240 `unsupported-rate` |
+| 2 | 60.1 / 60.1 / 60.0 | 57.6 / 60.0 / 60.0 | 20.0 / 20.0 / 20.0 | 60.0 / 60.0 / 60.0 | 60.3 / 58.0 / 20.4 / 60.3 | 240 `unsupported-rate` |
+
+20 and 60 FPS qualified in their own windows in both runs. The `floor60` window of run 2 held one
+0.138 s client frame and stays within ±10 %.
 
 **Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,

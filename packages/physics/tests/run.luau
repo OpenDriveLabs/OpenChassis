@@ -1,6 +1,7 @@
 --!strict
 
 local DashboardFormatTests = require("./DashboardFormatTests")
+local FrameRateVerdictTests = require("./FrameRateVerdictTests")
 local Harness = require("./Harness")
 local MultiplayerTests = require("./MultiplayerTests")
 local Physics = require("../src")
@@ -176,6 +177,7 @@ SimcadePhysicsTests.register(Harness)
 MultiplayerTests.register(Harness)
 SdkTests.register(Harness)
 DashboardFormatTests.register(Harness)
+FrameRateVerdictTests.register(Harness)
 WheelContactTests.register(Harness)
 StepTraversalTests.register(Harness)
 PropertyTests.register()
