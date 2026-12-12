@@ -650,8 +650,9 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
 - On the qualification host the 120 FPS run also needs a visible Studio window
   (`drivebench.ps1 -Show`). With the raised cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 /
   60.0 Hz (wall mean / wall median / simulation) during the coast, although the parked probe in the
-  same session qualified 120 FPS. In a visible window the same run measured 109.9 / 120.0 / 120.0 Hz
-  (host evidence, PR #48).
+  same session qualified 120 FPS. The only qualified 120 FPS coast, 109.9 / 120.0 / 120.0 Hz, ran in
+  a visible window; two later visible attempts still missed the band (host evidence, PR #48). A
+  visible window is necessary on this host, not sufficient.
 - Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s, so a 1/120 s frame is expected to
   step 2/240 s. Hidden-mode `natural` windows at 140 Hz already measured a median `dtSim` of
   2/240 s (host evidence, raised cap, run 1).
@@ -741,7 +742,8 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
   trace maxima $\max_k x_k$, the run's and the reference's. It is `unavailable` when either trace
   is broken or empty.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
-  ±10 % of the reference's.
+  ±10 % of the reference's. A corner with no Supported sample in the run makes that check
+  `inconclusive`; the run's own check (at least 3 samples) already fails it with `behaviour`.
 - **Positions.** The onset and the loss of each Supported-on-`EdgeStep20` segment, per front
   corner, follow the transition brackets below: within ±0.05 m.
 - **Duration.** The time Supported of each segment, per front corner, follows the transition
@@ -790,18 +792,23 @@ when the bracket centres differ by at most about 1.4 mm. At 60 FPS it is about 0
 Every run keeps its own result, and every run's figures and brackets are reported, failed or not.
 **Own verdict**, every run, the first that applies:
 1. `invalid-entry`
-2. `invalid-measurement` (window or trace)
+2. `invalid-measurement` (window, or a trace that is missing, broken or empty)
 3. `unsupported-rate`
 4. `behaviour` (own checks; for the reference, also `incomplete-reference`)
 5. `pass`
 
 **Comparison verdict**, 60 and 20 FPS:
 - `invalid-reference` if the reference's own verdict is not `pass`; nothing is compared;
+- otherwise `not-compared` if the run's trace is missing, broken or empty (its own verdict is then
+  already `invalid-measurement`); nothing is compared;
 - otherwise, every check above (exit speed, peak $F_z$, each position and duration) is judged on its
   own as `pass`, `behaviour` or `inconclusive`. The verdict is the first that applies:
   `behaviour` (any check proven outside its limit), `inconclusive` (any undecided check not
   covered by the 20 FPS exception), `pass`. For example, a missing exit crossing together with a
   proven peak-load failure gives `behaviour`.
+- The comparison is judged whenever the reference passes and the run's trace is usable, even if
+  the run's own verdict is not `pass`, so its figures are always reported. The common distance
+  does not depend on this rule.
 
 **Run verdict.** A run's verdict is its own verdict if that is not `pass`. Otherwise it is its
 comparison verdict. The reference's run verdict is its own verdict. The scenario passes only when
@@ -827,7 +834,8 @@ The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), l
 - a vertical velocity above 4.5 m/s or a ground penetration above 0.18 m is `behaviour`;
 - a reference that fails its own checks or is incomplete makes the others `invalid-reference`;
 - a run that fails its own checks keeps that verdict even when the reference also fails;
-- a broken trace is `invalid-measurement`.
+- a broken or empty trace is `invalid-measurement` and `not-compared`;
+- a corner with no Supported sample fails the own check and leaves its peak check `inconclusive`.
 
 #### Default run
 The scenario is opt-in (`-Show -Scenarios ObstacleStepCoastMultiFps`), because it needs the
@@ -918,20 +926,27 @@ simulation in Hz, and the exit speed is at $x_e$ in km/h:
 |---|---|---|---|---|---|
 | 1 | hidden, 5 s | 62.5 / 64.2 / 60.0, `unsupported-rate`, exit 3.83 | 57.6 / 60.0 / 60.0, exit 4.02 | 20.0 / 20.0 / 20.0, exit n/a | `invalid-reference` |
 | 2 | visible, 5 s | 109.9 / 120.0 / 120.0, `pass`, exit 4.55 | 55.7 / 55.5 / 60.0, `inconclusive`, exit n/a | 20.0 / 20.0 / 20.0, `behaviour`, exit n/a | fail |
-| 3 | visible, 8 s | 84.8 / 90.0 / 80.0, `invalid-entry` (4.13 km/h at G) | 37.9 / 38.6 / 40.0, `unsupported-rate`, exit 3.51 | 20.0 / 20.0 / 20.0, exit 2.38 | `invalid-reference` |
+| 3 | visible, 8 s | 84.8 / 90.0 / 80.0, `invalid-entry` (4.13 km/h at G), segments open, exit n/a | 37.9 / 38.6 / 40.0, `unsupported-rate`, exit 3.51 | 20.0 / 20.0 / 20.0, exit 2.38 | `invalid-reference` |
 | 4 | visible, 8 s | 76.7 / 80.3 / 80.0, `unsupported-rate`, exit 4.21 | 36.9 / 36.8 / 34.3, `unsupported-rate`, exit 3.41 | 20.0 / 20.0 / 20.0, exit 2.42 | `invalid-reference` |
 
-- Run 2 is the only run with a usable reference. Against it, 20 FPS failed on peak $F_z$ (FL 6056
-  vs 5428 N, +11.6 %) and on time Supported (FL and FR 2.650–2.750 s vs 2.346–2.367 s). Its onset
-  and loss positions stayed within the brackets, as unresolved positions. At 60 FPS the time
-  Supported was 2.592–2.625 s, more than 10 % longer, and the 5 s window ended before $x_e$; that
-  led to the 8 s sampling.
-- In every run the plateau positions agreed within a few centimetres, while the exit speed fell
-  with the measured cadence: 4.55 km/h at 120 Hz (run 2), 4.21 at 80 Hz (run 4), 3.41–4.02 at
-  37–64 Hz and 2.38–2.42 at 20 Hz. The trend points to a frame-rate dependence of the step climb.
-  Vehicle forces stay unchanged in this PR (#45). The dependence is a physics follow-up.
-- $W_{sus,long}$ was 0.0 J in every run, because the plateau top and the ground are flat and
-  `supportDirection` is their vertical face normal (§3.3).
+- Run 2 is the only run with a usable reference, and the only qualified 120 FPS coast; it used a
+  visible window. The two later visible attempts (runs 3 and 4) still missed the 120 FPS band, and
+  neither 8 s attempt produced a usable reference.
+- Against run 2's reference, 20 FPS was `behaviour`: peak $F_z$ (FL 6056 vs 5428 N, +11.6 %) and
+  time Supported (FL and FR 2.650–2.750 s vs 2.346–2.367 s, ratio 1.12–1.17) were proven outside
+  their limits. Its onset and loss positions were `inconclusive`; the 20 FPS exception did not
+  apply, because its durations failed. At 60 FPS the time Supported was 2.592–2.625 s, a ratio of
+  1.095–1.119 that straddles 1.10 (`inconclusive`), and the 5 s window ended before $x_e$; that led
+  to the 8 s sampling.
+- Diagnostic association only, not a qualified result: where both brackets were closed, onset and
+  loss brackets lay within 1.63–1.77 m and 5.22–5.30 m, while the raw exit speed fell with the
+  measured cadence: 4.55 km/h at 120 Hz (run 2), 4.21 at 80 Hz (run 4), 3.41–4.02 at 37–64 Hz and
+  2.38–2.42 at 20 Hz. Only run 2's 120 FPS figure comes from a qualified rate. Vehicle forces stay
+  unchanged in this PR (#45). Whether the step climb depends on the frame rate is a physics
+  follow-up.
+- $W_{sus,long}$ was reported as 0.0 J in every run. The plateau top and the ground are flat, and
+  the force follows the supporting face's normal, or world up if the probe misses (§0, "Force
+  direction"), so it has no component along the lane.
 - `maxGroundPenetrationM` stayed between 0.03 and 0.10 m and `maxVerticalVelMs` at or below 0.56 m/s.
 - Host cadence varied between attempts: the parked probe qualified 120 FPS in the same session as
   run 1, while runs 3 and 4 held the 120 FPS run at about 80 Hz and the 60 FPS run below 40 Hz.
