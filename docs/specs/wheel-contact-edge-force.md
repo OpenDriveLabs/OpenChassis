@@ -587,6 +587,91 @@ The scenario runs `ObstacleStepCoastLowSpeed` three times, at client frame rates
 240 FPS. The protocol below applies the review of the #45 proposal on PR #46. The scenario itself
 is not implemented yet and stays tracked in #45: the qualification host does not reach 240 FPS.
 
+#### Amendment 2 (#45): measured 120 FPS reference
+This amendment supersedes the rest of §5.4 where they differ. It needs independent review before
+code.
+
+**Why.** The qualification host cannot qualify 240 FPS: with Studio's frame cap at 240 its best
+wall median was 197.2 Hz (host evidence below). On 2026-12-12 the maintainer chose a **measured
+120 FPS reference** instead of a host the project does not have. 240 FPS stays covered by Lune
+`StepTraversal` at fixed 1/240 s steps (§5.1) and stays the goal in `AGENTS.md`. A measured 240 FPS
+run is deferred, not dropped: the protocol takes the reference rate as a parameter, and a host
+whose `natural` window qualifies 240 FPS can run it with 240 as the reference.
+
+**Rates.** The scenario runs at 120 (reference), 60 and 20 FPS. Each rate comes from the client
+`PreRender` floor of §5.4 (1/120 s, 1/60 s, 50 ms) and is judged only by its measured cadences.
+- 120 FPS needs a host whose own cadence exceeds 120 Hz. On the qualification host that needs the
+  maintainer's Studio frame cap raised (`FramerateCap` in `GlobalBasicSettings_13_Studio.xml`). The
+  harness still never reads or writes settings. A host without it reports `unsupported-rate`.
+- Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s (§5.4), so a 1/120 s frame is
+  expected to step 2/240 s. Hidden-mode `natural` windows at 140 Hz already measured a median
+  `dtSim` of 2/240 s (host evidence, run 1).
+
+**Probe windows.** `ClientFrameRateProbe` gains a `floor120` window (1/120 s floor, target 120),
+run after `natural`. `rates-reached` requires 20, 60 and 120. `natural` keeps its 240 FPS check,
+labelled informational: it is reported, never required.
+
+**Run protocol.** Each run uses the `ObstacleStepCoastLowSpeed` setup: `EdgeStep20`, 6 km/h,
+`ObstacleApproach` with no floor, so every rate starts from the same kind of entry.
+- At R the client sets the rate's floor and starts the frame probe and the contact trace. Sampling
+  ends 5 s after G, as in §5.3; then the floor is removed.
+- The frame probe window, from R to the end, must be a valid measurement
+  (`invalid-measurement`) and reach the run's rate (`unsupported-rate`), with the §5.4 rules.
+- The entry must be valid (`invalid-entry`, §5.3).
+
+**Contact trace (client, DriveBench only).** One sample per client frame:
+- In `PreSimulation`: the front-axle distance past G, $x_k$ (the most forward front wheel centre,
+  as in `ObstacleLaneProbe.frontWheelZ`), $\mathbf v_{com}\cdot\hat\ell$ from
+  `AssemblyLinearVelocity`, `deltaTimeSim` and the accumulated simulation time $t_k$. The runtime
+  classifies this same pose in the same event. Connection order does not matter, because physics
+  has not stepped yet.
+- In the next `Heartbeat`, after the runtime ran: for FL and FR, whether a candidate on
+  `EdgeStep20` is Supported (the `ContactAudit` rule) and `normalForceN`; and
+  $\sum_j F_{sus,j}\cdot\hat\ell$ over all corners, with
+  $\mathbf F_{sus,j} = \hat s_j\,F_{z,j}$ (`contact.supportDirection` times `normalForceN`, in N,
+  as `SuspensionRuntime` applies it).
+- $W_{sus,long} = \sum_k \Delta t_k\,(\sum_j\mathbf F_{sus,j}\cdot\hat\ell)(\mathbf v_{com}\cdot\hat\ell)$,
+  the suspension channel of §3.6. The full `ContactWorkLedger` stays a follow-up.
+
+**Own checks, every run.** As `ObstacleStepCoastLowSpeed` without the flat control (a control at a
+different rate would not isolate the frame rate): FL and FR each Supported on `EdgeStep20` for at
+least 3 samples; no NaN; height gain ≤ 0.85 m; `minUpY > 0.90`; drive impulse ≤ 1 N·m·s; peak
+horizontal speed ≤ $v_G$ + 0.5 km/h; $W_{sus,long} \le 50$ J. A failure is `behaviour`.
+
+**Comparison with the reference** (60 and 20 FPS runs; limits unchanged from §5.4):
+- Exit speed: signed lane speed at $x = 7.0$ m past G (2 m past the 3.0 m plateau's last face),
+  linearly interpolated in both runs, within 0.5 km/h. If either run stops before 7.0 m, both are
+  compared at the largest distance both reached, and that distance is reported.
+- Peak FL/FR $F_z$ while Supported on `EdgeStep20`: within ±10 % of the reference.
+- Onset and loss of Supported-on-`EdgeStep20`, per front corner, by the transition brackets of
+  §5.4: within ±0.05 m. Time Supported, per front corner and segment: within ±10 %.
+- **Undecidable positions at 20 FPS.** The runtime classifies contact once per client frame. At
+  6 km/h a 20 FPS frame covers 0.083 m, so even identical physics leaves a 20 FPS offset interval
+  of about 0.097 m against the 120 FPS reference, wider than the ±0.05 m window. A 20 FPS position
+  result of `inconclusive` is therefore reported and does not fail the run. A position proven
+  outside ±0.05 m (`behaviour`) still fails. At 60 FPS (0.028 m a frame, interval about 0.042 m) an
+  `inconclusive` position fails as in §5.4. Time Supported has no such exception at any rate.
+
+**Verdicts.** The reference run takes the first of `invalid-entry`, `invalid-measurement`,
+`unsupported-rate`, `behaviour` or `pass`. If it does not pass, the other runs are still recorded,
+but they are not compared and they fail with `invalid-reference`. Every other run takes, in this
+order: `invalid-entry`, `invalid-measurement`, `unsupported-rate`, `behaviour` (own checks or a
+comparison), `inconclusive` (except the 20 FPS position case above), `pass`. The scenario passes
+only when all three runs pass. Every run's figures and brackets are reported, failed or not.
+
+**Default run.** The scenario stays opt-in (`-Scenarios ObstacleStepCoastMultiFps`), because it
+needs the raised frame cap. It joins the `scripts/drivebench.ps1` defaults only after three
+consecutive passing runs on the qualification host, recorded in this section.
+
+**Lune.** The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), like
+`FrameRateVerdict`, and Lune tests it with synthetic traces:
+- identical traces pass;
+- a 0.10 m onset shift at 60 FPS is `behaviour`;
+- 20 FPS sampling of an identical trace is reported `inconclusive` and passes;
+- a 0.6 km/h exit-speed difference is `behaviour`;
+- a non-passing reference makes the others `invalid-reference`;
+- a different transition count is `inconclusive`.
+
 **Sources.**
 - `RunService.PreSimulation`: fires every frame before the physics simulation; `deltaTimeSim` is
   the time the current frame steps the simulation, not accounting for physics throttling.
