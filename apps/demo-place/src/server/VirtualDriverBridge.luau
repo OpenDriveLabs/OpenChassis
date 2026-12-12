@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local FrameRateVerdict = require(script.Parent.FrameRateVerdict)
+
 export type WheelAuditMetrics = {
 	maxWheelJitterMm: number,
 	maxGroundPenetrationM: number,
@@ -24,17 +26,7 @@ export type ContactMetrics = {
 }
 
 -- Client frame timing (client/FrameProbe.luau).
-export type FrameStats = {
-	frames: number,
-	medianDtSim: number,
-	p10DtSim: number,
-	p90DtSim: number,
-	medianWallDt: number,
-	maxWallDt: number,
-	measuredFps: number,
-	windowSec: number,
-	frameFloorSec: number,
-}
+export type FrameStats = FrameRateVerdict.FrameStats
 
 export type DriverBridge = {
 	startFrameProbe: (frameFloorSec: number) -> boolean,

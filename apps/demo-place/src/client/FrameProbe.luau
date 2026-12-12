@@ -1,19 +1,21 @@
 --!strict
 -- DriveBench-only client frame-rate measurement (docs/specs/wheel-contact-edge-force.md §5.4).
--- Records the `deltaTimeSim` of every client `PreSimulation` and the wall-clock interval between
--- `PreRender` events. An optional frame floor busy-waits in `PreRender` until that much wall time
--- has passed since the previous frame; it only slows this client and never touches settings.
+-- Records the `deltaTimeSim` of every client `PreSimulation` and the wall-clock (`os.clock`)
+-- interval between `PreRender` events. An optional frame floor busy-waits in `PreRender` until that
+-- much wall time has passed since the previous frame. It never touches settings, but it is not
+-- client-only: in a Studio playtest the server `Heartbeat` slows down with it.
 
 local RunService = game:GetService("RunService")
 
 export type FrameStats = {
-	frames: number,
+	simSamples: number,
 	medianDtSim: number,
 	p10DtSim: number,
 	p90DtSim: number,
+	wallIntervals: number,
+	wallSpanSec: number,
 	medianWallDt: number,
 	maxWallDt: number,
-	measuredFps: number,
 	windowSec: number,
 	frameFloorSec: number,
 }
@@ -57,21 +59,22 @@ function FrameProbe.start(frameFloorSec: number): () -> FrameStats
 		simConn:Disconnect()
 		renderConn:Disconnect()
 		local windowSec = os.clock() - t0
-		local maxWall = 0
+		local maxWall, wallSpan = 0, 0
 		for _, dt in wallDts do
 			maxWall = math.max(maxWall, dt)
+			wallSpan += dt
 		end
 		table.sort(dtSims)
 		table.sort(wallDts)
-		local medianDtSim = quantile(dtSims, 0.5)
 		return {
-			frames = #dtSims,
-			medianDtSim = medianDtSim,
+			simSamples = #dtSims,
+			medianDtSim = quantile(dtSims, 0.5),
 			p10DtSim = quantile(dtSims, 0.1),
 			p90DtSim = quantile(dtSims, 0.9),
+			wallIntervals = #wallDts,
+			wallSpanSec = wallSpan,
 			medianWallDt = quantile(wallDts, 0.5),
 			maxWallDt = maxWall,
-			measuredFps = if medianDtSim > 0 then 1 / medianDtSim else 0,
 			windowSec = windowSec,
 			frameFloorSec = frameFloorSec,
 		}
