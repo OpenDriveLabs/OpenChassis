@@ -39,3 +39,4 @@ This directory is designed to work simultaneously as:
 - [0003 - Pacejka Tire Model & Wheel Rotational Dynamics](./adr/0003-pacejka-tire-model-and-wheel-dynamics.md)
 - [0004 - Snapshot Replication & Controlled-Hook Plugin SDK](./adr/0004-snapshot-replication-and-plugin-sdk.md)
 - [0005 - Clean Layered + DOD + Single-Entrypoint Micro-Modules](./adr/0005-clean-layered-dod-architecture.md)
+- [0006 - Backward Euler Wheel–Tire Coupling](./adr/0006-backward-euler-wheel-tire-coupling.md)
