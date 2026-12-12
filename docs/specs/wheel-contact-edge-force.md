@@ -739,8 +739,8 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
   crossing of $x = 0$ or of $x_e$, its exit-speed check is `inconclusive`. The other checks are
   still judged, and the comparison verdict combines all of them (Verdicts).
 - **Common distance.** For every compared run, whatever the verdict, report the smaller of the two
-  trace maxima $\max_k x_k$, the run's and the reference's. It is `unavailable` when either trace
-  is broken or empty.
+  trace maxima $\max_k x_k$, the run's and the reference's, whenever both traces are usable. It is
+  `unavailable` when either trace is missing, broken or empty.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
   ±10 % of the reference's. A corner with no Supported sample in the run makes that check
   `inconclusive`; the run's own check (at least 3 samples) already fails it with `behaviour`.
@@ -799,8 +799,8 @@ Every run keeps its own result, and every run's figures and brackets are reporte
 
 **Comparison verdict**, 60 and 20 FPS:
 - `invalid-reference` if the reference's own verdict is not `pass`; nothing is compared;
-- otherwise `not-compared` if the run's trace is missing, broken or empty (its own verdict is then
-  already `invalid-measurement`); nothing is compared;
+- otherwise `not-compared` if the run's trace is missing, broken or empty; nothing is compared. Its
+  own verdict is then `invalid-entry` if the entry failed, `invalid-measurement` otherwise;
 - otherwise, every check above (exit speed, peak $F_z$, each position and duration) is judged on its
   own as `pass`, `behaviour` or `inconclusive`. The verdict is the first that applies:
   `behaviour` (any check proven outside its limit), `inconclusive` (any undecided check not
@@ -834,7 +834,8 @@ The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), l
 - a vertical velocity above 4.5 m/s or a ground penetration above 0.18 m is `behaviour`;
 - a reference that fails its own checks or is incomplete makes the others `invalid-reference`;
 - a run that fails its own checks keeps that verdict even when the reference also fails;
-- a broken or empty trace is `invalid-measurement` and `not-compared`;
+- a broken or empty trace is `invalid-measurement` and `not-compared`; with an invalid entry as
+  well, it is `invalid-entry` and `not-compared`;
 - a corner with no Supported sample fails the own check and leaves its peak check `inconclusive`.
 
 #### Default run
@@ -938,11 +939,17 @@ simulation in Hz, and the exit speed is at $x_e$ in km/h:
   apply, because its durations failed. At 60 FPS the time Supported was 2.592–2.625 s, a ratio of
   1.095–1.119 that straddles 1.10 (`inconclusive`), and the 5 s window ended before $x_e$; that led
   to the 8 s sampling.
-- Diagnostic association only, not a qualified result: where both brackets were closed, onset and
-  loss brackets lay within 1.63–1.77 m and 5.22–5.30 m, while the raw exit speed fell with the
-  measured cadence: 4.55 km/h at 120 Hz (run 2), 4.21 at 80 Hz (run 4), 3.41–4.02 at 37–64 Hz and
-  2.38–2.42 at 20 Hz. Only run 2's 120 FPS figure comes from a qualified rate. Vehicle forces stay
-  unchanged in this PR (#45). Whether the step climb depends on the frame rate is a physics
+- Run 2 alone supplied a usable reference. Rates qualified in other runs too (run 1 at 60 FPS,
+  runs 3 and 4 at 20 FPS), but without a usable reference those runs were not compared.
+- Diagnostic only, not a comparison result. Where both brackets were closed, onset brackets lay
+  within 1.63–1.77 m and loss brackets within 5.22–5.30 m. Raw exit speeds by target, with the
+  measured wall-mean cadence, in runs 1 / 2 / 3 / 4:
+  - 120 FPS: 3.83 (62.5 Hz), 4.55 (109.9 Hz), n/a, 4.21 (76.7 Hz);
+  - 60 FPS: 4.02 (57.6 Hz), n/a, 3.51 (37.9 Hz), 3.41 (36.9 Hz);
+  - 20 FPS: n/a, n/a, 2.38 (20.0 Hz), 2.42 (20.0 Hz).
+- The 20 FPS exits were the lowest in both runs that reached $x_e$. The speeds do not fall
+  monotonically with cadence (run 1: 4.02 km/h at 57.6 Hz, 3.83 km/h at 62.5 Hz). Vehicle forces
+  stay unchanged in this PR (#45). Whether the step climb depends on the frame rate is a physics
   follow-up.
 - $W_{sus,long}$ was reported as 0.0 J in every run. The plateau top and the ground are flat, and
   the force follows the supporting face's normal, or world up if the probe misses (§0, "Force
