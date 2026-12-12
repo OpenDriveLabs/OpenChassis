@@ -683,6 +683,18 @@ The busy-wait does not slow only the client: in a Studio playtest the server `He
 to about 20 Hz, so the server-side driver (`ObstacleApproach`, gate sampling) runs at that rate.
 `deltaTimeSim` is quantized to 1/240 s under `Fixed` stepping (20 FPS window: 11/240–13/240 s).
 
+**Qualification host, 2026-12-12** (revision 28a2454, `umbilical test --hidden`, Studio
+`FramerateCap` = −1, read only). Cadences are wall mean / wall median / simulation, in Hz:
+
+| Run | No floor | 50 ms floor | No floor again | Server `Heartbeat` | Result |
+|---|---|---|---|---|---|
+| 1 | 60.3 / 60.3 / 60.0 | 20.0 / 20.0 / 20.0 | 60.0 / 59.9 / 60.0 | 60.3 / 20.4 / 60.3 | 240 `unsupported-rate` |
+| 2 | 60.0 / 60.1 / 60.0 | 20.0 / 20.0 / 20.0 | 57.7 / 60.2 / 60.0 | 60.3 / 20.4 / 58.0 | 240 `unsupported-rate` |
+
+The third window of run 2 held one 0.138 s client frame; it stays within ±10 % of 60 FPS. 240 FPS
+is not reachable on this host without raising the user's frame cap. An earlier `-Open` attempt ended
+without a result (Umbilical could not connect) and counts as an infrastructure failure.
+
 **Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,
 `ObstacleCoastNoBoost`, `WheelJitterCheck`, `RestStability`, `ProfilerSanity`, and the rest of the
