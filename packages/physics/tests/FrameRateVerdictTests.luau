@@ -6,8 +6,8 @@ local FrameRateVerdict = require("../../../apps/demo-place/src/server/FrameRateV
 
 local FrameRateVerdictTests = {}
 
--- A 3 s window at `wallHz` wall cadence and `simHz` simulation cadence.
-local function window(wallHz: number, simHz: number): FrameRateVerdict.Window
+-- A synthetic (simulated, not measured) 3 s window at `wallHz` wall and `simHz` simulation cadence.
+local function window(wallHz: number, simHz: number, floorSec: number?): FrameRateVerdict.Window
 	local intervals = math.floor(wallHz * 3) - 1
 	return {
 		client = {
@@ -20,7 +20,7 @@ local function window(wallHz: number, simHz: number): FrameRateVerdict.Window
 			medianWallDt = 1 / wallHz,
 			maxWallDt = 1 / wallHz,
 			windowSec = 3,
-			frameFloorSec = 0,
+			frameFloorSec = floorSec or 0,
 		},
 		serverHeartbeats = 180,
 		serverWindowSec = 3,
@@ -28,15 +28,45 @@ local function window(wallHz: number, simHz: number): FrameRateVerdict.Window
 	}
 end
 
-function FrameRateVerdictTests.register(Harness: any)
-	Harness.test("FrameRateVerdict: 240 FPS is mandatory for qualification", function()
-		local without = FrameRateVerdict.qualify({ window(20, 20), window(60, 60) })
-		Harness.assertTrue(without.measured, "both windows measured")
-		Harness.assertEqual(without.status, "unsupported-rate", "240 missing")
-		Harness.assertEqual(without.missing[1], 240, "missing rate")
+-- The four windows of a synthetic host whose unfloored cadence is `hostHz`.
+local function probe(hostHz: number): { [string]: FrameRateVerdict.Window }
+	local windows = {}
+	for _, spec in FrameRateVerdict.WINDOWS do
+		local hz = if spec.floorSec > 0 then math.min(hostHz, 1 / spec.floorSec) else hostHz
+		windows[spec.role] = window(hz, hz, spec.floorSec)
+	end
+	return windows
+end
 
-		local all = FrameRateVerdict.qualify({ window(20, 20), window(60, 60), window(240, 240) })
-		Harness.assertEqual(all.status, "rates-reached", "all rates")
+function FrameRateVerdictTests.register(Harness: any)
+	Harness.test("FrameRateVerdict: synthetic stable 240 FPS host reaches every rate", function()
+		local result = FrameRateVerdict.qualify(probe(240))
+		Harness.assertTrue(result.measured, "all windows measured")
+		Harness.assertEqual(result.status, "rates-reached", "all rates")
+		Harness.assertEqual(#result.missing, 0, "nothing missing")
+	end)
+
+	Harness.test("FrameRateVerdict: each target needs its own window", function()
+		local capped = FrameRateVerdict.qualify(probe(60))
+		Harness.assertEqual(capped.status, "unsupported-rate", "synthetic 60 FPS host")
+		Harness.assertEqual(#capped.missing, 1, "only 240 missing")
+		Harness.assertEqual(capped.missing[1], 240, "missing rate")
+
+		-- A rate seen in another window, recovery included, does not count.
+		local windows = probe(240)
+		windows.floor60 = window(240, 240, 1 / 60)
+		windows.recovery = window(60, 60)
+		local result = FrameRateVerdict.qualify(windows)
+		Harness.assertTrue(result.measured, "still measured")
+		Harness.assertEqual(result.missing[1], 60, "60 not reached in its window")
+
+		local slowRecovery = probe(240)
+		slowRecovery.recovery = window(100, 100)
+		Harness.assertEqual(
+			FrameRateVerdict.qualify(slowRecovery).status,
+			"rates-reached",
+			"recovery has no target"
+		)
 	end)
 
 	Harness.test("FrameRateVerdict: simulation cadence alone does not reach a rate", function()
@@ -73,9 +103,31 @@ function FrameRateVerdictTests.register(Harness: any)
 			{ empty = empty, stalled = stalled, noClient = noClient, noServer = noServer }
 		do
 			Harness.assertTrue(not FrameRateVerdict.isValid(bad), label)
-			local result = FrameRateVerdict.qualify({ window(60, 60), bad })
-			Harness.assertEqual(result.status, "invalid-measurement", label)
 		end
+
+		for _, spec in FrameRateVerdict.WINDOWS do
+			local absent = probe(240)
+			absent[spec.role] = nil
+			local result = FrameRateVerdict.qualify(absent)
+			Harness.assertEqual(result.status, "invalid-measurement", "no " .. spec.role)
+
+			for label, bad in
+				{ empty = empty, stalled = stalled, noClient = noClient, noServer = noServer }
+			do
+				local partial = probe(240)
+				partial[spec.role] = bad
+				Harness.assertEqual(
+					FrameRateVerdict.qualify(partial).status,
+					"invalid-measurement",
+					label .. " " .. spec.role
+				)
+			end
+		end
+
+		local wrongFloor = probe(240)
+		wrongFloor.floor60 = window(60, 60, 0)
+		local result = FrameRateVerdict.qualify(wrongFloor)
+		Harness.assertEqual(result.status, "invalid-measurement", "floor not applied")
 		Harness.assertEqual(
 			FrameRateVerdict.qualify({}).status,
 			"invalid-measurement",

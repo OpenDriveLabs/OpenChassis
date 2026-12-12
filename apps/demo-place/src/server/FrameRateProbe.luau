@@ -1,9 +1,9 @@
 --!strict
 -- `ClientFrameRateProbe`: DriveBench-only diagnostic, not in the default run
--- (docs/specs/wheel-contact-edge-force.md §5.4). It samples the client with no frame floor, with a
--- 50 ms `PreRender` floor (20 FPS) and with no floor again. It passes when all three windows are
--- valid measurements; whether 20 / 60 / 240 FPS qualified is reported separately and never assumed
--- from a nominal setting.
+-- (docs/specs/wheel-contact-edge-force.md §5.4). It samples the client over the
+-- `FrameRateVerdict.WINDOWS`: no frame floor, 1/60 s, 50 ms and no floor again. It passes when all
+-- are valid measurements; whether 20 / 60 / 240 FPS qualified is reported separately and never
+-- assumed from a nominal setting.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -72,35 +72,34 @@ end
 function FrameRateProbe.run(_car: Model, bridge: DriverBridge): ScenarioResult
 	bridge.setInput(0, 0, 0, true)
 	task.wait(0.5)
-	local natural = measure(bridge, 0)
-	local floored = measure(bridge, 0.05)
-	local after = measure(bridge, 0)
+	local windows: { [string]: Window } = {}
+	local descriptions = {}
+	for _, spec in FrameRateVerdict.WINDOWS do
+		local window = measure(bridge, spec.floorSec)
+		windows[spec.role] = window
+		table.insert(descriptions, describe(spec.role, window))
+	end
 	bridge.clearInput()
 
-	local result = FrameRateVerdict.qualify({ natural, floored, after })
+	local result = FrameRateVerdict.qualify(windows)
 	local parts = {}
 	for _, target in FrameRateVerdict.TARGETS do
 		local reached = result.reached[tostring(target)]
 		table.insert(parts, string.format("%d:%s", target, if reached then "reached" else "not"))
 	end
+	local metrics: { [string]: any } = table.clone(windows)
+	metrics.qualification = result
 	return {
 		name = "ClientFrameRateProbe",
 		passed = result.measured,
 		details = string.format(
-			"measurement=%s qualification=%s %s %s %s %s",
+			"measurement=%s qualification=%s %s %s",
 			if result.measured then "valid" else "invalid",
 			result.status,
 			table.concat(parts, " "),
-			describe("natural", natural),
-			describe("floor50ms", floored),
-			describe("naturalAfter", after)
+			table.concat(descriptions, " ")
 		),
-		metrics = {
-			natural = natural,
-			floor50ms = floored,
-			naturalAfter = after,
-			qualification = result,
-		},
+		metrics = metrics,
 	}
 end
 

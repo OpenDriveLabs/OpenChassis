@@ -23,6 +23,14 @@ export type Window = {
 	serverRealPhysicsFps: number,
 }
 
+export type Role = "natural" | "floor60" | "floor20" | "recovery"
+
+export type WindowSpec = {
+	role: Role,
+	floorSec: number,
+	targetHz: number?, -- `nil`: the window only has to be a valid measurement
+}
+
 export type Cadence = {
 	wallMeanHz: number,
 	wallMedianHz: number,
@@ -38,10 +46,19 @@ export type Qualification = {
 
 local TOLERANCE = 0.10
 local MIN_WALL_COVERAGE = 0.90
+local FLOOR_EPSILON_SEC = 1e-9
 
 local FrameRateVerdict = {}
 
 FrameRateVerdict.TARGETS = table.freeze({ 20, 60, 240 })
+
+-- The probe's windows, in run order. Each target is judged only in its own window.
+FrameRateVerdict.WINDOWS = table.freeze({
+	table.freeze({ role = "natural", floorSec = 0, targetHz = 240 } :: WindowSpec),
+	table.freeze({ role = "floor60", floorSec = 1 / 60, targetHz = 60 } :: WindowSpec),
+	table.freeze({ role = "floor20", floorSec = 0.05, targetHz = 20 } :: WindowSpec),
+	table.freeze({ role = "recovery", floorSec = 0 } :: WindowSpec),
+})
 
 local function ratio(num: number, den: number): number
 	return if den > 0 then num / den else 0
@@ -82,21 +99,32 @@ function FrameRateVerdict.reaches(window: Window, targetHz: number): boolean
 	return true
 end
 
--- Every window must be a valid measurement, and every target must be reached by one of them.
-function FrameRateVerdict.qualify(windows: { Window }): Qualification
-	local measured = #windows > 0
-	for _, window in windows do
-		measured = measured and FrameRateVerdict.isValid(window)
-	end
+-- A window counts for its role only if the client also applied that role's floor.
+local function isValidFor(window: Window, spec: WindowSpec): boolean
+	local stats = window.client
+	return stats ~= nil
+		and math.abs(stats.frameFloorSec - spec.floorSec) <= FLOOR_EPSILON_SEC
+		and FrameRateVerdict.isValid(window)
+end
+
+-- All windows must be present and valid, and each target must be reached in its own window.
+function FrameRateVerdict.qualify(windows: { [string]: Window }): Qualification
+	local measured = true
 	local reached: { [string]: boolean } = {}
+	for _, spec in FrameRateVerdict.WINDOWS do
+		local window = windows[spec.role]
+		local valid = window ~= nil and isValidFor(window, spec)
+		measured = measured and valid
+		local target = spec.targetHz
+		if target ~= nil then
+			reached[tostring(target)] = window ~= nil
+				and valid
+				and FrameRateVerdict.reaches(window, target)
+		end
+	end
 	local missing: { number } = {}
 	for _, target in FrameRateVerdict.TARGETS do
-		local ok = false
-		for _, window in windows do
-			ok = ok or FrameRateVerdict.reaches(window, target)
-		end
-		reached[tostring(target)] = ok
-		if not ok then
+		if not reached[tostring(target)] then
 			table.insert(missing, target)
 		end
 	end
