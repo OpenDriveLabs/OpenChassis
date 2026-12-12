@@ -48,6 +48,10 @@ export type DriveState = {
 	oldVelocity: Vector3,
 	acceleration: Vector3,
 	centerCFrame: CFrame,
+	-- Runtime step number and its raw deltaTimeSim (DriveBench trace pairing, spec
+	-- wheel-contact-edge-force.md §5.4); behaviour-neutral.
+	stepCount: number,
+	stepDtSim: number,
 	avgWheelSpeed: number,
 	driveWheelSpeed: number,
 	maxWheelSpin: number,

@@ -23,12 +23,13 @@ export type Window = {
 	serverRealPhysicsFps: number,
 }
 
-export type Role = "natural" | "floor60" | "floor20" | "recovery"
+export type Role = "natural" | "floor120" | "floor60" | "floor20" | "recovery"
 
 export type WindowSpec = {
 	role: Role,
 	floorSec: number,
 	targetHz: number?, -- `nil`: the window only has to be a valid measurement
+	required: boolean, -- false: the target is reported but never required (Amendment 2)
 }
 
 export type Cadence = {
@@ -50,15 +51,36 @@ local FLOOR_EPSILON_SEC = 1e-9
 
 local FrameRateVerdict = {}
 
-FrameRateVerdict.TARGETS = table.freeze({ 20, 60, 240 })
+-- Required rates (§5.4 Amendment 2: 120 FPS is the measured reference); 240 is informational.
+FrameRateVerdict.TARGETS = table.freeze({ 20, 60, 120 })
+FrameRateVerdict.INFORMATIONAL = table.freeze({ 240 })
 
 -- The probe's windows, in run order. Each target is judged only in its own window.
 FrameRateVerdict.WINDOWS = table.freeze({
-	table.freeze({ role = "natural", floorSec = 0, targetHz = 240 } :: WindowSpec),
-	table.freeze({ role = "floor60", floorSec = 1 / 60, targetHz = 60 } :: WindowSpec),
-	table.freeze({ role = "floor20", floorSec = 0.05, targetHz = 20 } :: WindowSpec),
-	table.freeze({ role = "recovery", floorSec = 0 } :: WindowSpec),
+	table.freeze(
+		{ role = "natural", floorSec = 0, targetHz = 240, required = false } :: WindowSpec
+	),
+	table.freeze(
+		{ role = "floor120", floorSec = 1 / 120, targetHz = 120, required = true } :: WindowSpec
+	),
+	table.freeze(
+		{ role = "floor60", floorSec = 1 / 60, targetHz = 60, required = true } :: WindowSpec
+	),
+	table.freeze(
+		{ role = "floor20", floorSec = 0.05, targetHz = 20, required = true } :: WindowSpec
+	),
+	table.freeze({ role = "recovery", floorSec = 0, required = false } :: WindowSpec),
 })
+
+-- The `PreRender` floor (s) that produces `targetHz` (Amendment 2 run protocol).
+function FrameRateVerdict.floorFor(targetHz: number): number?
+	for _, spec in FrameRateVerdict.WINDOWS do
+		if spec.targetHz == targetHz and spec.floorSec > 0 then
+			return spec.floorSec
+		end
+	end
+	return nil
+end
 
 local function ratio(num: number, den: number): number
 	return if den > 0 then num / den else 0

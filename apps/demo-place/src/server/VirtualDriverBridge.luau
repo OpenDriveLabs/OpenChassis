@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local FrameRateVerdict = require(script.Parent.FrameRateVerdict)
+local MultiFpsVerdict = require(script.Parent.MultiFpsVerdict)
 
 export type WheelAuditMetrics = {
 	maxWheelJitterMm: number,
@@ -28,7 +29,13 @@ export type ContactMetrics = {
 -- Client frame timing (client/FrameProbe.luau).
 export type FrameStats = FrameRateVerdict.FrameStats
 
+-- Client contact trace (client/ContactTrace.luau, spec §5.4 Amendment 2).
+export type Trace = MultiFpsVerdict.Trace
+
 export type DriverBridge = {
+	-- One client call at R: zero throttle, frame floor, frame probe, contact trace and audit.
+	release: (floorSec: number, obstacleName: string, gateZM: number) -> boolean,
+	stopTrace: () -> Trace?,
 	startFrameProbe: (frameFloorSec: number) -> boolean,
 	stopFrameProbe: () -> FrameStats?,
 	startContactAudit: (obstacleName: string) -> (),
@@ -167,6 +174,22 @@ function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string
 				return res :: WheelAuditMetrics
 			end
 			return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
+		end,
+		release = function(floorSec: number, obstacleName: string, gateZM: number): boolean
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(
+					player,
+					"release",
+					{ floorSec = floorSec, obstacle = obstacleName, gateZM = gateZM }
+				)
+			end)
+			return ok and res == true
+		end,
+		stopTrace = function(): Trace?
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(player, "traceStop")
+			end)
+			return if ok and typeof(res) == "table" then res :: Trace else nil
 		end,
 		startFrameProbe = function(frameFloorSec: number): boolean
 			local ok, res = pcall(function()

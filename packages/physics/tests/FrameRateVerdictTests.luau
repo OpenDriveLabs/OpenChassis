@@ -46,11 +46,25 @@ function FrameRateVerdictTests.register(Harness: any)
 		Harness.assertEqual(#result.missing, 0, "nothing missing")
 	end)
 
+	Harness.test("FrameRateVerdict: 240 FPS is informational, 120 FPS is required", function()
+		-- The qualification host (Amendment 2): natural cadence about 150-200 Hz.
+		local host = FrameRateVerdict.qualify(probe(190))
+		Harness.assertEqual(host.status, "rates-reached", "synthetic 190 FPS host")
+		Harness.assertTrue(not host.reached["240"], "240 reported as not reached")
+		Harness.assertEqual(#host.missing, 0, "240 never missing")
+
+		local capped = FrameRateVerdict.qualify(probe(60))
+		Harness.assertEqual(capped.status, "unsupported-rate", "synthetic 60 FPS host")
+		Harness.assertEqual(#capped.missing, 1, "only 120 missing")
+		Harness.assertEqual(capped.missing[1], 120, "missing rate")
+		Harness.assertEqual(FrameRateVerdict.floorFor(120), 1 / 120, "120 floor")
+		Harness.assertEqual(FrameRateVerdict.floorFor(20), 0.05, "20 floor")
+		Harness.assertEqual(FrameRateVerdict.floorFor(240), nil, "240 has no floor")
+	end)
+
 	Harness.test("FrameRateVerdict: each target needs its own window", function()
 		local capped = FrameRateVerdict.qualify(probe(60))
 		Harness.assertEqual(capped.status, "unsupported-rate", "synthetic 60 FPS host")
-		Harness.assertEqual(#capped.missing, 1, "only 240 missing")
-		Harness.assertEqual(capped.missing[1], 240, "missing rate")
 
 		-- A rate seen in another window, recovery included, does not count.
 		local windows = probe(240)

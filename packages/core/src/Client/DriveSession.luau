@@ -146,6 +146,8 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local preSimConn = RunService.PreSimulation:Connect(function(dtSim: number)
 		Profiler.beginScope("LocalVehicleStep")
 		local fixedDt = math.clamp(dtSim, 1 / 240, 1 / 20)
+		state.stepCount += 1
+		state.stepDtSim = dtSim
 		slowAccum += fixedDt
 		netAccum += fixedDt
 

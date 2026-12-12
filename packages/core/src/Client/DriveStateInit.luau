@@ -106,6 +106,8 @@ function DriveStateInit.createState(
 		oldVelocity = Vector3.zero,
 		acceleration = Vector3.zero,
 		centerCFrame = VehicleRig.computeCenter(rig.wheels),
+		stepCount = 0,
+		stepDtSim = 0,
 		avgWheelSpeed = 0,
 		driveWheelSpeed = 0,
 		maxWheelSpin = 0,
