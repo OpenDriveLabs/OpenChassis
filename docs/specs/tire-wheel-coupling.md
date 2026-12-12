@@ -9,9 +9,10 @@
 ## 1. Goal & Scope
 
 Make the grounded tire solution of `PacejkaTire.solveCornerInto` give the same result at
-20 to 240 Hz. The wheel step becomes a backward Euler solve whose contact force is the
-force the chassis receives, and rolling resistance no longer spins the wheel. The solve
-moves to a new pure module, `packages/physics/src/TireContact.luau`.
+20 to 240 Hz. The solver runs in fixed substeps of at most 1/240 s, each substep is a
+backward Euler wheel solve whose contact force is the force the chassis receives, and
+rolling resistance no longer spins the wheel. Force evaluation and the wheel solve move to
+a new pure module, `packages/physics/src/TireContact.luau`.
 
 Unchanged: the Magic Formula, load sensitivity, camber, the low-speed blends, braking and
 rest damping terms, the lateral energy cap, the airborne path, `Tire.luau` (no wheel
@@ -24,6 +25,9 @@ limits are not changed.
   opposing travel at the wheel centre:
   [NPTEL, Dynamics of Electric and Hybrid Vehicles, module 2 lecture 3](https://archive.nptel.ac.in/content/storage2/courses/108103009/module2/lec3/3.html)
   and [Rolling resistance, "Primary cause"](https://en.wikipedia.org/wiki/Rolling_resistance).
+- Fixed-timestep integration as the project rule for frame-rate independence:
+  [ADR-0002](../adr/0002-shapecast-suspension-and-fps-invariance.md) and
+  [Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/).
 - [Backward Euler method](https://en.wikipedia.org/wiki/Backward_Euler_method#Description):
   the right-hand side is evaluated at the end of the step, giving an algebraic equation
   that is solved by root finding.
@@ -38,10 +42,26 @@ limits are not changed.
 
 ## 3. Mathematical Model (SI)
 
-`Δt` step (s), `ω_0` wheel speed at the start and `ω` at the end of the step (rad/s),
-`R` wheel radius (m), `I_w` wheel inertia (kg·m²), `c` spin damping (N·m·s),
-`T_d` drive torque, `T_b >= 0` brake torque (N·m), `m_c` corner mass (kg),
-`Δt_cap = max(Δt, 1/60)`.
+`Δt` frame step (s), `n` substep count, `h` substep (s), `ω_0` wheel speed at the start and
+`ω` at the end of a substep (rad/s), `R` wheel radius (m), `I_w` wheel inertia (kg·m²),
+`c` spin damping (N·m·s), `T_d` drive torque, `T_b >= 0` brake torque (N·m), `m_c` corner
+mass (kg), `h_cap = max(h, 1/60)`.
+
+### 3.0 Substeps (grounded tire only)
+
+$$n = \operatorname{clamp}(\lceil 240\,\Delta t - 10^{-6} \rceil,\ 1,\ 240), \qquad h = \Delta t / n$$
+
+Each substep evaluates §3.1–3.2 with `h` and the current local contact velocities, then
+advances them with the force it produced:
+
+$$v_{\text{long}} \leftarrow v_{\text{long}} + F_x h / m_c, \qquad v_{\text{lat}} \leftarrow v_{\text{lat}} + F_y h / m_c$$
+
+and carries the synchronised `ω` into the next substep. Normal load, torques, surface and
+camber are held over the frame. Wherever this spec or Phase 4 §3.1 computes `Δt_cap` or
+uses `Δt` inside the grounded solve, read `h_cap` or `h`.
+
+Frames of 1/240, 1/120, 1/60 and 1/20 s therefore run the same substeps. Other frame
+lengths use an `h` between 1/480 and 1/240 s.
 
 ### 3.1 Contact force as a function of wheel speed
 
@@ -66,41 +86,45 @@ limits are not changed.
 The spin-transfer cap on free-rolling slip force is removed: it depended on `Δt`, and the
 implicit balance below already limits the slip impulse to the wheel's momentum change.
 
-### 3.2 Wheel step
+### 3.2 Wheel solve (per substep)
 
-$$r(\omega, T) = I_w (\omega - \omega_0) - \Delta t\,\big(T_d - T - F_w(\omega)\,R - c\,\omega\big) = 0$$
+$$r(\omega, T) = I_w (\omega - \omega_0) - h\,\big(T_d - T - F_w(\omega)\,R - c\,\omega\big) = 0$$
 
 The brake is a Coulomb torque:
 
-- if `T_b > 0` and `|r(0, 0)| <= T_b Δt`, the brake holds: `ω = 0`;
+- if `T_b > 0` and `|r(0, 0)| <= T_b h`, the brake holds: `ω = 0`;
 - otherwise, with `T_b > 0`, `σ = 1` when `r(0, 0) < 0`, else `σ = -1`; the brake torque
   is `σ T_b` and `ω` has the sign of `σ` or is zero.
 
-**Branch selection.** The slip curve falls past its peak, so a long step can admit more
-than one root. The solver takes the first one met going from the previous wheel speed, so
-every step length follows the same branch:
+Root finding:
 
 1. Start at `ω_0` clamped to `±250` (at `0` if the brake is on and `ω_0` is not on the
    side `σ`). If `|r| <= 1e-5` there, stop.
-2. Walk in the direction that reduces `r`, probing in order the speeds
-   `v_long / R + k κ_opt v_denom / R`, `k` in `{-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4}`, that
-   lie ahead of the current point and before the bound (`±250`, or `0` when walking
-   against `σ`). The first sign change brackets the root.
-3. With no sign change up to the bound, probe the bound; if `r` still does not change
-   sign, `ω` is the bound.
-4. Illinois regula falsi inside the bracket until `|r| <= 1e-5` or 24 iterations; on
+2. Walk toward decreasing `|r|`, with the bound `±250`, or `0` when walking against `σ`.
+3. Narrow the bracket with two guesses, each used only if it lies between the current
+   point and the bound: the step linearised with the small-slip stiffness
+   `K = w_x B C (μ_eff F_z) R² / v_denom`, `ω_g = ω_start − r / (I_w + (K + c) h)`, then
+   the rolling speed `v_long / R`.
+4. With no sign change up to the bound, `ω` is the bound.
+5. Illinois regula falsi inside the bracket until `|r| <= 1e-5` or 24 iterations; on
    exhaustion the last iterate is used.
 
-The low-speed roll synchronisation and rest snap then apply to `ω` as today, **except
-when the brake holds the wheel** (`T_b > 0` and solved `ω = 0`), which stays at zero.
+Past the slip peak `r` need not be monotonic at high load and very low speed, so more than
+one root can exist. The method takes one inside the bracket. Because `h` does not depend on
+the frame rate, the choice is the same at every rate.
+
+The low-speed roll synchronisation and rest snap then apply to `ω` once per substep as
+today, **except when the brake holds the wheel** (`T_b > 0` and solved `ω = 0`).
 
 ### 3.3 Outputs and state
 
-`fxN`, `fyN`, the impulses, `gripUtilization` (magnitude before friction scaling over
-`μ_eff F_z`) and `slipRatio` are all evaluated at the solved `ω`, so assists see the slip
-that produced the force. `wheelOmegaNextRadSec` is `ω` after synchronisation.
+`impulseLongNs` and `impulseLatNs` are the sums over the substeps; `fxN` and `fyN` are
+those sums divided by `Δt`. `slipRatio` and `gripUtilization` come from the last substep,
+at its solved `ω`, so assists see the newest slip. `wheelOmegaNextRadSec` is the last
+synchronised `ω`.
 
-The solver runs on one preallocated contact record; a call allocates nothing.
+A call allocates nothing. Terms that do not change between substeps are computed once per
+call.
 
 ## 4. Expected Behavior & Edge Cases
 
@@ -110,20 +134,23 @@ The solver runs on one preallocated contact record; a call allocates nothing.
   `v(t) = v_0 − |F_roll| t / (m_c + I_w/R²)` plus spin damping.
 - **0 km/h / rest and hill hold:** with no torque, `w = 0` at rest, so the force is the
   rest damping term as today and the wheel does not react to it.
-- **Energy:** a passive step (no drive, no brake) does not add chassis plus wheel kinetic
-  energy.
-- **Hard braking:** the chassis never reverses within a step, also with a small
-  co-directional drive torque. A held wheel stays at zero.
+- **Energy:** over a 1/60 or 1/20 s frame a passive wheel (no drive, no brake) does not
+  gain chassis plus wheel kinetic energy from a rolling or near-rolling start. A single
+  1/240 s substep can gain up to 0.01 J through the existing kinematic synchronisation.
+- **Hard braking:** the chassis never reverses, also with a small co-directional drive
+  torque. A held wheel stays at zero.
 - **Saturation:** wheelspin and lockup use the same bounded force for wheel and chassis.
 - **Low speed:** ABS is active only above 2 m/s, so the larger slip of a held wheel below
   that does not change it.
-- **Multi-FPS (20 / 60 / 120 / 240 Hz):** see the limits in §5. Single-step slip from the
-  same state still differs with `Δt`, as any first-order integrator does.
+- **Multi-FPS (20 / 60 / 120 / 240 Hz):** identical contact velocity and wheel speed for
+  a single corner under constant inputs. The chassis integrates position once per frame,
+  so travelled distance still differs slightly.
 - **Invalid input:** the existing `dt <= 0`, `radius <= 0` and ungrounded returns are
-  unchanged. An out-of-range `ω_0` is clamped before solving.
-- **Cost:** a few force evaluations per wheel per step. The existing hot-path budget
-  (`Simcade4CornerStep` p95 <= 0.05 ms, GC <= 128 KB) must still pass; the prototype
-  measured p95 0.015–0.022 ms and 0 KB.
+  unchanged. An out-of-range `ω_0` is clamped before solving. A 1 s frame runs 240
+  substeps.
+- **Cost:** `n` substeps per wheel per frame, 4 at 60 Hz. The existing hot-path budget
+  (`Simcade4CornerStep` p95 <= 0.05 ms, GC <= 128 KB) must pass. The unoptimised
+  prototype measured p95 0.042–0.048 ms and 0 KB.
 
 ## 5. Verification Plan
 
@@ -134,31 +161,32 @@ One corner of the Default Simcade tune, 3 530 N, 360 kg, 0.32 m, surface scales 
 1.05), wheel starting at rolling speed, at 20, 60, 120 and 240 Hz. Speed after 3 s (1 s
 for the lockup); spread is the largest minus the smallest across rates.
 
-| Case | Start (km/h) | Drive / brake (N·m) | Spread in `v0.8.1` | Prototype | Limit |
-|---|---:|---:|---:|---:|---:|
-| Coast | 6 | 0 / 0 | 1.09 | 0.001 | 0.05 |
-| Low-speed coast | 2 | 0 / 0 | 1.07 | 0.004 | 0.05 |
-| Engine braking | 6 | 0 / 5.4 | 0.84 | 0.002 | 0.05 |
-| Engine braking | 6 | 0 / 20 | 0.29 | 0.005 | 0.05 |
-| Brake | 30 | 0 / 400 | 16.2 | 0.000 | 0.05 |
-| Lockup | 50 | 0 / 1885 | 11.3 | 0.29 | 0.5 |
-| Drive | 30 | 150 / 0 | 5.68 | 0.007 | 0.05 |
-| Wheelspin | 20 | 2000 / 0 | 22.9 | 0.42 | 0.7 |
+| Case | Start (km/h) | Drive / brake (N·m) | Spread in `v0.8.1` | Prototype speed (km/h) | Prototype spread | Limit |
+|---|---:|---:|---:|---:|---:|---:|
+| Coast | 6 | 0 / 0 | 1.09 | 4.292 | 0.000 | 0.02 |
+| Low-speed coast | 2 | 0 / 0 | 1.07 | 0.029 | 0.000 | 0.02 |
+| Engine braking | 6 | 0 / 5.4 | 0.84 | 3.810 | 0.000 | 0.02 |
+| Engine braking | 6 | 0 / 20 | 0.29 | 2.509 | 0.000 | 0.02 |
+| Brake | 30 | 0 / 400 | 16.2 | 0.000 | 0.000 | 0.02 |
+| Lockup | 50 | 0 / 1885 | 11.3 | 18.835 | 0.000 | 0.02 |
+| Drive | 30 | 150 / 0 | 5.68 | 41.231 | 0.000 | 0.02 |
+| Wheelspin | 20 | 2000 / 0 | 22.9 | 93.842 | 0.000 | 0.02 |
 
-Also assert, each in both travel directions:
+The speed column is asserted at ± 0.05 km/h at every rate, so a uniform error cannot pass
+the spread check. Also assert, each in both travel directions:
 
-- absolute anchors at every rate, so a uniform error cannot pass the spread check: the
-  6 km/h coast ends at 4.29 ± 0.05 km/h, the 5.4 N·m case at 3.81 ± 0.05 km/h and the
-  20 N·m case at 2.51 ± 0.05 km/h;
-- launch near breakaway: 1 220 N·m from rest for 0.5 s ends within 0.15 km/h across rates;
+- 2 m/s rolling with 1 330 N·m of drive for 0.5 s ends at 26.79 ± 0.05 km/h;
+- 2 m/s rolling with 1 200 N·m of brake for 0.5 s stops;
+- launch from rest with 1 220 N·m for 0.5 s ends at 18.03 ± 0.05 km/h;
 - hard stop: from ±0.1 and ±0.5 m/s with 1 885 N·m, alone and with 0.1 N·m of
-  co-directional drive, one step never changes the sign of the speed;
-- held wheel: 1 m/s, `ω_0 = 0`, 1 885 N·m returns `ω = 0` and slip `∓0.5`;
-- passive energy: one step from 0.24 m/s rolling does not increase
-  `m_c v²/2 + I_w ω²/2`;
+  co-directional drive, one call never changes the sign of the speed;
+- held wheel: 1 m/s, `ω_0 = 0`, 1 885 N·m returns `ω = 0` and an opposing slip ratio;
+- passive energy over one 1/60 and one 1/20 s call: from 0.24 m/s rolling at 3 530 N, and
+  from 0.25 m/s with `ω_0 = 0.4` at 400 N;
 - saturation: 1 m/s forward, 1.2 m/s lateral, 800 N·m of brake gives
-  `gripUtilization > 1`, a force inside the friction circle, and
-  `I_w (ω − ω_0) = Δt (−σ T_b − F_w R − c ω)` within `1e-4` kg·m²·rad/s;
+  `gripUtilization > 1` and a force inside the friction circle;
+- `TireContact` directly: the solved `ω` satisfies `|r| <= 1e-4` in that saturated case
+  and in a wheelspin case;
 - `ω_0 = 300` returns a speed within `±250`.
 
 ### 5.2 Existing tests

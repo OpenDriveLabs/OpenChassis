@@ -14,17 +14,22 @@ depended on the frame rate ([#49](https://github.com/OpenDriveLabs/OpenChassis/i
 
 ## Decision
 
-1. Solve each grounded wheel with backward Euler: find the end-of-step wheel speed at
-   which the torque balance holds for the contact force at that speed, and give the
-   chassis that same force. Friction and stopping bounds are part of the force function.
-2. Treat the brake as a Coulomb torque that can hold the wheel at zero.
-3. Apply rolling resistance and rest damping to the chassis only; the wheel reacts to slip
+1. Run the grounded tire in fixed substeps of at most 1/240 s inside the corner solver,
+   advancing its local contact velocity, so every frame rate runs the same computation.
+2. Solve each substep with backward Euler: find the wheel speed at which the torque balance
+   holds for the contact force at that speed, and give the chassis that same force.
+   Friction and stopping bounds are part of the force function.
+3. Treat the brake as a Coulomb torque that can hold the wheel at zero.
+4. Apply rolling resistance and rest damping to the chassis only; the wheel reacts to slip
    and brake forces.
-4. When a step admits several roots, take the first one going from the previous wheel speed.
 
-Alternatives rejected: linearising the force about the old state (collapses toward zero
-force in wheelspin and needs separate bounds for wheel and chassis), and sub-stepping the
-tire (cost grows with step length and only shrinks the error).
+Alternatives rejected, each tried as a prototype:
+
+- One linearised force correction per frame: collapses toward zero force in wheelspin.
+- One backward Euler solve per frame: several roots at long steps, so the branch and the
+  brake hold depended on the frame rate.
+- Substeps of the previous semi-implicit step: rate independent, but the chassis received
+  more impulse than the wheel lost.
 
 Formulas and limits: [spec](../specs/tire-wheel-coupling.md).
 
@@ -37,7 +42,7 @@ Formulas and limits: [spec](../specs/tire-wheel-coupling.md).
 
 ### Negative / Trade-offs
 
-- Several force evaluations per wheel per step instead of one.
+- Several substeps and force evaluations per wheel per frame instead of one.
 - Cars coast a shorter distance: the full rolling resistance now acts.
 
 ### Compliance & Verification
