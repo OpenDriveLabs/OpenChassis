@@ -650,8 +650,8 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
 - On the qualification host the 120 FPS run also needs a visible Studio window
   (`drivebench.ps1 -Show`). With the raised cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 /
   60.0 Hz (wall mean / wall median / simulation) during the coast, although the parked probe in the
-  same session qualified 120 FPS. The only qualified 120 FPS coast, 109.9 / 120.0 / 120.0 Hz, ran in
-  a visible window; two later visible attempts still missed the band (host evidence, PR #48). A
+  same session qualified 120 FPS. Both qualified 120 FPS coasts ran in a visible window, and two
+  other visible attempts missed the band (host evidence, PR #48). A
   visible window is necessary on this host, not sufficient.
 - Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s, so a 1/120 s frame is expected to
   step 2/240 s. Hidden-mode `natural` windows at 140 Hz already measured a median `dtSim` of
@@ -919,7 +919,7 @@ Runs 3 and 4, at graphics quality level 1, measured lower rates than run 2. The 
 identify the bottleneck. **None of these four runs produced the 240 FPS reference on this host.**
 At the time, §5.4 stayed unimplemented. This evidence led to the 120 FPS reference above.
 
-**`ObstacleStepCoastMultiFps` attempts, 2026-12-12** (PR #48 implementation before review, Studio
+**`ObstacleStepCoastMultiFps` attempts, 2026-12-12** (PR #48, Studio
 `FramerateCap` = 240 as above). Every attempt is kept. Cadences are wall mean / wall median /
 simulation in Hz, and the exit speed is at $x_e$ in km/h:
 
@@ -929,32 +929,40 @@ simulation in Hz, and the exit speed is at $x_e$ in km/h:
 | 2 | visible, 5 s | 109.9 / 120.0 / 120.0, `pass`, exit 4.55 | 55.7 / 55.5 / 60.0, `inconclusive`, exit n/a | 20.0 / 20.0 / 20.0, `behaviour`, exit n/a | fail |
 | 3 | visible, 8 s | 84.8 / 90.0 / 80.0, `invalid-entry` (4.13 km/h at G), segments open, exit n/a | 37.9 / 38.6 / 40.0, `unsupported-rate`, exit 3.51 | 20.0 / 20.0 / 20.0, exit 2.38 | `invalid-reference` |
 | 4 | visible, 8 s | 76.7 / 80.3 / 80.0, `unsupported-rate`, exit 4.21 | 36.9 / 36.8 / 34.3, `unsupported-rate`, exit 3.41 | 20.0 / 20.0 / 20.0, exit 2.42 | `invalid-reference` |
+| 5 | visible, 8 s (`7744703`) | 117.3 / 120.0 / 120.0, `pass`, exit 4.78 | 60.0 / 60.0 / 60.0, `behaviour`, exit 4.02 | 20.0 / 20.0 / 20.0, `behaviour`, exit 2.85 | fail |
 
-- Run 2 is the only run with a usable reference, and the only qualified 120 FPS coast; it used a
-  visible window. The two later visible attempts (runs 3 and 4) still missed the 120 FPS band, and
-  neither 8 s attempt produced a usable reference.
+- Run 2 supplied the first usable reference. Runs 3 and 4 used visible 8 s windows and still
+  missed the 120 FPS band.
 - Against run 2's reference, 20 FPS was `behaviour`: peak $F_z$ (FL 6056 vs 5428 N, +11.6 %) and
   time Supported (FL and FR 2.650–2.750 s vs 2.346–2.367 s, ratio 1.12–1.17) were proven outside
   their limits. Its onset and loss positions were `inconclusive`; the 20 FPS exception did not
   apply, because its durations failed. At 60 FPS the time Supported was 2.592–2.625 s, a ratio of
   1.095–1.119 that straddles 1.10 (`inconclusive`), and the 5 s window ended before $x_e$; that led
   to the 8 s sampling.
-- Run 2 alone supplied a usable reference. Rates qualified in other runs too (run 1 at 60 FPS,
-  runs 3 and 4 at 20 FPS), but without a usable reference those runs were not compared.
+- Run 1 at 60 FPS and runs 3 and 4 at 20 FPS qualified for their own rates. Those runs had no
+  usable reference for comparison.
 - Diagnostic only, not a comparison result. Where both brackets were closed, onset brackets lay
   within 1.63–1.77 m and loss brackets within 5.22–5.30 m. Raw exit speeds by target, with the
   measured wall-mean cadence, in runs 1 / 2 / 3 / 4:
   - 120 FPS: 3.83 (62.5 Hz), 4.55 (109.9 Hz), n/a, 4.21 (76.7 Hz);
   - 60 FPS: 4.02 (57.6 Hz), n/a, 3.51 (37.9 Hz), 3.41 (36.9 Hz);
   - 20 FPS: n/a, n/a, 2.38 (20.0 Hz), 2.42 (20.0 Hz).
-- The 20 FPS exits were the lowest in both runs that reached $x_e$. The speeds do not fall
+- The 20 FPS exits were the lowest in runs 3 and 4. The speeds do not fall
   monotonically with cadence (run 1: 4.02 km/h at 57.6 Hz, 3.83 km/h at 62.5 Hz). Vehicle forces
   stay unchanged in this PR (#45). Whether the step climb depends on the frame rate is a physics
-  follow-up.
+  follow-up tracked in #49.
+- Run 5 qualified all three rates. The entry gates were 6.10, 6.00 and 5.98 km/h at 120, 60 and
+  20 FPS, respectively. Both lower rates passed their own checks. At 60 FPS the exit was
+  4.02 km/h against a predicted 4.65 km/h. At 20 FPS it was 2.85 km/h against 4.63 km/h.
+  Both differences exceeded the 0.5 km/h limit. At 20 FPS both peak loads were about 21% above the
+  reference (FL 6619 versus 5450 N; FR 6594 versus 5444 N), and the bounded supported durations
+  were 2.550–2.650 s (reference FL 2.267–2.288 s, FR 2.275–2.300 s). Both duration ratios were
+  above 1.10. The 20 FPS position exception did not apply to its inconclusive brackets.
 - $W_{sus,long}$ was reported as 0.0 J in every run. The plateau top and the ground are flat, and
   the force follows the supporting face's normal, or world up if the probe misses (§0, "Force
   direction"), so it has no component along the lane.
-- `maxGroundPenetrationM` stayed between 0.03 and 0.10 m and `maxVerticalVelMs` at or below 0.56 m/s.
+- `maxGroundPenetrationM` stayed between approximately 0.03 and 0.11 m and `maxVerticalVelMs` at or
+  below 0.56 m/s.
 - Host cadence varied between attempts: the parked probe qualified 120 FPS in the same session as
   run 1, while runs 3 and 4 held the 120 FPS run at about 80 Hz and the 60 FPS run below 40 Hz.
   The scenario therefore stays opt-in (Default run).

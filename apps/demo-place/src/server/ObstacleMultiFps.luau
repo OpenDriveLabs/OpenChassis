@@ -171,8 +171,6 @@ local function describe(rec: RunRecord, res: MultiFpsVerdict.RunResult): (string
 			commonM = res.commonM,
 			samples = #samples,
 			traceBrokenReason = if tr ~= nil then tr.brokenReason else nil,
-			frontLeft = frontLeft,
-			frontRight = frontRight,
 			peakFrontLeftN = MultiFpsVerdict.peakFz(samples, "fl"),
 			peakFrontRightN = MultiFpsVerdict.peakFz(samples, "fr"),
 		}
