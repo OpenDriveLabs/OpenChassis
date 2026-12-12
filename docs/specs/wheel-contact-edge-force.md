@@ -600,6 +600,72 @@ Each run is compared with the 240 FPS run:
 - time Supported on the plateau: within ±10 %;
 - $W_{sus,long} \le 50$ J in each run.
 
+#### Measured feasibility and proposed correction (#45, pending independent review)
+
+This subsection is a **proposal**. `ObstacleStepCoastMultiFps` is not implemented until a reviewer
+other than its author approves it. Until then the paragraphs above stay in force, except that the
+scenario is not added to the default run (see "Default run" below).
+
+**Sources.**
+- `RunService.PreSimulation`: fires every frame before the physics simulation; `deltaTimeSim` is
+  the time the current frame steps the simulation, not accounting for physics throttling
+  ([RunService](https://create.roblox.com/docs/reference/engine/classes/RunService#PreSimulation)).
+- Client frame cap: "The default client frame rate cap is 60 FPS. However, users can raise their
+  frame rate cap up to 240 FPS on Windows"
+  ([Identify performance issues](https://create.roblox.com/docs/performance-optimization/identify#client-compute)).
+  No scriptable property sets this cap: `UserGameSettings` documents none, and
+  `RenderSettings.FrameRateManager` only scales render quality
+  ([UserGameSettings](https://create.roblox.com/docs/reference/engine/classes/UserGameSettings),
+  [FramerateManagerMode](https://create.roblox.com/docs/reference/engine/enums/FramerateManagerMode)).
+- `Workspace.PhysicsSteppingMethod = Fixed` (set in `default.project.json`) advances every
+  assembly at 240 Hz
+  ([PhysicsSteppingMethod](https://create.roblox.com/docs/reference/engine/enums/PhysicsSteppingMethod)).
+
+**Measurement tool.** `ClientFrameRateProbe` (DriveBench diagnostic, not in the default run;
+`apps/demo-place/src/server/FrameRateProbe.luau`, `src/client/FrameProbe.luau`) measures the median
+client `deltaTimeSim` over 3 s windows: no frame floor, a 50 ms `PreRender` busy-wait floor, and no
+floor again. It also records the server `Heartbeat` rate and `GetRealPhysicsFPS` in each window.
+It reads settings and never writes them.
+
+**Qualification host, 2026-12-12** (revision 2237667 plus the probe, `umbilical test --hidden`,
+Studio `FramerateCap` = −1 in `GlobalBasicSettings_13_Studio.xml`, read only):
+
+| Run | No floor | 50 ms floor | No floor again | 240 FPS |
+|---|---|---|---|---|
+| hidden 1 | 60.0 FPS, server Heartbeat 60.3 Hz | 20.0 FPS, server Heartbeat 20.4 Hz | 60.0 FPS | unreachable |
+| hidden 2 | 60.0 FPS, server Heartbeat 60.3 Hz | 20.0 FPS, server Heartbeat 20.1 Hz | 60.0 FPS | unreachable |
+| `-Open` | no result: Umbilical could not connect (port 34873 refused) | | | infrastructure failure |
+
+Findings:
+1. **240 FPS is not reachable on this host** without raising the user's Roblox frame cap, which is
+   a per-user setting outside the repository. The harness must not change it (AGENTS.md: no
+   Studio-only state; the task forbids system-wide changes).
+2. **The 50 ms floor also slows the server.** In a Studio playtest the client busy-wait drops the
+   server `Heartbeat` to about 20 Hz, so the server-side driver (`ObstacleApproach`, gate sampling)
+   runs at 20 Hz too. At 6 km/h that is 0.083 m of travel between server samples.
+3. **`deltaTimeSim` is quantized to 1/240 s** under `Fixed` stepping: the 20 FPS window spans
+   11/240–13/240 s (p10–p90), the 60 FPS window 3/240–5/240 s. The median stays within ±10 %.
+4. **The ±0.05 m onset limit is finer than one 20 FPS step.** The client runtime classifies
+   contact once per `PreSimulation`. At 6 km/h one 50 ms step is 0.083 m of travel, so a
+   Supported onset or loss at 20 FPS can only be located to within one step.
+
+**Proposed changes** (for the reviewer; none of them relaxes a limit):
+- **Default run.** The scenario joins the `scripts/drivebench.ps1` defaults only after
+  `ClientFrameRateProbe` measures 240 FPS ±10 % on the qualification host. Until then it runs only
+  when named, and the default suite stays at its current scenarios.
+- **Unsupported rate.** A target not reached within ±10 % still fails the scenario (no skip), with
+  `verdict=unsupported-rate` and the measured rate, separately from `invalid-entry`,
+  `invalid-control` and `behaviour`. Each rate keeps its own measured result.
+- **Reference.** The 240 FPS run stays the reference. Without it no comparison counts as a pass;
+  a 20 vs 60 FPS comparison may be printed, labelled informational.
+- **Server coupling.** Each run records the measured server `Heartbeat` rate next to the client
+  rate, and all distances are taken from client-side samples (`ContactAudit`), not from server
+  `Heartbeat` samples.
+- **Open question for the reviewer (finding 4).** Either keep ±0.05 m and accept that 20 FPS may
+  fail on step quantization alone, or define onset as the front-axle distance interpolated between
+  the last non-Supported and first Supported client step. The implementation will follow the
+  reviewed answer and will not change the limit on its own.
+
 **Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,
 `ObstacleCoastNoBoost`, `WheelJitterCheck`, `RestStability`, `ProfilerSanity`, and the rest of the

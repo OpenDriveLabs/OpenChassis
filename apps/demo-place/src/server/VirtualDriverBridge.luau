@@ -23,7 +23,22 @@ export type ContactMetrics = {
 	peakDriveTorqueNm: number,
 }
 
+-- Client frame timing (client/FrameProbe.luau).
+export type FrameStats = {
+	frames: number,
+	medianDtSim: number,
+	p10DtSim: number,
+	p90DtSim: number,
+	medianWallDt: number,
+	maxWallDt: number,
+	measuredFps: number,
+	windowSec: number,
+	frameFloorSec: number,
+}
+
 export type DriverBridge = {
+	startFrameProbe: (frameFloorSec: number) -> boolean,
+	stopFrameProbe: () -> FrameStats?,
 	startContactAudit: (obstacleName: string) -> (),
 	stopContactAudit: () -> ContactMetrics?,
 	setInput: (throttle: number, brake: number, steer: number, pBrake: boolean?) -> (),
@@ -160,6 +175,18 @@ function VirtualDriverBridge.setup(car: Model): (DriverBridge?, () -> (), string
 				return res :: WheelAuditMetrics
 			end
 			return { maxWheelJitterMm = 0, maxGroundPenetrationM = 0, samples = 0 }
+		end,
+		startFrameProbe = function(frameFloorSec: number): boolean
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(player, "frameStart", frameFloorSec)
+			end)
+			return ok and res == true
+		end,
+		stopFrameProbe = function(): FrameStats?
+			local ok, res = pcall(function()
+				return wheelAuditFn:InvokeClient(player, "frameStop")
+			end)
+			return if ok and typeof(res) == "table" then res :: FrameStats else nil
 		end,
 		startContactAudit = function(obstacleName: string)
 			pcall(function()

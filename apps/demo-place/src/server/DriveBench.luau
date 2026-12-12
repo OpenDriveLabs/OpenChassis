@@ -10,6 +10,7 @@ local ContactEdgeProbe = require(script.Parent.ContactEdgeProbe)
 local DriveManeuvers = require(script.Parent.DriveManeuvers)
 local DriveStabilityManeuvers = require(script.Parent.DriveStabilityManeuvers)
 local DriveStaticChecks = require(script.Parent.DriveStaticChecks)
+local FrameRateProbe = require(script.Parent.FrameRateProbe)
 local ObstacleEdgeManeuvers = require(script.Parent.ObstacleEdgeManeuvers)
 
 local Profiler = OpenChassisCore.Profiler
@@ -40,6 +41,8 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	ObstacleStepCoastLowSpeed = ObstacleEdgeManeuvers.stepCoastLowSpeed,
 	ObstacleTallStepCoast = ObstacleEdgeManeuvers.tallStepCoast,
 	ObstacleWallCoast = ObstacleEdgeManeuvers.wallCoast,
+	-- Diagnostic only, not in the default run (wheel-contact-edge-force.md §5.4).
+	ClientFrameRateProbe = FrameRateProbe.run,
 }
 
 function DriveBench.tryRun()
