@@ -32,6 +32,8 @@ local tireInput: Physics.PacejkaCornerInput = {
 	surfaceRollingScale = 1,
 	driveTorqueNm = 0,
 	brakeTorqueNm = 0,
+	externalAccelLongMs2 = 0,
+	externalAccelLatMs2 = 0,
 }
 
 local tireOut: Physics.PacejkaCornerOutput = {
@@ -176,6 +178,9 @@ function CornerTractionStep.stepCorners(
 		tireInput.surfaceRollingScale = surfOut.rollingScale
 		tireInput.driveTorqueNm = cornerDriveNm
 		tireInput.brakeTorqueNm = cornerBrakeNm
+		-- Gravity along the contact plane, so a slow frame does not lose a slope between substeps.
+		tireInput.externalAccelLongMs2 = if grounded then -susState.gravityMs2 * wForward.Y else 0
+		tireInput.externalAccelLatMs2 = if grounded then -susState.gravityMs2 * wRight.Y else 0
 
 		PacejkaTire.solveCornerInto(tune.Simcade.pacejkaTire, tireInput, dt, tireOut)
 

@@ -59,6 +59,7 @@ export type WheelCornerState = {
 export type SuspensionState = {
 	rig: ResolvedRig,
 	weightBrick: BasePart,
+	gravityMs2: number,
 	aeroForce: VectorForce,
 	raycastParams: RaycastParams,
 	corners: { WheelCornerState },
@@ -276,6 +277,7 @@ function SuspensionCornerInit.createState(
 	return {
 		rig = rig,
 		weightBrick = weightBrick,
+		gravityMs2 = gravityMs2,
 		aeroForce = aeroForce,
 		raycastParams = rayParams,
 		corners = corners,
