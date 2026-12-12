@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases after v0.8.0 are written by release-please from the Conventional Commit titles of merged
 pull requests.
 
+## [0.8.1](https://github.com/OpenDriveLabs/OpenChassis/compare/v0.8.0...v0.8.1) (2026-12-12)
+
+
+### Fixed
+
+* **physics:** preserve wheel contact and prevent obstacle edge boost ([#30](https://github.com/OpenDriveLabs/OpenChassis/issues/30)) ([ef0e912](https://github.com/OpenDriveLabs/OpenChassis/commit/ef0e912cf0d260ee0d60a9a010302c2b9c92edaa))
+* **physics:** stop the Magic Formula tire term from reversing sign ([#25](https://github.com/OpenDriveLabs/OpenChassis/issues/25)) ([fde66ab](https://github.com/OpenDriveLabs/OpenChassis/commit/fde66ab65d95a03177663f5299db6147188afcb1))
+* **release:** verify artifacts and recover interrupted uploads ([#40](https://github.com/OpenDriveLabs/OpenChassis/issues/40)) ([ea1d88a](https://github.com/OpenDriveLabs/OpenChassis/commit/ea1d88af258eb33bb092c22f2c6b94ff9ef4da45))
+
+
+### Documentation
+
+* review specs instead of waiting for manual approval ([#26](https://github.com/OpenDriveLabs/OpenChassis/issues/26)) ([dffa00f](https://github.com/OpenDriveLabs/OpenChassis/commit/dffa00f3c49b02412deadd2f9ec85244c4e09466))
+* **spec:** record that the qualification host cannot reach 240 FPS ([#47](https://github.com/OpenDriveLabs/OpenChassis/issues/47)) ([7a4f53a](https://github.com/OpenDriveLabs/OpenChassis/commit/7a4f53a73755a0738ef20e3cee6f5dc253e23fab))
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
