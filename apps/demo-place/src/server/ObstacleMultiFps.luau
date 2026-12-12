@@ -162,6 +162,8 @@ local function describe(rec: RunRecord, res: MultiFpsVerdict.RunResult): (string
 			notes = res.notes,
 			cadence = hz,
 			frames = stats,
+			serverHeartbeatHz = rec.window.serverHeartbeats / rec.window.serverWindowSec,
+			serverRealPhysicsFps = rec.window.serverRealPhysicsFps,
 			entry = rec.entry,
 			own = rec.run.own,
 			wSusLongJ = if tr ~= nil then tr.wSusLongJ else nil,
