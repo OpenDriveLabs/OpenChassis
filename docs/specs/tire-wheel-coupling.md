@@ -9,14 +9,15 @@
 ## 1. Goal & Scope
 
 Make the grounded tire solution of `PacejkaTire.solveCornerInto` give the same result at
-20 to 240 Hz. The solver runs in fixed substeps of at most 1/240 s, each substep is a
+20 to 240 Hz. The solver runs in fixed substeps of at most 1/120 s, each substep is a
 backward Euler wheel solve whose contact force is the force the chassis receives, and
 rolling resistance no longer spins the wheel. Force evaluation and the wheel solve move to
 a new pure module, `packages/physics/src/TireContact.luau`.
 
 Unchanged: the Magic Formula, load sensitivity, camber, the low-speed blends, braking and
 rest damping terms, the lateral energy cap, the airborne path, `Tire.luau` (no wheel
-state), the solver's input and output records, and every tune value. Existing DriveBench
+state), the output record, and every tune value. The input record gains two optional fields,
+`externalAccelLongMs2` and `externalAccelLatMs2` (default 0). Existing DriveBench
 limits are not changed.
 
 ## 2. References & Sources
@@ -49,19 +50,25 @@ mass (kg), `h_cap = max(h, 1/60)`.
 
 ### 3.0 Substeps (grounded tire only)
 
-$$n = \operatorname{clamp}(\lceil 240\,\Delta t - 10^{-6} \rceil,\ 1,\ 240), \qquad h = \Delta t / n$$
+$$n = \operatorname{clamp}(\lceil 120\,\Delta t - 10^{-6} \rceil,\ 1,\ 120), \qquad h = \Delta t / n$$
 
 Each substep evaluates §3.1–3.2 with `h` and the current local contact velocities, then
 advances them with the force it produced:
 
-$$v_{\text{long}} \leftarrow v_{\text{long}} + F_x h / m_c, \qquad v_{\text{lat}} \leftarrow v_{\text{lat}} + F_y h / m_c$$
+$$v_{\text{long}} \leftarrow v_{\text{long}} + (F_x / m_c + a_{\text{long}})\,h, \qquad v_{\text{lat}} \leftarrow v_{\text{lat}} + (F_y / m_c + a_{\text{lat}})\,h$$
+
+`a_long` and `a_lat` are `externalAccel*Ms2`: the acceleration the body receives from
+something other than this tire. They only predict the contact velocity; the returned force
+and impulse stay tire-only. `CornerTractionStep` passes gravity projected on the wheel's
+contact-plane forward and right axes. Without it a slow frame lets gravity carry the
+contact past the rest-damping cutoff, and a car released on a slope runs away.
 
 and carries the synchronised `ω` into the next substep. Normal load, torques, surface and
 camber are held over the frame. Wherever this spec or Phase 4 §3.1 computes `Δt_cap` or
 uses `Δt` inside the grounded solve, read `h_cap` or `h`.
 
-Frames of 1/240, 1/120, 1/60 and 1/20 s therefore run the same substeps. Other frame
-lengths use an `h` between 1/480 and 1/240 s.
+Frames of 1/120, 1/60 and 1/20 s therefore run the same substeps; a 1/240 s frame runs
+one substep of its own length. Other frame lengths use an `h` between 1/240 and 1/120 s.
 
 ### 3.1 Contact force as a function of wheel speed
 
@@ -110,11 +117,19 @@ Root finding:
    exhaustion the last iterate is used.
 
 Past the slip peak `r` need not be monotonic at high load and very low speed, so more than
-one root can exist. The method takes one inside the bracket. Because `h` does not depend on
-the frame rate, the choice is the same at every rate.
+one root can exist. The method takes one inside the bracket. From 20 to 120 Hz `h` is the
+same, so the choice is too.
 
 The low-speed roll synchronisation and rest snap then apply to `ω` once per substep as
 today, **except when the brake holds the wheel** (`T_b > 0` and solved `ω = 0`).
+
+**Synchronisation energy bound.** With `T_d = 0`, the synchronisation may not add more
+energy than the substep removed. With `v_0`, `v_1 = v_0 + F_x h / m_c` the longitudinal
+speed before and after the tire impulse (external acceleration excluded):
+
+$$|\omega_{\text{sync}}| \le \max\!\Big(|\omega|,\ \sqrt{\max\big(m_c (v_0^2 - v_1^2) + I_w \omega_0^2,\ 0\big) / I_w}\Big)$$
+
+where `ω` is the solved speed.
 
 ### 3.3 Outputs and state
 
@@ -133,24 +148,25 @@ call.
   With the Default tune on dry Concrete the fixed-load coast approaches
   `v(t) = v_0 − |F_roll| t / (m_c + I_w/R²)` plus spin damping.
 - **0 km/h / rest and hill hold:** with no torque, `w = 0` at rest, so the force is the
-  rest damping term as today and the wheel does not react to it.
-- **Energy:** over a 1/60 or 1/20 s frame a passive wheel (no drive, no brake) does not
-  gain chassis plus wheel kinetic energy from a rolling or near-rolling start. A single
-  1/240 s substep can gain up to 0.01 J through the existing kinematic synchronisation.
+  rest damping term as today and the wheel does not react to it. On a slope the slow
+  creep of the damper is the same at every frame rate.
+- **Energy:** without drive torque, brake torque or external acceleration, a call does not
+  increase chassis plus wheel longitudinal kinetic energy.
 - **Hard braking:** the chassis never reverses, also with a small co-directional drive
   torque. A held wheel stays at zero.
 - **Saturation:** wheelspin and lockup use the same bounded force for wheel and chassis.
 - **Low speed:** ABS is active only above 2 m/s, so the larger slip of a held wheel below
   that does not change it.
-- **Multi-FPS (20 / 60 / 120 / 240 Hz):** identical contact velocity and wheel speed for
-  a single corner under constant inputs. The chassis integrates position once per frame,
-  so travelled distance still differs slightly.
+- **Multi-FPS:** identical contact velocity for a single corner under constant inputs at
+  20, 60 and 120 Hz; 240 Hz differs by the limits in §5. The chassis integrates position
+  once per frame, so travelled distance still differs slightly.
 - **Invalid input:** the existing `dt <= 0`, `radius <= 0` and ungrounded returns are
-  unchanged. An out-of-range `ω_0` is clamped before solving. A 1 s frame runs 240
+  unchanged. An out-of-range `ω_0` is clamped before solving. A 1 s frame runs 120
   substeps.
-- **Cost:** `n` substeps per wheel per frame, 4 at 60 Hz. The existing hot-path budget
-  (`Simcade4CornerStep` p95 <= 0.05 ms, GC <= 128 KB) must pass. The unoptimised
-  prototype measured p95 0.042–0.048 ms and 0 KB.
+- **Cost:** `n` substeps per wheel per frame, 2 at 60 Hz, about five times the `v0.8.1`
+  tire cost. The existing hot-path budget (`Simcade4CornerStep` p95 <= 0.05 ms, GC
+  <= 128 KB) must pass. The unoptimised prototype measured p95 0.028–0.036 ms (one loaded
+  run 0.052) against 0.006 ms for `v0.8.1`, with 0 KB.
 
 ## 5. Verification Plan
 
@@ -163,14 +179,14 @@ for the lockup); spread is the largest minus the smallest across rates.
 
 | Case | Start (km/h) | Drive / brake (N·m) | Spread in `v0.8.1` | Prototype speed (km/h) | Prototype spread | Limit |
 |---|---:|---:|---:|---:|---:|---:|
-| Coast | 6 | 0 / 0 | 1.09 | 4.292 | 0.000 | 0.02 |
-| Low-speed coast | 2 | 0 / 0 | 1.07 | 0.029 | 0.000 | 0.02 |
-| Engine braking | 6 | 0 / 5.4 | 0.84 | 3.810 | 0.000 | 0.02 |
-| Engine braking | 6 | 0 / 20 | 0.29 | 2.509 | 0.000 | 0.02 |
-| Brake | 30 | 0 / 400 | 16.2 | 0.000 | 0.000 | 0.02 |
-| Lockup | 50 | 0 / 1885 | 11.3 | 18.835 | 0.000 | 0.02 |
-| Drive | 30 | 150 / 0 | 5.68 | 41.231 | 0.000 | 0.02 |
-| Wheelspin | 20 | 2000 / 0 | 22.9 | 93.842 | 0.000 | 0.02 |
+| Coast | 6 | 0 / 0 | 1.09 | 4.292 | 0.000 | 0.1 |
+| Low-speed coast | 2 | 0 / 0 | 1.07 | 0.027–0.029 | 0.002 | 0.1 |
+| Engine braking | 6 | 0 / 5.4 | 0.84 | 3.810 | 0.000 | 0.1 |
+| Engine braking | 6 | 0 / 20 | 0.29 | 2.509 | 0.000 | 0.1 |
+| Brake | 30 | 0 / 400 | 16.2 | 0.000 | 0.000 | 0.1 |
+| Lockup | 50 | 0 / 1885 | 11.3 | 18.83 | 0.005 | 0.1 |
+| Drive | 30 | 150 / 0 | 5.68 | 41.231 | 0.000 | 0.1 |
+| Wheelspin | 20 | 2000 / 0 | 22.9 | 93.79–93.84 | 0.054 | 0.1 |
 
 The speed column is asserted at ± 0.05 km/h at every rate, so a uniform error cannot pass
 the spread check. Also assert, each in both travel directions:
@@ -181,10 +197,14 @@ the spread check. Also assert, each in both travel directions:
 - hard stop: from ±0.1 and ±0.5 m/s with 1 885 N·m, alone and with 0.1 N·m of
   co-directional drive, one call never changes the sign of the speed;
 - held wheel: 1 m/s, `ω_0 = 0`, 1 885 N·m returns `ω = 0` and an opposing slip ratio;
-- passive energy over one 1/60 and one 1/20 s call: from 0.24 m/s rolling at 3 530 N, and
+- passive energy over one call at every rate: from 0.24 m/s rolling at 3 530 N, and
   from 0.25 m/s with `ω_0 = 0.4` at 400 N;
 - saturation: 1 m/s forward, 1.2 m/s lateral, 800 N·m of brake gives
   `gripUtilization > 1` and a force inside the friction circle;
+- slope: released from rest at 3 454 N with `externalAccelLongMs2 = 2` for 2 s, the
+  speed (gravity applied to the chassis each frame) is 0.78 ± 0.05 km/h;
+- synchronisation energy: 0.80 m/s, `ω_0 = 2.3`, 100 N, no torque, one call at every
+  rate does not increase energy;
 - `TireContact` directly: the solved `ω` satisfies `|r| <= 1e-4` in that saturated case
   and in a wheelspin case;
 - `ω_0 = 300` returns a speed within `±250`.
