@@ -27,6 +27,8 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
+. "$PSScriptRoot/drivebench-result.ps1"
+$fullSuite = !$PSBoundParameters.ContainsKey('Scenarios') -and !$WithDashboard
 $json = @{ bench = "DriveBench"; scenarios = @($Scenarios) } | ConvertTo-Json -Compress
 
 # Windows PowerShell 5.1 (and 7.x in Legacy mode) strips inner quotes when passing
@@ -59,8 +61,42 @@ try {
 	}
 
 	if ($locked) {
-		umbilical test $project $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
+		$before = Get-DriveBenchSource
+		$version = umbilical --version
+		if ($LASTEXITCODE -ne 0) { throw 'Cannot read Umbilical version' }
+		$report = umbilical test $project $studioMode --script apps/demo-place/tests/edit_check.luau --playtest $json --json
 		$exitCode = $LASTEXITCODE
+		$raw = ($report -join [Environment]::NewLine).Trim()
+		if ($exitCode -eq 0 -and !$raw.StartsWith('{')) { throw 'Expected a JSON object from Umbilical' }
+		if ($exitCode -ne 0) {
+			Write-Output $raw
+		} else {
+			try {
+				Assert-DriveBenchResult -Json $raw -Expected $Scenarios
+			} catch {
+				Write-Output $raw
+				throw
+			}
+			$after = Get-DriveBenchSource
+			if ($before.head -ne $after.head) { throw 'Revision changed during DriveBench' }
+			$hash = [Security.Cryptography.SHA256]::Create()
+			try {
+				$digest = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($raw))).Replace('-', '')
+			} finally { $hash.Dispose() }
+			$evidence = @{
+				head = $before.head
+				umbilical = $version
+				clean = $before.clean -and $after.clean
+				fullSuite = $fullSuite
+				eligible = $fullSuite -and $before.clean -and $after.clean
+				scenarios = @($Scenarios)
+				verifiedAt = [DateTimeOffset]::UtcNow.ToString('o')
+				reportSha256 = $digest
+			}
+			# Keep the original report byte representation available for digest verification.
+			$receipt = $evidence | ConvertTo-Json -Compress
+			Write-Output ('{"evidence":' + $receipt + ',' + $raw.Substring(1))
+		}
 	} else {
 		[Console]::Error.WriteLine("DriveBench lock not acquired within $($lockTimeout.TotalMinutes) minutes; another run is still active.")
 	}
