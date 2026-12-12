@@ -18,7 +18,9 @@ depended on the frame rate ([#49](https://github.com/OpenDriveLabs/OpenChassis/i
    which the torque balance holds for the contact force at that speed, and give the
    chassis that same force. Friction and stopping bounds are part of the force function.
 2. Treat the brake as a Coulomb torque that can hold the wheel at zero.
-3. Apply rolling resistance to the chassis only, not to the wheel reaction.
+3. Apply rolling resistance and rest damping to the chassis only; the wheel reacts to slip
+   and brake forces.
+4. When a step admits several roots, take the first one going from the previous wheel speed.
 
 Alternatives rejected: linearising the force about the old state (collapses toward zero
 force in wheelspin and needs separate bounds for wheel and chassis), and sub-stepping the
