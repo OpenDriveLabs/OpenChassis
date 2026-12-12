@@ -715,6 +715,17 @@ The third window of run 2 held one 0.138 s client frame; it stays within ±10 % 
 is not reachable on this host without raising the user's frame cap. An earlier `-Open` attempt ended
 without a result (Umbilical could not connect) and counts as an infrastructure failure.
 
+**Qualification host, 2026-12-12, measured with the four-window protocol** (revision 093f65a,
+`umbilical test --hidden`, settings untouched), same units:
+
+| Run | `natural` | `floor60` | `floor20` | `recovery` | Server `Heartbeat` | Result |
+|---|---|---|---|---|---|---|
+| 1 | 60.1 / 59.7 / 60.0 | 60.0 / 60.0 / 60.0 | 19.7 / 20.0 / 20.0 | 60.0 / 60.0 / 60.0 | 60.3 / 60.3 / 20.1 / 60.3 | 240 `unsupported-rate` |
+| 2 | 60.1 / 60.1 / 60.0 | 57.6 / 60.0 / 60.0 | 20.0 / 20.0 / 20.0 | 60.0 / 60.0 / 60.0 | 60.3 / 58.0 / 20.4 / 60.3 | 240 `unsupported-rate` |
+
+20 and 60 FPS qualified in their own windows in both runs. The `floor60` window of run 2 held one
+0.138 s client frame and stays within ±10 %.
+
 **Must stay green with unchanged thresholds:** `SuspensionBumps`, `SuspensionSlope`,
 `SuspensionDrop`, `HighDropNoPenetration`, `HighSpeedWallImpact`, `ObstacleCurbCheck`,
 `ObstacleCoastNoBoost`, `WheelJitterCheck`, `RestStability`, `ProfilerSanity`, and the rest of the
