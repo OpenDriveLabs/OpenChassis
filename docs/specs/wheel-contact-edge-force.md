@@ -642,7 +642,8 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
 - Every rate comes from a DriveBench-only client `PreRender` busy-wait: 1/120 s, 1/60 s or 50 ms
   per frame. The wait is only a lower bound on the frame time, so each rate is still judged by its
   measured cadences.
-- 120 FPS needs a host with cadence headroom above 120 Hz. On the qualification host that needs the
+- Qualification depends only on the three measured cadences. In practice, a host needs some cadence
+  headroom above 120 Hz to hold the 1/120 s floor. On the qualification host that needs the
   maintainer's Studio frame cap raised (`FramerateCap` in `GlobalBasicSettings_13_Studio.xml`, set
   by the maintainer). The harness never writes settings; a host without the headroom
   reports `unsupported-rate`.
@@ -684,10 +685,13 @@ trace reads everything in `PostSimulation`, which follows physics in the same fr
   $\mathbf F_{sus,j} = \hat s_j\,F_{z,j}$: `contact.supportDirection` times the post-ARB
   `normalForceN`, in N, as `SuspensionRuntime` applies it.
 
-**Pairing.** A sample is kept only if its step number is exactly one more than the previous kept
-sample's, so every sample pairs a pose with the output of the same step. A repeated step number
-(stale), a jump (missed step) or a change of session marks the trace broken. A broken trace fails
-the run with `invalid-measurement`.
+**Pairing.** The release handler captures the active session and its current step number as the
+baseline. A `PostSimulation` callback for the baseline step (a step that began before release) is
+skipped, and the first kept sample must be baseline + 1. After that, a sample is kept only if its
+step number is exactly one more than the previous kept sample's, so every sample pairs a pose with
+the output of the same step. A first step other than baseline + 1, a repeated step number (stale),
+a jump (missed step), a change of session or no session at release marks the trace broken. A
+broken trace fails the run with `invalid-measurement`.
 
 **Suspension work.**
 $W_{sus,long} = \sum_k \Delta t_k\,(\sum_j\mathbf F_{sus,j}\cdot\hat\ell)\,v_k$, in J, with
@@ -704,8 +708,9 @@ isolate the frame rate). A failure is `behaviour`:
 - $W_{sus,long} \le 50$ J.
 
 **Usable reference.** The reference also needs complete brackets: for FL and FR at least one
-Supported segment, none open at the first or last sample, and $x$ reaching the exit point. A
-reference without them fails with `behaviour` (`incomplete-reference`).
+Supported segment, none open at the first or last sample, and every onset and loss bracket forward
+($a < b$); and bracketed forward crossings of both $x = 0$ and the exit point $x_e$. A reference
+without them fails with `behaviour` (`incomplete-reference`).
 
 #### Comparison with the reference
 The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
@@ -713,10 +718,13 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
   plateau, on the mount datum. Speeds are read at the first forward crossing of $x_e$, linearly
   interpolated between the two samples around it. Entries may differ by up to 2 km/h within their
   ±1 km/h gates, so the reference is shifted to the run's entry in energy terms, as in §5.3:
-  $v_{pred}^2 = v_0^2 + v_{ref}(x_e)^2 - v_{ref,0}^2$, where $v_0$ and $v_{ref,0}$ are the trace
-  speeds at the first forward crossing of $x = 0$. It passes if $|v(x_e) - v_{pred}| \le 0.5$ km/h.
-  If either run never reaches $x_e$, the result is `inconclusive`, and the largest distance both
-  reached is reported as a diagnostic.
+  $v_{pred} = \sqrt{\max(0,\ v_0^2 + v_{ref}(x_e)^2 - v_{ref,0}^2)}$, where $v_0$ and $v_{ref,0}$ are
+  the trace speeds at the first forward crossing of $x = 0$. The zero clamp is the one
+  `ObstacleEdgeManeuvers` applies in §5.3, so a large entry difference cannot produce a NaN. It
+  passes if $|v(x_e) - v_{pred}| \le 0.5$ km/h.
+- The reference always has both crossings (usable reference). A compared run that lacks the
+  crossing of $x = 0$ or of $x_e$ is `inconclusive`. The largest distance both runs reached is
+  reported for every compared run, whatever the verdict.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
   ±10 % of the reference's.
 - **Positions.** The onset and the loss of each Supported-on-`EdgeStep20` segment, per front
@@ -729,6 +737,9 @@ Contact state is binary and sampled once per runtime step, so a transition is on
 between two samples. It is never interpolated or taken at a midpoint.
 - Where the state differs between samples $k$ and $k+1$, the transition is bracketed by
   $[a, b] = [x_k, x_{k+1}]$. Report $a$, $b$ and the width $b - a$ for the run and the reference.
+- A position is judged only on forward brackets ($a < b$), at every rate. A backward or zero-width
+  bracket in a compared run is `inconclusive` and is never covered by the 20 FPS exception. In the
+  reference it makes the reference incomplete (usable reference).
 - The offset from the reference lies in $[a - b_{ref},\ b - a_{ref}]$. It passes if that whole
   interval is inside ±0.05 m, is `behaviour` if the whole interval is outside, and is
   `inconclusive` otherwise.
@@ -780,6 +791,10 @@ The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), l
 - a 0.10 m onset shift at 60 FPS is `behaviour`;
 - a proven 20 FPS position offset is `behaviour` despite the exception;
 - a 0.6 km/h exit difference is `behaviour`, and an entry difference is shifted out;
+- an entry difference large enough to make the shifted square negative gives a defined verdict,
+  not a NaN;
+- a backward bracket is `inconclusive` in a compared run, also at 20 FPS, and makes the reference
+  incomplete;
 - an unreached exit is `inconclusive`;
 - a different segment count or an open segment is `inconclusive`, also at 20 FPS;
 - an unresolved duration ratio is `inconclusive`;
