@@ -626,8 +626,10 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
   target. A nominal setting or a busy-wait length is never taken as the rate.
 - **Measurement is not qualification.** A measurement that succeeds can still report
   `unsupported-rate`.
-- 20 FPS is produced by a DriveBench-only client `PreRender` busy-wait to a 50 ms frame. 240 FPS
-  needs a host that already reaches it; the harness never changes the user's frame cap.
+- 20 FPS is produced by a DriveBench-only client `PreRender` busy-wait to a 50 ms frame, and 60 FPS
+  by the same wait to a 1/60 s frame. The wait is only a lower bound on the frame time, so each rate
+  is still judged by its measured cadences. 240 FPS needs a host that already reaches it with no
+  floor; the harness never changes the user's frame cap.
 
 #### Run verdicts
 A run passes only with none of these verdicts. Each rate keeps its own measured result.
@@ -674,16 +676,34 @@ qualification host reaches a qualified 240 FPS.
 
 #### Diagnostic and host evidence
 `ClientFrameRateProbe` (opt-in; `apps/demo-place/src/server/FrameRateProbe.luau`,
-`FrameRateVerdict.luau`, `src/client/FrameProbe.luau`) applies the rate rules to three 3 s windows:
-no frame floor, a 50 ms floor, and no floor again. It passes when all three windows are valid
-measurements and reports `qualification=rates-reached` only if 20, 60 and 240 FPS each qualified,
-otherwise `unsupported-rate`. It reads settings and never writes them.
+`FrameRateVerdict.luau`, `src/client/FrameProbe.luau`) applies the rate rules to four 3 s windows,
+run in this order. Each target is judged **only in its own window**:
+
+| Window | `PreRender` floor | Must qualify |
+|---|---|---|
+| `natural` | none | 240 FPS |
+| `floor60` | 1/60 s | 60 FPS |
+| `floor20` | 50 ms | 20 FPS |
+| `recovery` | none | no target; it only has to be a valid measurement |
+
+- **Amendment (review of PR #46).** The first protocol had no `floor60` window, so a host running a
+  stable 240 FPS would never have measured 60 FPS in either no-floor window.
+- The client accepts floors in $[0, 0.1]$ s, which holds 1/60 s and 50 ms. A window is a valid
+  measurement only if the client reports back the requested floor.
+- The probe passes when all four windows are present and valid measurements. A missing or partial
+  window is `invalid-measurement`. It reports `qualification=rates-reached` only if all three targets
+  qualified, otherwise `unsupported-rate`. `recovery` records the cadence after the floors are
+  removed and never counts for or against a target.
+- It reads settings and never writes them.
+- The Lune tests feed the rules **synthetic** windows, including a stable 240 FPS host. They check
+  the verdict logic only and are not evidence that any host reaches a rate; only the measured runs
+  below are.
 
 The busy-wait does not slow only the client: in a Studio playtest the server `Heartbeat` also drops
 to about 20 Hz, so the server-side driver (`ObstacleApproach`, gate sampling) runs at that rate.
 `deltaTimeSim` is quantized to 1/240 s under `Fixed` stepping (20 FPS window: 11/240–13/240 s).
 
-**Qualification host, 2026-12-12** (revision 28a2454, `umbilical test --hidden`, Studio
+**Qualification host, 2026-12-12, measured with the first three-window protocol** (revision 28a2454, `umbilical test --hidden`, Studio
 `FramerateCap` = −1, read only). Cadences are wall mean / wall median / simulation, in Hz:
 
 | Run | No floor | 50 ms floor | No floor again | Server `Heartbeat` | Result |
