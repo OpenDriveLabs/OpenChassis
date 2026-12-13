@@ -95,10 +95,11 @@ end
 
 function DriveManeuvers.stepSteerLeftRight(car: Model, bridge: DriverBridge): ManeuverResult
 	settleOnPad(car, bridge, "SkidpadPad", 0)
-	bridge.setInput(0.65, 0, -1, false)
+	-- Throttle keeps the car inside the skidpad at full tire drive force.
+	bridge.setInput(0.35, 0, -1, false)
 	local leftM = TelemetryRecorder.recordManeuver(car, 1.5, SAMPLE_HZ, bridge.readTelemetry)
 
-	bridge.setInput(0.65, 0, 1, false)
+	bridge.setInput(0.35, 0, 1, false)
 	local rightM = TelemetryRecorder.recordManeuver(car, 1.5, SAMPLE_HZ, bridge.readTelemetry)
 	bridge.clearInput()
 

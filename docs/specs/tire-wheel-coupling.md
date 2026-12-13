@@ -222,6 +222,11 @@ The full `scripts/drivebench.ps1` suite with unchanged limits, checking `BrakeAn
 `-Show -Scenarios ObstacleStepCoastMultiFps` on a host that qualifies the 120 FPS
 reference, requiring a usable reference and an actual exit-speed comparison.
 
+**Scenario change:** `StepSteerLeftRight` drives at throttle 0.35 instead of 0.65. With
+the drive torque no longer lost in the wheel, 0.65 reaches 41 km/h instead of 20 km/h in
+the first turn and the car hits the skidpad boundary in the second. Its pass criteria
+(yaw in each direction, lateral acceleration, upright chassis) are unchanged.
+
 **Known risk:** in the flat fixed-load replay with engine braking (5.4 N·m per corner),
 8 s from 6 km/h covers 6.94–6.98 m (`v0.8.1`: 8.7–11.6 m), and the obstacle coast
 requires a 7 m crossing. The replay has no load transfer or step, so it does not predict
