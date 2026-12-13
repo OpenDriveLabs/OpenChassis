@@ -10,7 +10,7 @@ _Last updated: 2026-12-13._
 
 | Item | Owner | State |
 |---|---|---|
-| Release v0.8.1 (frame-rate independent tire forces, [#49](https://github.com/OpenDriveLabs/OpenChassis/issues/49)) | maintainer | Waiting for the 5-minute guided Studio check, then the release PR is merged |
+| Release v0.8.1: frame-rate independent tire forces (fix [#51](https://github.com/OpenDriveLabs/OpenChassis/pull/51), release PR [#27](https://github.com/OpenDriveLabs/OpenChassis/pull/27)) | maintainer | Waiting for the 5-minute guided Studio check, then the release PR is merged |
 | Full-vehicle simulator in Lune ([#53](https://github.com/OpenDriveLabs/OpenChassis/issues/53)) | agents | In progress |
 
 ## Next
@@ -44,4 +44,4 @@ _Last updated: 2026-12-13._
 ## How work flows
 
 See [AGENTS.md](https://github.com/OpenDriveLabs/OpenChassis/blob/main/AGENTS.md): agents open, review and
-merge PRs on their own once checks pass; the maintainer only does the guided check before a release.
+merge PRs on their own once CI passes, the required DriveBench passed and another agent approved; the maintainer only does the guided check before a release.

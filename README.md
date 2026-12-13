@@ -39,7 +39,7 @@ OpenChassis/
 │   ├── adr/            # Architecture Decision Records (incl. ADR-0005 Layered DOD)
 │   ├── benchmarks/     # Performance budgets & recorded DriveBench / Lune baselines
 │   ├── learnings/      # Obsidian Vault root-cause engineering memory
-│   └── specs/          # Mandatory research & math specs before coding
+│   └── specs/          # Research & math specs for new models and contracts
 └── scripts/            # Local quality gate scripts
 ```
 

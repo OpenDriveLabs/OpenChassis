@@ -26,10 +26,12 @@ mirrored to `.claude/skills/`): `spec`, `verify`. Status and plan: [docs/roadmap
 
 ## Before code
 - Never write formulas or Roblox APIs from memory: cite the source in the PR or the spec.
-- A **new physics model or architecture change** needs a spec in `docs/specs/` (skill `spec`) and
-  an ADR, reviewed by an agent other than its author, before code. One review round; a second
+- A **new physics model, a new subsystem, or a change to an architecture contract** (network
+  format, vehicle rig, Plugin SDK) needs a spec in `docs/specs/` (skill `spec`) and an ADR,
+  reviewed by an agent other than its author, before code. One review round; a second
   only for blocking findings.
-- Fixes, bounds, tests, tooling and docs go straight to a PR with tests.
+- Everything else (fixes, bounds, routine API use, tests, tooling, docs) goes straight to a PR
+  with tests and cited sources.
 
 ## Done = verified (skill `verify`)
 - `.\scripts\check.ps1` passes (also runs in CI on every PR).
@@ -54,6 +56,6 @@ mirrored to `.claude/skills/`): `spec`, `verify`. Status and plan: [docs/roadmap
   the commit message and the changelog line. `feat` bumps the minor version, `fix`/`perf` the patch.
 - Never push to `main` directly. Never edit versions or `CHANGELOG.md` by hand: release-please
   keeps an open release PR (`chore(release): vX.Y.Z`) with both.
-- Releases: the coordinator builds the test place and a short checklist; the maintainer does a
-  guided 5-minute Studio check and answers ok or what felt wrong; then the release PR is merged.
+- Releases: the coordinator runs the full DriveBench on the release head, builds the test place
+  and a short checklist; the maintainer does a guided 5-minute Studio check and answers ok or what felt wrong; then the release PR is merged.
   The Release workflow tags it and attaches the artifacts. Roadmap = GitHub Milestones + `docs/roadmap.md`.

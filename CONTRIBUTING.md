@@ -4,7 +4,7 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
 
 ## Development Principles
 1. **100% English**: All code, comments, types, specs, docs, commit messages, and PRs must be written in English.
-2. **Sources, not memory**: Never implement physics formulas or Roblox API integrations from memory. A new physics model or architecture change starts with a source-backed spec in `docs/specs/<module>.md` (from `docs/specs/0000-template.md`); fixes, tests and tooling go straight to a PR with tests.
+2. **Sources, not memory**: Never implement physics formulas or Roblox API integrations from memory. A new physics model, a new subsystem, or a change to an architecture contract (network format, vehicle rig, Plugin SDK) starts with a source-backed spec in `docs/specs/<module>.md` (from `docs/specs/0000-template.md`) and an ADR; everything else goes straight to a PR with tests and cited sources.
 3. **Strict Luau**: Every `.luau` file requires `--!strict`. Physics hot paths and binary codecs also require `--!native` and `--!optimize 2`.
 4. **Pure Physics Separation**: `packages/physics` must not depend on Roblox `Instance` APIs so it can be unit-tested in Lune.
 5. **Zero Duplicated Car Scripts**: Never place scripts inside vehicle models. All vehicles share the centralized runtime.
@@ -28,12 +28,12 @@ Thank you for contributing to **OpenDriveLabs/OpenChassis**!
 - **Roadmap** = GitHub Milestones (one per upcoming version) and [docs/roadmap.md](./docs/roadmap.md). **History** = `CHANGELOG.md` and GitHub Releases.
 - Releases are automated with [release-please](https://github.com/googleapis/release-please): it keeps an
   open `chore(release): vX.Y.Z` pull request with the version bump and the generated changelog. Merging
-  it, after a guided 5-minute check in Roblox Studio, tags the version and publishes the release with its artifacts.
+  it, after a full DriveBench run on the release head and a guided 5-minute check in Roblox Studio, tags the version and publishes the release with its artifacts.
   Never edit versions or `CHANGELOG.md` by hand.
 
 ## Architecture Decision Records (ADRs) & Specs
-- Any meaningful change to physics equations, network formats, vehicle rig contracts, or the Plugin SDK must include an ADR in `docs/adr/` based on `docs/adr/0000-template.md`.
-- A new subsystem or physics model must first have a reviewed spec in `docs/specs/` based on `docs/specs/0000-template.md`.
+- A new physics model, a new subsystem, or a change to an architecture contract (network format, vehicle rig, Plugin SDK) needs a reviewed spec in `docs/specs/` (from `docs/specs/0000-template.md`) and an ADR in `docs/adr/` (from `docs/adr/0000-template.md`) before code.
+- Fixes, bounds and routine API use need neither; they cite their sources in the PR.
 
 ## Local Setup & Quality Gate
 1. Install CLI tools using [Rokit](https://github.com/rojo-rbx/rokit) and install the Umbilical Studio plugin:
