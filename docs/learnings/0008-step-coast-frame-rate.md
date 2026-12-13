@@ -84,23 +84,24 @@ the vehicle's load, pitch and wheel-state trajectories on the obstacle.
 
 ## Code path and next test
 
-[`DriveSession`](../../packages/core/src/Client/DriveSession.luau) invokes suspension and
+`DriveSession` (`packages/core/src/Client/DriveSession.luau`) invokes suspension and
 traction once per client `PreSimulation` and passes a clamped frame interval.
-[`SuspensionRuntime`](../../packages/core/src/Shared/SuspensionRuntime.luau) queries the
-mounts and writes the support forces. [`CornerTractionStep`](../../packages/core/src/Client/CornerTractionStep.luau)
-uses the resulting normal load and support weight and writes the tire forces.
+`SuspensionRuntime` (`packages/core/src/Shared/SuspensionRuntime.luau`) queries the
+mounts and writes the support forces. `CornerTractionStep`
+(`packages/core/src/Client/CornerTractionStep.luau`) uses the resulting normal load
+and support weight and writes the tire forces.
 Roblox's [RunService reference](https://create.roblox.com/docs/reference/engine/classes/RunService#PreSimulation)
 and [timestep guide](https://create.roblox.com/docs/physics/adaptive-timestepping) distinguish
 the callback cadence from the physics solver's worldsteps.
 
-[`PacejkaTire`](../../packages/physics/src/PacejkaTire.luau) adds rolling resistance
+`PacejkaTire` (`packages/physics/src/PacejkaTire.luau`) adds rolling resistance
 to the longitudinal chassis force, then uses that combined force in the
 `-fx * radius` wheel torque. A negative rolling force can therefore accelerate
 the simulated wheel and the resulting positive slip can offset rolling drag.
 Both the slip-transfer cap and the angular update depend on the timestep.
 Zero throttle can also produce engine braking in
-[`Powertrain`](../../packages/physics/src/Powertrain.luau), which
-[`CornerTractionStep`](../../packages/core/src/Client/CornerTractionStep.luau)
+`Powertrain` (`packages/physics/src/Powertrain.luau`), which
+`CornerTractionStep` (`packages/core/src/Client/CornerTractionStep.luau`)
 passes to the tire solver. A physics specification can evaluate separating the
 rolling-resistance and slip-reaction torque paths and define their energy effects.
 Validate any proposal first in the fixed-load replay, then in matched-entry flat
