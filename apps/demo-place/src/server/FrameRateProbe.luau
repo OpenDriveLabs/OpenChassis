@@ -1,9 +1,9 @@
 --!strict
 -- `ClientFrameRateProbe`: DriveBench-only diagnostic, not in the default run
 -- (docs/specs/wheel-contact-edge-force.md §5.4). It samples the client over the
--- `FrameRateVerdict.WINDOWS`: no frame floor, 1/60 s, 50 ms and no floor again. It passes when all
--- are valid measurements; whether 20 / 60 / 240 FPS qualified is reported separately and never
--- assumed from a nominal setting.
+-- `FrameRateVerdict.WINDOWS`: no frame floor, 1/120 s, 1/60 s, 50 ms and no floor again. It passes
+-- when all are valid measurements; whether 20 / 60 / 120 FPS (required) and 240 FPS (informational,
+-- Amendment 2) qualified is reported separately and never assumed from a nominal setting.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -86,6 +86,13 @@ function FrameRateProbe.run(_car: Model, bridge: DriverBridge): ScenarioResult
 	for _, target in FrameRateVerdict.TARGETS do
 		local reached = result.reached[tostring(target)]
 		table.insert(parts, string.format("%d:%s", target, if reached then "reached" else "not"))
+	end
+	for _, target in FrameRateVerdict.INFORMATIONAL do
+		local reached = result.reached[tostring(target)]
+		table.insert(
+			parts,
+			string.format("%d(info):%s", target, if reached then "reached" else "not")
+		)
 	end
 	local metrics: { [string]: any } = table.clone(windows)
 	metrics.qualification = result

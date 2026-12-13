@@ -9,6 +9,7 @@ local Physics = require(ReplicatedStorage.OpenChassis.Physics)
 local Units = Physics.Units
 
 local ContactAudit = require(script.Parent.ContactAudit)
+local ContactTrace = require(script.Parent.ContactTrace)
 local FrameProbe = require(script.Parent.FrameProbe)
 
 local DriveBenchBridge = {}
@@ -165,6 +166,7 @@ local function attachFolder(folder: Instance)
 	local auditFn = folder:WaitForChild("WheelAudit", 5)
 	local stopContact: (() -> ContactAudit.ContactReport)? = nil
 	local stopFrames: (() -> FrameProbe.FrameStats)? = nil
+	local stopTrace: (() -> ContactTrace.TraceReport)? = nil
 	if auditFn ~= nil and auditFn:IsA("RemoteFunction") then
 		auditFn.OnClientInvoke = function(action: any, arg: any)
 			if action == "frameStart" and typeof(arg) == "number" then
@@ -176,6 +178,40 @@ local function attachFolder(folder: Instance)
 			elseif action == "frameStop" then
 				local res = if stopFrames ~= nil then stopFrames() else nil
 				stopFrames = nil
+				return res
+			elseif action == "release" and typeof(arg) == "table" then
+				-- Release at R (spec §5.4 "Run protocol"): zero throttle, frame floor, probe, trace
+				-- and contact audit start together in this one handler.
+				local floorSec, obstacle, gateZM = arg.floorSec, arg.obstacle, arg.gateZM
+				if
+					typeof(floorSec) ~= "number"
+					or typeof(obstacle) ~= "string"
+					or typeof(gateZM) ~= "number"
+				then
+					return false
+				end
+				OpenChassisCore.Client.setVirtualInput({
+					throttle = 0,
+					brake = 0,
+					steer = 0,
+					pBrake = false,
+				})
+				if stopFrames ~= nil then
+					stopFrames()
+				end
+				if stopTrace ~= nil then
+					stopTrace()
+				end
+				if stopContact ~= nil then
+					stopContact()
+				end
+				stopFrames = FrameProbe.start(math.clamp(floorSec, 0, 0.1))
+				stopTrace = ContactTrace.start(obstacle, gateZM)
+				stopContact = ContactAudit.start(obstacle)
+				return true
+			elseif action == "traceStop" then
+				local res = if stopTrace ~= nil then stopTrace() else nil
+				stopTrace = nil
 				return res
 			elseif action == "contactStart" and typeof(arg) == "string" then
 				if stopContact ~= nil then

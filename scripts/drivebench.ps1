@@ -2,6 +2,8 @@
 # Usage: .\scripts\drivebench.ps1                      (all scenarios, hidden Studio)
 #        .\scripts\drivebench.ps1 -Scenarios RestStability,SuspensionDrop
 #        .\scripts\drivebench.ps1 -Open                (visible Studio)
+#        .\scripts\drivebench.ps1 -Show                (fresh Studio in a visible window; the
+#                                                       multi-FPS 120 FPS reference needs it on slow hosts)
 #        .\scripts\drivebench.ps1 -WithDashboard       (telemetry dashboard plugin loaded)
 param(
 	[string[]]$Scenarios = @(
@@ -20,6 +22,8 @@ param(
 		"ProfilerSanity"
 	),
 	[switch]$Open,
+	# Starts a fresh Studio like the default run, but in a visible window.
+	[switch]$Show,
 	# Loads the telemetry dashboard plugin in the test place (plugin hook path enabled).
 	[switch]$WithDashboard
 )
@@ -38,7 +42,7 @@ if ($legacyArgs) {
 	$json = $json.Replace('"', '\"')
 }
 
-$studioMode = if ($Open) { "--open" } else { "--hidden" }
+$studioMode = if ($Open) { @("--open") } elseif ($Show) { @("--hidden", "--show") } else { @("--hidden") }
 $project = if ($WithDashboard) { "apps/demo-place/with-dashboard.project.json" } else { "apps/demo-place/default.project.json" }
 
 # One DriveBench at a time on this machine: parallel Studio instances slow each other
