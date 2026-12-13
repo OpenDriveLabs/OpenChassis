@@ -49,7 +49,7 @@ export type RunResult = {
 export type Result = { passed: boolean, runs: { RunResult } }
 
 local L = table.freeze({
-	exitM = 7.0,
+	exitM = 6.0,
 	exitKmh = 0.5,
 	peakFzRatio = 0.10,
 	positionM = 0.05,

@@ -727,8 +727,10 @@ $v_{k+1}$. Only the first forward crossing counts. This holds for $x = 0$ and $x
 
 #### Comparison with the reference
 The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
-- **Exit speed.** The exit point is $x_e = 7.0$ m past G: 2 m past the last face of the 3.0 m deep
-  plateau, on the mount datum. Speeds are read at the first forward crossing of $x_e$. Entries may
+- **Exit speed.** The exit point is $x_e = 6.0$ m past G: 1 m past the last face of the 3.0 m deep
+  plateau and about 0.7 m past the last front-wheel loss bracket, on the mount datum. It was 7.0 m
+  until the tire change of [the coupling spec](./tire-wheel-coupling.md): with rolling resistance
+  now acting in full, the coast ends just short of 7 m at every rate. Speeds are read at the first forward crossing of $x_e$. Entries may
   differ by up to 2 km/h within their
   ±1 km/h gates, so the reference is shifted to the run's entry in energy terms, as in §5.3:
   $v_{pred} = \sqrt{\max(0,\ v_0^2 + v_{ref}(x_e)^2 - v_{ref,0}^2)}$, where $v_0$ and $v_{ref,0}$ are

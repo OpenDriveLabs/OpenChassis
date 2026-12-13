@@ -131,7 +131,7 @@ local function describe(rec: RunRecord, res: MultiFpsVerdict.RunResult): (string
 	local frontRight = MultiFpsVerdict.segments(samples, "fr")
 	local exit = MultiFpsVerdict.speedAt(samples, MultiFpsVerdict.LIMITS.exitM)
 	local text = string.format(
-		"%d{verdict=%s own=%s comparison=%s cadence=%s entry{%s} n=%d trace=%s Wsus,long=%.1fJ exit@7m=%s common=%s %s %s%s%s}",
+		"%d{verdict=%s own=%s comparison=%s cadence=%s entry{%s} n=%d trace=%s Wsus,long=%.1fJ exit@6m=%s common=%s %s %s%s%s}",
 		rec.run.rateHz,
 		res.verdict,
 		res.ownVerdict,
