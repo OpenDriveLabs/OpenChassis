@@ -1,10 +1,10 @@
 # OpenChassis Agent Contract
 
-Rules for every contributor and coding agent. Step-by-step procedures live in skills
-(`.agents/skills/`, mirrored to `.claude/skills/`): `spec`, `verify`.
+Rules for every contributor and coding agent. Procedures live in skills (`.agents/skills/`,
+mirrored to `.claude/skills/`): `spec`, `verify`. Status and plan: [docs/roadmap.md](docs/roadmap.md).
 
 ## Language
-- English everywhere: code, comments, docs, commits, PRs, issues.
+- English everywhere in the repository: code, comments, docs, commits, PRs, issues.
 - No AI attribution: no `Co-Authored-By` trailers or AI mentions anywhere.
 
 ## Code (ADR-0005)
@@ -20,26 +20,42 @@ Rules for every contributor and coding agent. Step-by-step procedures live in sk
 
 ## Physics
 - SI units inside physics (`m`, `kg`, `N`, `N·m`, `rad/s`, `Hz`); convert studs only via `Units`.
-- Same behaviour at 20 / 60 / 240 FPS: fixed-timestep accumulator, energy-capped damping.
-- Conventions: `docs/physics/units-and-conventions.md`. Models: ADR-0002, ADR-0003, ADR-0004.
+- Same behaviour at 20 / 60 / 120 / 240 FPS, proven by fixed-timestep Lune tests. No check may
+  depend on a host rendering above 60 FPS.
+- Conventions: `docs/physics/units-and-conventions.md`. Models: ADR-0002, ADR-0003, ADR-0004, ADR-0006.
 
 ## Before code
-- Physics or Roblox API work starts with a source-backed spec in `docs/specs/` (skill `spec`),
-  checked by a reviewer other than its author before code. Never write formulas or APIs from memory.
-- A small bound or guard found while testing may land with its spec update in the same PR.
-- A physics model or architecture change also needs an ADR in `docs/adr/`.
-- Git + Umbilical are the source of truth; never keep Studio-only edits.
+- Never write formulas or Roblox APIs from memory: cite the source in the PR or the spec.
+- A **new physics model, a new subsystem, or a change to an architecture contract** (network
+  format, vehicle rig, Plugin SDK) needs a spec in `docs/specs/` (skill `spec`) and an ADR,
+  reviewed by an agent other than its author, before code. One review round; a second
+  only for blocking findings.
+- Everything else (fixes, bounds, routine API use, tests, tooling, docs) goes straight to a PR
+  with tests and cited sources.
 
 ## Done = verified (skill `verify`)
-- `.\scripts\check.ps1` passes.
-- Runtime or physics changes also pass DriveBench (`.\scripts\drivebench.ps1`); paste its summary in the PR.
+- `.\scripts\check.ps1` passes (also runs in CI on every PR).
+- Changes to `packages/core` or `apps/` runtime, or to a physics model, also pass DriveBench
+  (`.\scripts\drivebench.ps1`, hidden Studio, about 3 minutes); paste its summary in the PR.
 - A bug that took more than one attempt gets a note in `docs/learnings/`.
 
+## Agents and autonomy
+- Roles: Claude coordinates and implements; Codex implements in parallel and reviews; Gemini
+  (Antigravity) reviews and researches Roblox APIs; OpenCode free models take small chores
+  (docs, links, formatting). The author of a change never reviews it.
+- Agents merge their own PRs (squash) when CI passes, the required DriveBench passed and another
+  agent approved. The maintainer is not asked to approve merges.
+- If a model fails on quota or rate limits, the coordinator retries the task with the next
+  provider: Claude -> Codex -> Gemini -> OpenCode.
+- Keep [docs/roadmap.md](docs/roadmap.md) current in the PR that changes the status.
+
 ## Git and GitHub
-- One issue -> one short-lived branch (`feat/`, `fix/`, `docs/`, `refactor/`) -> one small PR -> squash merge.
+- One issue -> one short-lived branch (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`) -> one small
+  PR -> squash merge. Avoid stacked PRs.
 - The PR title is a Conventional Commit (`fix(physics): clamp rebound at 20 FPS`); it becomes
   the commit message and the changelog line. `feat` bumps the minor version, `fix`/`perf` the patch.
 - Never push to `main` directly. Never edit versions or `CHANGELOG.md` by hand: release-please
   keeps an open release PR (`chore(release): vX.Y.Z`) with both.
-- A release ships when the maintainer, after testing it in Studio, merges that PR; the Release
-  workflow then tags it and attaches the build artifacts. Roadmap = GitHub Milestones.
+- Releases: the coordinator runs the full DriveBench on the release head, builds the test place
+  and a short checklist; the maintainer does a guided 5-minute Studio check and answers ok or what felt wrong; then the release PR is merged.
+  The Release workflow tags it and attaches the artifacts. Roadmap = GitHub Milestones + `docs/roadmap.md`.

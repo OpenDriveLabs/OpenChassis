@@ -1,11 +1,13 @@
 ---
 name: spec
-description: Research and write a source-backed spec in docs/specs/ before implementing any physics behavior or Roblox API integration in OpenChassis.
+description: Research and write a source-backed spec in docs/specs/ before implementing a new physics model, a new subsystem or an architecture contract change in OpenChassis.
 ---
 
 # Spec before code
 
-Use for any new subsystem, physics change or Roblox API integration. Never code formulas or APIs from memory.
+Use for a new physics model, a new subsystem, or a change to an architecture contract (network format, vehicle rig, Plugin SDK).
+Fixes, bounds and routine API use skip the spec but still cite their sources in the PR.
+Never code formulas or APIs from memory.
 
 ## Steps
 1. Read what exists: related ADRs (`docs/adr/`), `docs/physics/units-and-conventions.md`,
@@ -16,7 +18,7 @@ Use for any new subsystem, physics change or Roblox API integration. Never code 
      Kamm ellipse, Ackermann, ...). Record the exact source.
 3. Copy `docs/specs/0000-template.md` to `docs/specs/<module>.md` and fill in:
    sources, exact SI formulas, axes (`-Z` forward, `+X` right, `+Y` up), edge cases
-   (rest at 0 km/h, slopes, 20 / 60 / 240 FPS) and the DriveBench scenarios that prove it.
+   (rest at 0 km/h, slopes, 20 / 60 / 120 / 240 Hz fixed steps) and the DriveBench scenarios that prove it.
 4. Link the new spec (and any new ADR) in `docs/index.md`; the docs site has no auto-sidebar.
    Open the PR with the spec. A reviewer other than the author checks physics and architecture
    specs before implementation; a small bound or guard found while testing may ship with its

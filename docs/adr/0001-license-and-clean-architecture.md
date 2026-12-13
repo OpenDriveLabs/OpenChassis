@@ -40,4 +40,4 @@ Legacy A-Chassis deployments suffer from scripts duplicated inside every vehicle
 Step 7 landed early: every A-Chassis module had been replaced, so `packages/achassis/`, `A-Chassis.1.7.2.rbxm` and the one-shot `scripts/build-demo-car.luau` converter were removed after `v0.7.0`. The baseline remains available at Git tag `achassis-baseline`; `DemoCar.rbxmx` is the maintained demo vehicle.
 
 ### Compliance & Verification
-- Enforced by `AGENTS.md`, `.luaurc` (`strict`), CI (`stylua`, `selene`, `umbilical`, `luau-lsp analyze`, `lune`), mandatory `docs/specs/`, and mandatory Roblox Studio drive testing.
+- Enforced by `AGENTS.md`, `.luaurc` (`strict`), CI (`stylua`, `selene`, `umbilical`, `luau-lsp analyze`, `lune`), `docs/specs/` for new models and contracts, and DriveBench in Roblox Studio for runtime changes and releases (rules in `AGENTS.md`).

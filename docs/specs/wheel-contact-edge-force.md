@@ -790,7 +790,8 @@ when the bracket centres differ by at most about 1.4 mm. At 60 FPS it is about 0
   "qualified except unresolved 20 FPS positions". The scenario passes in that state.
 - A position proven outside ±0.05 m (`behaviour`), a missing or open transition, or an unresolved
   duration still fails at 20 FPS.
-- At 60 and 120 FPS there is no exception: an `inconclusive` position fails.
+- At the 60 FPS reference there is no exception (under the historical protocol, also at 60 and 120
+  FPS): an `inconclusive` position fails.
 - Finer, validated observations would be needed to resolve these brackets. They are out of scope.
 
 #### Verdicts

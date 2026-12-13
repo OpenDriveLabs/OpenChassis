@@ -39,7 +39,7 @@ OpenChassis/
 │   ├── adr/            # Architecture Decision Records (incl. ADR-0005 Layered DOD)
 │   ├── benchmarks/     # Performance budgets & recorded DriveBench / Lune baselines
 │   ├── learnings/      # Obsidian Vault root-cause engineering memory
-│   └── specs/          # Mandatory research & math specs before coding
+│   └── specs/          # Research & math specs for new models and contracts
 └── scripts/            # Local quality gate scripts
 ```
 
@@ -49,7 +49,7 @@ OpenChassis/
 
 - **Current release:** shown in the release badge above; it includes the capabilities listed in the table.
 - **What changed in each version:** [CHANGELOG.md](./CHANGELOG.md) and [GitHub Releases](https://github.com/OpenDriveLabs/OpenChassis/releases).
-- **What comes next:** [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v1.0.0`: frozen public API and rigging, tuning and plugin guides.
+- **What comes next:** [docs/roadmap.md](./docs/roadmap.md) (status, next steps, blockers) and [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones). The next one is `v0.9.0`: an installable ignition plugin.
 
 ---
 

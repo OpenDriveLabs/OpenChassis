@@ -9,7 +9,7 @@ This directory is designed to work simultaneously as:
 ## Navigation
 
 - [Changelog](https://github.com/OpenDriveLabs/OpenChassis/blob/main/CHANGELOG.md)
-- [Roadmap (GitHub Milestones)](https://github.com/OpenDriveLabs/OpenChassis/milestones)
+- [Roadmap and status](./roadmap.md) · [GitHub Milestones](https://github.com/OpenDriveLabs/OpenChassis/milestones)
 - [Architecture Overview](./architecture/overview.md)
 - [Units & Conventions](./physics/units-and-conventions.md)
 - [Performance Benchmarks & Budgets](./benchmarks/README.md)
