@@ -20,6 +20,7 @@ This directory is designed to work simultaneously as:
 
 - [Spec Template (Research Before Code)](./specs/0000-template.md)
 - [Test, Profiler & Proving Ground Foundation](./specs/test-and-perf-foundation.md)
+- [Fixed-rate vehicle simulator](./specs/vehicle-sim.md)
 - [v0.2.0 — Clean Car via Umbilical](./specs/phase1-clean-car.md)
 - [v0.3.0 — Shapecast Suspension](./specs/shapecast-suspension.md)
 - [v0.4.0 — Tires, Steering & Powertrain](./specs/basic-tires-powertrain.md)

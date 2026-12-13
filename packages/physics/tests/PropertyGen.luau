@@ -86,7 +86,7 @@ local function perturb(rng: Rng, value: any, extreme: boolean): any
 	return copy
 end
 
-local PropertyGen = {}
+local PropertyGen = { defaultTune = DEFAULT_TUNE }
 
 function PropertyGen.tune(rng: Rng, extreme: boolean): Tune
 	local raw = perturb(rng, {
