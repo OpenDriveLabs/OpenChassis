@@ -11,7 +11,7 @@ _Last updated: 2026-12-13._
 | Item | Owner | State |
 |---|---|---|
 | Release v0.8.1: frame-rate independent tire forces (fix [#51](https://github.com/OpenDriveLabs/OpenChassis/pull/51), release PR [#27](https://github.com/OpenDriveLabs/OpenChassis/pull/27)) | maintainer | Waiting for the 5-minute guided Studio check, then the release PR is merged |
-| [Full-vehicle simulator in Lune](./specs/vehicle-sim.md) ([#53](https://github.com/OpenDriveLabs/OpenChassis/issues/53)) | agents | Four-rate tests expose launch, brake-entry and slope-hold failures |
+| [Full-vehicle simulator in Lune](./specs/vehicle-sim.md) ([#53](https://github.com/OpenDriveLabs/OpenChassis/issues/53)) | agents | Four-rate CI tests track [launch and brake entry](https://github.com/OpenDriveLabs/OpenChassis/issues/66) and [grade creep](https://github.com/OpenDriveLabs/OpenChassis/issues/65) |
 
 ## Next
 

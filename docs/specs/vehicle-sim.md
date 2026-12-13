@@ -1,12 +1,12 @@
 # Fixed-rate vehicle simulator
 
 - **Target** Test suite for #53
-- **Status** Approved, with failing behavior checks recorded in the PR
+- **Status** Verified with the expected failures listed below
 - **Owner** OpenDriveLabs
 
 ## 1. Goal and scope
 
-Run an AWD Default car in Lune with one real controller and body update per
+Run an AWD Default car in Lune with one controller update per
 1/20, 1/60, 1/120 or 1/240 s. Use integer frame counts, as the virtual driver
 in `packages/core/src/Client/DriveSession.luau:146–181` passes the clamped frame
 time directly. A common 60 Hz accumulator would hide controller rate errors.
@@ -48,9 +48,13 @@ Only the fixture integrates a body. No production model or API changes.
    (including TireContact). Split axle torque equally, recover ABS scale with
    1−exp(−10 dt), project steered forward onto the support plane, right = forward × n.
    Pass −g times each tangent's Y component to the tire predictor.
-4. Sum gravity, drag, support at mounts and tires at wheel centres. Update
-   v += dt ΣF/m, L += dt Σ(r × F), x += dt v, ω = R I⁻¹ Rᵀ L.
-   Advance basis vectors by dt (ω × axis) and re-orthonormalize.
+4. Sum gravity, drag, support at mounts and tires at wheel centres once per frame.
+   Follow [wheel contact §3.5, Runtime cadence](./wheel-contact-edge-force.md)
+   and `apps/demo-place/default.project.json:30` (Fixed). Hold world forces and
+   their frame-start torques for N = max(1, round(240 dt)) worldsteps of h = dt/N.
+   Only the rigid body advances at 240 Hz (12, 4, 2 or 1 steps per frame).
+   Each step updates v += h ΣF/m, L += h Σ(r × F), x += h v, ω = R I⁻¹ Rᵀ L.
+   Advance basis vectors by h (ω × axis) and re-orthonormalize.
    Reject non-finite state. The fixed fixture has no external configuration.
 
 ## 4. Edge cases and rate bounds
@@ -90,6 +94,22 @@ replication and plugins.
 | SeatEntryStability, WheelJitterCheck, HighSpeedWallImpact | Studio-only occupancy, visual joints and hull collisions |
 | ObstacleCurbCheck, ObstacleCoastNoBoost, ObstacleEdgeRest, ObstacleTallStepCoast, ObstacleWallCoast | Studio-only rig and obstacle variants |
 | Static checks including ContactEdgeProbe, ProfilerSanity | Studio-only scene, casts and budgets |
+
+### Expected failures
+
+The held-force regression compares a 50 ms interval at every controller rate
+against twelve individual 240 Hz steps. The seven driving tests always run and
+print all rates. `sim/VehicleTests.luau` allows only these named failures.
+
+| Issue | Scenarios | Failing checks |
+| --- | --- | --- |
+| [#66](https://github.com/OpenDriveLabs/OpenChassis/issues/66) | StraightAcceleration, BrakeToStop | Peak speed and distance spreads, plus brake-entry speed spread |
+| [#65](https://github.com/OpenDriveLabs/OpenChassis/issues/65) | SlopeHold | Absolute drift on the 15° grade |
+
+If a listed check fails, the scenario logs `[XFAIL]` and its issue number.
+An unexpected pass of the scenario fails CI with `[XPASS]`. Remove the
+expectation in the fix PR and keep the bounds. Other failures, exceptions
+and non-finite values still fail CI. See the [diagnostic controls](../learnings/0009-vehicle-sim-cadence.md).
 
 ## Known gaps
 

@@ -68,7 +68,7 @@ local function angularVelocity(b: State): vector
 		+ b.forward * (vector.dot(l, b.forward) / rollInertia)
 end
 
-function Body.advance(b: State, dt: number)
+local function worldstep(b: State, dt: number)
 	b.velocity += (b.force / mass - vector.create(0, gravity, 0)) * dt
 	b.position += b.velocity * dt
 	b.momentum += b.torque * dt
@@ -77,6 +77,15 @@ function Body.advance(b: State, dt: number)
 	local up = b.up + vector.cross(rotation, b.up)
 	b.right = vector.normalize(vector.cross(b.forward, up))
 	b.up = vector.cross(b.right, b.forward)
+end
+
+-- wheel-contact-edge-force.md §3.5. Hold the frame's world forces and torques
+-- while the assembly advances. Suspension and tire inputs stay at the frame rate.
+function Body.advance(b: State, dt: number)
+	local steps = math.max(1, math.round(dt * 240))
+	for _ = 1, steps do
+		worldstep(b, dt / steps)
+	end
 	b.omega = angularVelocity(b)
 	b.force, b.torque = vector.zero, vector.zero
 	assert(vector.magnitude(b.position) + vector.magnitude(b.omega) < math.huge, "non-finite body")
