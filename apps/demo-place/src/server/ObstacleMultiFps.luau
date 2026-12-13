@@ -1,10 +1,10 @@
 --!strict
 -- `ObstacleStepCoastMultiFps` (docs/specs/wheel-contact-edge-force.md §5.4): the
--- `ObstacleStepCoastLowSpeed` setup run at measured 120 (reference), 60 and 20 FPS. Each run
+-- `ObstacleStepCoastLowSpeed` setup run at measured 60 (reference) and 20 FPS. Each run
 -- approaches with no frame floor; at R one client call zeroes the throttle, applies the rate's
 -- `PreRender` floor and starts the frame probe, the contact trace and the contact audit. Sampling
--- ends 8 s after G. Opt-in: 120 FPS needs a host with cadence headroom above 120 Hz (on the
--- qualification host, a visible window: `drivebench.ps1 -Show`).
+-- ends 8 s after G. Opt-in. Both rates are within the default 60 FPS client cap; 120 and 240 Hz are
+-- covered by the fixed-step Lune tests, so no host has to render them.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")

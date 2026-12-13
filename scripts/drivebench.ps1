@@ -2,8 +2,7 @@
 # Usage: .\scripts\drivebench.ps1                      (all scenarios, hidden Studio)
 #        .\scripts\drivebench.ps1 -Scenarios RestStability,SuspensionDrop
 #        .\scripts\drivebench.ps1 -Open                (visible Studio)
-#        .\scripts\drivebench.ps1 -Show                (fresh Studio in a visible window; the
-#                                                       multi-FPS 120 FPS reference needs it on slow hosts)
+#        .\scripts\drivebench.ps1 -Show                (fresh Studio in a visible window)
 #        .\scripts\drivebench.ps1 -WithDashboard       (telemetry dashboard plugin loaded)
 param(
 	[string[]]$Scenarios = @(

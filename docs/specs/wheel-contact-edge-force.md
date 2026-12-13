@@ -582,8 +582,17 @@ impulse at 0.00 N·m·s.
 `scripts/drivebench.ps1` defaults until the condition in §5.4 "Default run" holds.
 
 ### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, opt-in)
-The scenario runs the `ObstacleStepCoastLowSpeed` setup at measured client frame rates of 120
-(reference), 60 and 20 FPS and compares each with the reference.
+The scenario runs the `ObstacleStepCoastLowSpeed` setup at measured client frame rates of 60
+(reference) and 20 FPS and compares the second with the reference.
+
+**Amendment 3 (maintainer decision 2026-12-13).** No acceptance check may depend on a host
+rendering above the default 60 FPS client cap. The qualification host qualified 120 FPS only
+intermittently, with a raised cap and a visible window, so the gate measured the host and not the
+vehicle. The reference is now 60 FPS. 120 and 240 Hz are covered by fixed-step Lune tests, which
+run on any machine and in CI: `StepTraversal` (20 / 60 / 120 / 240) and `TireRate`
+([coupling spec §5.1](./tire-wheel-coupling.md)). Not covered any more: a measured Studio run
+above 60 FPS, and a resolved (not merely noted) onset or loss position. The history below records
+the earlier 120 FPS protocol; where it conflicts with this amendment, the amendment applies.
 
 **History.** The first protocol (review of the #45 proposal on PR #46) used a measured 240 FPS
 reference. The qualification host cannot qualify 240 FPS: with Studio's frame cap at 240 its best
@@ -726,7 +735,7 @@ $k+1$ when $x_k < x \le x_{k+1}$. Its speed there is linearly interpolated betwe
 $v_{k+1}$. Only the first forward crossing counts. This holds for $x = 0$ and $x_e$ at every rate.
 
 #### Comparison with the reference
-The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
+The 20 FPS run is compared with the 60 FPS reference. Limits are unchanged:
 - **Exit speed.** The exit point is $x_e = 6.0$ m past G: 1 m past the last face of the 3.0 m deep
   plateau and about 0.7 m past the last front-wheel loss bracket, on the mount datum. It was 7.0 m
   until the tire change of [the coupling spec](./tire-wheel-coupling.md): with rolling resistance
@@ -740,7 +749,7 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
 - The reference always has both crossings (usable reference). If a compared run lacks the
   crossing of $x = 0$ or of $x_e$, its exit-speed check is `inconclusive`. The other checks are
   still judged, and the comparison verdict combines all of them (Verdicts).
-- **Common distance.** For each 60 and 20 FPS run, report the smaller of the two trace maxima
+- **Common distance.** For each compared run, report the smaller of the two trace maxima
   $\max_k x_k$, the run's and the reference's, whenever both traces are usable. It is
   `unavailable` when either trace is missing, broken or empty.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
@@ -799,7 +808,7 @@ Every run keeps its own result, and every run's figures and brackets are reporte
 4. `behaviour` (own checks; for the reference, also `incomplete-reference`)
 5. `pass`
 
-**Comparison verdict**, 60 and 20 FPS:
+**Comparison verdict**, 20 FPS:
 - `invalid-reference` if the reference's own verdict is not `pass`; nothing is compared;
 - otherwise `not-compared` if the run's trace is missing, broken or empty; nothing is compared. Its
   own verdict is then `invalid-entry` if the entry failed, `invalid-measurement` otherwise;
@@ -814,7 +823,7 @@ Every run keeps its own result, and every run's figures and brackets are reporte
 
 **Run verdict.** A run's verdict is its own verdict if that is not `pass`. Otherwise it is its
 comparison verdict. The reference's run verdict is its own verdict. The scenario passes only when
-all three run verdicts are `pass`.
+both run verdicts are `pass`.
 
 #### Lune (`MultiFpsVerdictTests`, synthetic traces)
 The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), like
@@ -841,8 +850,7 @@ The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), l
 - a corner with no Supported sample fails the own check and leaves its peak check `inconclusive`.
 
 #### Default run
-The scenario is opt-in (`-Show -Scenarios ObstacleStepCoastMultiFps`), because it needs the
-raised frame cap and a visible window. It joins the `scripts/drivebench.ps1` defaults only after three consecutive passing runs on
+The scenario is opt-in (`-Scenarios ObstacleStepCoastMultiFps`). It needs no raised frame cap. It joins the `scripts/drivebench.ps1` defaults only after three consecutive passing runs on
 the qualification host, recorded in this section.
 
 #### Diagnostic and host evidence

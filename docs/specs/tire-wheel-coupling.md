@@ -230,8 +230,8 @@ All stay green; the prototype passed 70 of 70, including the hot-path budgets.
 
 The full `scripts/drivebench.ps1` suite with unchanged limits, checking `BrakeAndSteer`,
 `BrakeAndReverse`, `StraightAcceleration` and `SurfaceGripComparison` first, then
-`-Show -Scenarios ObstacleStepCoastMultiFps` on a host that qualifies the 120 FPS
-reference, requiring a usable reference and an actual exit-speed comparison.
+`-Scenarios ObstacleStepCoastMultiFps` (measured 60 and 20 FPS), requiring a usable
+reference and an actual exit-speed comparison. 120 and 240 Hz are covered by §5.1.
 
 **Scenario change:** `StepSteerLeftRight` drives at throttle 0.35 instead of 0.65. With
 the drive torque no longer lost in the wheel, 0.65 reaches 41 km/h instead of 20 km/h in
