@@ -9,7 +9,8 @@
 ## 1. Goal & Scope
 
 Make the grounded tire solution of `PacejkaTire.solveCornerInto` give the same result at
-20 to 240 Hz. The solver runs in fixed substeps of at most 1/120 s, each substep is a
+20 to 240 Hz. The solver runs in fixed substeps of at most 1/120 s (1/240 s under hard
+torque), each substep is a
 backward Euler wheel solve whose contact force is the force the chassis receives, and
 rolling resistance no longer spins the wheel. Force evaluation and the wheel solve move to
 a new pure module, `packages/physics/src/TireContact.luau`.
@@ -50,7 +51,15 @@ mass (kg), `h_cap = max(h, 1/60)`.
 
 ### 3.0 Substeps (grounded tire only)
 
-$$n = \operatorname{clamp}(\lceil 120\,\Delta t - 10^{-6} \rceil,\ 1,\ 120), \qquad h = \Delta t / n$$
+$$f = \begin{cases} 240 & \max(|T_d|,\ T_b) > 0.6\,\mu_{\text{eff}} F_z R \\ 120 & \text{otherwise} \end{cases}$$
+
+$$n = \operatorname{clamp}(\lceil f\,\Delta t - 10^{-6} \rceil,\ 1,\ 240), \qquad h = \Delta t / n$$
+
+Near breakaway the step size decides whether the wheel spins up: from 1.5 m/s with
+`ω_0 = 5.625` and 1 357 N·m, 1/120 s substeps reach 18.20 km/h after 0.5 s and 1/240 s
+substeps 25.42 km/h. The finer step therefore applies whenever a torque is large enough to
+approach the friction limit. The threshold depends on the inputs and the load, not on the
+frame rate.
 
 Each substep evaluates §3.1–3.2 with `h` and the current local contact velocities, then
 advances them with the force it produced:
@@ -70,8 +79,8 @@ and carries the synchronised `ω` into the next substep. Normal load, torques, s
 camber are held over the frame. Wherever this spec or Phase 4 §3.1 computes `Δt_cap` or
 uses `Δt` inside the grounded solve, read `h_cap` or `h`.
 
-Frames of 1/120, 1/60 and 1/20 s therefore run the same substeps; a 1/240 s frame runs
-one substep of its own length. Other frame lengths use an `h` between 1/240 and 1/120 s.
+Frames of 1/120, 1/60 and 1/20 s therefore run the same substeps. Under hard torque a
+1/240 s frame runs them too; otherwise it runs one substep of its own length.
 
 ### 3.1 Contact force as a function of wheel speed
 
@@ -121,7 +130,7 @@ Root finding:
 
 Past the slip peak `r` need not be monotonic at high load and very low speed, so more than
 one root can exist. The method takes one inside the bracket. From 20 to 120 Hz `h` is the
-same, so the choice is too.
+same (to 240 Hz under hard torque), so the choice is too.
 
 The low-speed roll synchronisation and rest snap then apply to `ω` once per substep as
 today, **except when the brake holds the wheel** (`T_b > 0` and solved `ω = 0`).
@@ -165,10 +174,11 @@ call.
   once per frame, so travelled distance still differs slightly.
 - **Invalid input:** the existing `dt <= 0`, `radius <= 0` and ungrounded returns are
   unchanged. An out-of-range `ω_0` is clamped before solving. A 1 s frame runs 120
-  substeps.
-- **Cost:** `n` substeps per wheel per frame, 2 at 60 Hz, about five times the `v0.8.1`
-  tire cost. The existing hot-path budget (`Simcade4CornerStep` p95 <= 0.05 ms, GC
-  <= 128 KB) must pass. The implementation measures p95 about 0.030 ms and 0 KB.
+  substeps, 240 under hard torque.
+- **Cost:** `n` substeps per wheel per frame, 2 at 60 Hz (4 under hard torque), about five
+  times the `v0.8.1` tire cost in the first case. The existing hot-path budget (`Simcade4CornerStep` p95 <= 0.05 ms, GC
+  <= 128 KB) must pass. The implementation measures p95 about 0.035 ms and 0 KB. Four tires alone average about
+  0.025 ms at 60 Hz, 0.043 ms under hard torque, and 0.12 ms under hard torque at 20 Hz.
 
 ## 5. Verification Plan
 
@@ -194,6 +204,7 @@ The speed column is asserted at ± 0.06 km/h at every rate, so a uniform error c
 the spread check. Also assert, each in both travel directions:
 
 - 2 m/s rolling with 1 330 N·m of drive for 0.5 s ends at 26.79 ± 0.05 km/h;
+- from 1.5 m/s with `ω_0 = 5.625`, 1 357 N·m for 0.5 s ends at 25.42 ± 0.06 km/h;
 - 2 m/s rolling with 1 200 N·m of brake for 0.5 s stops;
 - launch from rest with 1 220 N·m for 0.5 s ends at 18.03 ± 0.05 km/h;
 - hard stop: from ±0.1 and ±0.5 m/s with 1 885 N·m, alone and with 0.1 N·m of

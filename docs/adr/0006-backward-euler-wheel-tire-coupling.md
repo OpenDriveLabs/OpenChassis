@@ -14,7 +14,8 @@ depended on the frame rate ([#49](https://github.com/OpenDriveLabs/OpenChassis/i
 
 ## Decision
 
-1. Run the grounded tire in fixed substeps of at most 1/120 s inside the corner solver,
+1. Run the grounded tire in fixed substeps of at most 1/120 s (1/240 s when the drive or
+   brake torque nears the friction limit) inside the corner solver,
    advancing its local contact velocity with the tire force and the external (gravity)
    acceleration, so 20 to 120 Hz run the same computation.
 2. Solve each substep with backward Euler: find the wheel speed at which the torque balance

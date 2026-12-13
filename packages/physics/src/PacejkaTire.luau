@@ -60,7 +60,10 @@ local TireContact = require("./TireContact")
 
 local MAX_EXP_ARG = 50
 local SUBSTEP_SEC = 1 / 120
-local MAX_SUBSTEPS = 120
+-- Near breakaway the step size decides whether the wheel spins up, so it halves there.
+local HARD_SUBSTEP_SEC = 1 / 240
+local HARD_TORQUE_SHARE = 0.6
+local MAX_SUBSTEPS = 240
 local MIN_DRIVE_NM = 1e-4
 
 -- One record reused by every call, so the hot path allocates nothing.
@@ -136,7 +139,9 @@ function PacejkaTire.solveCornerInto(
 	local aOpt = math.max(tune.optimalSlipAngleRad, 0.02)
 	local maxGrip = muEff * fz
 
-	local count = math.clamp(math.ceil(dt / SUBSTEP_SEC - 1e-6), 1, MAX_SUBSTEPS)
+	local hard = math.max(math.abs(drive), brake) > HARD_TORQUE_SHARE * maxGrip * radius
+	local substep = if hard then HARD_SUBSTEP_SEC else SUBSTEP_SEC
+	local count = math.clamp(math.ceil(dt / substep - 1e-6), 1, MAX_SUBSTEPS)
 	local step = dt / count
 	local dtCap = math.max(step, 1 / 60)
 	local latExp = math.clamp(math.max(tune.lowSpeedLatDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
@@ -167,6 +172,8 @@ function PacejkaTire.solveCornerInto(
 	c.spinDampingNms = spinDamp
 	c.driveTorqueNm = drive
 	c.brakeTorqueNm = brake
+
+	omega = math.clamp(omega, -TireContact.MAX_OMEGA, TireContact.MAX_OMEGA)
 
 	local vLong = input.vLongMs
 	local vLat = input.vLatMs

@@ -123,6 +123,22 @@ function TireRateTests.register(Harness: any)
 		end
 	end)
 
+	Harness.test("TireRate: a spinning-up wheel near breakaway stays rate independent", function()
+		for _, direction in DIRECTIONS do
+			for _, hz in RATES do
+				local v, omega = 1.5 * direction, 5.625 * direction
+				for _ = 1, hz / 2 do
+					local step = input(v, omega, 1357 * direction, 0)
+					local out = PacejkaTire.solveCorner(TUNE, step, 1 / hz)
+					omega = out.wheelOmegaNextRadSec
+					v += out.fxN / MASS_KG / hz
+				end
+				local kmh = Physics.Units.msToKmh(v) * direction
+				Harness.assertNear(kmh, 25.423, 0.06, `breakaway at {hz} Hz`)
+			end
+		end
+	end)
+
 	Harness.test("TireRate: a car released on a slope creeps alike at every rate", function()
 		for _, direction in DIRECTIONS do
 			for _, hz in RATES do
