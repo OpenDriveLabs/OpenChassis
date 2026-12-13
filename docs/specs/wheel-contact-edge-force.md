@@ -446,8 +446,8 @@ guards.
   - Candidates come from analytic circle-vs-step geometry, are combined by `WheelContact.combine`,
     and are applied as the vector from `WheelContact.forceVector`, so both the selection and the
     force direction are exercised.
-  - Runs cover 3 / 6 / 12 km/h over 0.10 / 0.20 / 0.30 m plateaus, at fixed steps of 1/20, 1/60
-    and 1/240 s.
+  - Runs cover 3 / 6 / 12 km/h over 0.10 / 0.20 / 0.30 m plateaus, at fixed steps of 1/20, 1/60,
+    1/120 and 1/240 s.
   - Asserts:
     - (a) $K_{long}$ never exceeds entry by more than 0.1 %, and $W_{sus,long} = 0$ (≤ 10⁻⁶ J).
     - (b) The energy balance includes the profile work. The moving contact does work
@@ -590,9 +590,13 @@ rendering above the default 60 FPS client cap. The qualification host qualified 
 intermittently, with a raised cap and a visible window, so the gate measured the host and not the
 vehicle. The reference is now 60 FPS. 120 and 240 Hz are covered by fixed-step Lune tests, which
 run on any machine and in CI: `StepTraversal` (20 / 60 / 120 / 240) and `TireRate`
-([coupling spec §5.1](./tire-wheel-coupling.md)). Not covered any more: a measured Studio run
-above 60 FPS, and a resolved (not merely noted) onset or loss position. The history below records
-the earlier 120 FPS protocol; where it conflicts with this amendment, the amendment applies.
+([coupling spec §5.1](./tire-wheel-coupling.md)).
+
+No longer covered in Studio: the comparison of 60 FPS against 120 FPS (exit speed, peak $F_z$,
+onset and loss positions, time Supported) and any run above 60 FPS. Positions are still judged at
+20 FPS: proven inside ±0.05 m passes, proven outside fails. But the 20-against-60 offset interval
+is about 0.111 m wide at 6 km/h, so most are expected to be `unresolved-position` notes. The
+history below records the earlier 120 FPS protocol.
 
 **History.** The first protocol (review of the #45 proposal on PR #46) used a measured 240 FPS
 reference. The qualification host cannot qualify 240 FPS: with Studio's frame cap at 240 its best
@@ -644,27 +648,17 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
   window (a client that stops rendering for part of the window is not measured). Otherwise the
   result is `invalid-measurement`.
 - **Qualified rate:** a valid window in which all three client cadences are within ±10 % of the
-  target (108–132 Hz for 120 FPS). A nominal setting or a busy-wait length is never taken as the
+  target (54–66 Hz for 60 FPS, 18–22 Hz for 20 FPS). A nominal setting or a busy-wait length is never taken as the
   rate.
 - **Measurement is not qualification.** A measurement that succeeds can still report
   `unsupported-rate`.
-- Every rate comes from a DriveBench-only client `PreRender` busy-wait: 1/120 s, 1/60 s or 50 ms
-  per frame. The wait is only a lower bound on the frame time, so each rate is still judged by its
+- Every rate comes from a DriveBench-only client `PreRender` busy-wait: 1/60 s or 50 ms per
+  frame. The wait is only a lower bound on the frame time, so each rate is still judged by its
   measured cadences.
-- Qualification depends only on the three measured cadences. In practice, a host needs some cadence
-  headroom above 120 Hz to hold the 1/120 s floor. On the qualification host that needs the
-  maintainer's Studio frame cap raised (`FramerateCap` in `GlobalBasicSettings_13_Studio.xml`, set
-  by the maintainer). The harness never writes settings. If a measured cadence misses its band,
-  that run reports `unsupported-rate`.
-- On the qualification host the 120 FPS run also needs a visible Studio window
-  (`drivebench.ps1 -Show`). With the raised cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 /
-  60.0 Hz (wall mean / wall median / simulation) during the coast, although the parked probe in the
-  same session qualified 120 FPS. Both qualified 120 FPS coasts ran in a visible window, and two
-  other visible attempts missed the band (host evidence, PR #48). A
-  visible window is necessary on this host, not sufficient.
-- Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s, so a 1/120 s frame is expected to
-  step 2/240 s. Hidden-mode `natural` windows at 140 Hz already measured a median `dtSim` of
-  2/240 s (host evidence, raised cap, run 1).
+- Qualification depends only on the three measured cadences. Both rates are within the default
+  60 FPS client cap, so the scenario needs no settings change and runs in hidden mode. The harness
+  never writes settings. If a measured cadence misses its band, that run reports
+  `unsupported-rate`.
 
 #### Run protocol
 Each run uses the `ObstacleStepCoastLowSpeed` setup (§5.3): `EdgeStep20`, 6 km/h, and
@@ -854,6 +848,14 @@ The scenario is opt-in (`-Scenarios ObstacleStepCoastMultiFps`). It needs no rai
 the qualification host, recorded in this section.
 
 #### Diagnostic and host evidence
+**Historical 120 FPS qualification (superseded by Amendment 3).** The 120 FPS reference used a
+1/120 s `PreRender` floor, the maintainer's Studio frame cap raised (`FramerateCap` in
+`GlobalBasicSettings_13_Studio.xml`) and a visible window (`drivebench.ps1 -Show`). With the raised
+cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 / 60.0 Hz (wall mean / wall median /
+simulation) during the coast, although the parked probe in the same session qualified 120 FPS. Both
+qualified 120 FPS coasts ran in a visible window, and two other visible attempts missed the band
+(host evidence, PR #48). Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s.
+
 `ClientFrameRateProbe` (opt-in; `apps/demo-place/src/server/FrameRateProbe.luau`,
 `FrameRateVerdict.luau`, `src/client/FrameProbe.luau`) applies the rate rules to five 3 s windows,
 run in this order. Each target is judged **only in its own window**:
