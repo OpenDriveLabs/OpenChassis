@@ -15,7 +15,7 @@ backward Euler wheel solve whose contact force is the force the chassis receives
 rolling resistance no longer spins the wheel. Force evaluation and the wheel solve move to
 a new pure module, `packages/physics/src/TireContact.luau`.
 
-Unchanged: the Magic Formula, load sensitivity, camber, the low-speed blends, braking and
+Unchanged: the Magic Formula, load sensitivity, camber, the low-speed blends,
 rest damping terms, the lateral energy cap, the airborne path, `Tire.luau` (no wheel
 state), the output record, and every tune value. The input record gains two optional fields,
 `externalAccelLongMs2` and `externalAccelLatMs2` (default 0). Existing DriveBench
@@ -41,6 +41,8 @@ limits are not changed.
   [Phase 4 spec §3.1–3.2](./simcade-physics-depth.md),
   [ADR-0003](../adr/0003-pacejka-tire-model-and-wheel-dynamics.md).
 - Measurements: [learnings note 0008](../learnings/0008-step-coast-frame-rate.md).
+- [Grade hold reproduction (#65)](https://github.com/OpenDriveLabs/OpenChassis/issues/65)
+  and the contact velocity update in §3.0 give the braking bound in §3.1.
 
 ## 3. Mathematical Model (SI)
 
@@ -94,10 +96,14 @@ Frames of 1/120, 1/60 and 1/20 s therefore run the same substeps. Under hard tor
    as zero in every rule here); `F_y = (1 - w) F_y,visc + w F_y,pac`, then the existing
    lateral energy cap.
 3. `F_w = w_x F_x,pac + (1 - w_x) F_x,brake`, where `F_x,brake` is the low-speed brake
-   term of `F_x,low`. Rolling resistance and rest damping act on the chassis only: the
-   wheel never reacts to them.
-4. **Stopping bound (new):** unless `T_d v_long < 0` and `|T_d| > T_b` (drive really
-   working against the motion), when `F_x v_long < 0`, `|F_x| <= m_c |v_long| / Δt_cap`.
+   term of `F_x,low`. With brake applied and zero drive, set the predicted speed in
+   §3.0 to zero over `h_cap`. This requires `F_stop = -m_c (v_long / h_cap + a_long)`.
+   Rolling resistance already contributes to the chassis force, so
+   `F_x,brake = clamp(F_stop - F_roll, -T_b / R, T_b / R)`. The wheel never reacts to
+   rolling resistance or rest damping.
+4. **Stopping bound:** unless `T_d v_long < 0` and `|T_d| > T_b` (drive really
+   working against the motion), when `F_x v_long < 0`, limit `|F_x|` to `|F_stop|`
+   with brake applied and zero drive, or `m_c |v_long| / h_cap` otherwise.
    `F_w` is scaled by the same factor. The tire can stop the contact but not reverse it.
 5. Friction circle: when `sqrt(F_x² + F_y²) > μ_eff F_z`, scale `F_x`, `F_y` and `F_w`
    by the same factor.
@@ -161,7 +167,9 @@ call.
   `v(t) = v_0 − |F_roll| t / (m_c + I_w/R²)` plus spin damping.
 - **0 km/h / rest and hill hold:** with no torque, `w = 0` at rest, so the force is the
   rest damping term as today and the wheel does not react to it. On a slope the slow
-  creep of the damper is the same at every frame rate.
+  creep of the damper is the same at every frame rate. With brake applied and no drive,
+  the tire supplies `-m_c a_long` at rest if both brake torque and grip allow it.
+  A speed-only cap would leave a downhill equilibrium at `a_long h_cap`.
 - **Energy:** without drive torque, brake torque or external acceleration, a call does not
   increase chassis plus wheel longitudinal kinetic energy.
 - **Hard braking:** the chassis never reverses, also with a small co-directional drive
@@ -216,6 +224,11 @@ the spread check. Also assert, each in both travel directions:
   `gripUtilization > 1` and a force inside the friction circle;
 - slope: released from rest at 3 454 N with `externalAccelLongMs2 = 2` for 2 s, the
   speed (gravity applied to the chassis each frame) is 0.78 ± 0.05 km/h;
+- grade hold: from rest on a 15° grade with 316.8 kg, 0.34 m radius, gravity 9.8 m/s²
+  and 1 885 N·m of brake, drift is at most 0.05 m over 3 s, with zero final speed and
+  wheel speed. A 0.01 m/s downhill roll slows without reversing. At 100 N·m the car
+  rolls downhill, and with surface grip scale 0.05 the tire saturates. Run both signs
+  at every rate and require the full-vehicle `SlopeHold` drift and spread checks to pass;
 - synchronisation energy: 0.80 m/s, `ω_0 = 2.3`, 100 N, no torque, one call at every
   rate does not increase energy;
 - `TireContact` directly: the solved `ω` satisfies `|r| <= 1e-4` in that saturated case

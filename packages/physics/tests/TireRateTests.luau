@@ -86,6 +86,17 @@ local function energy(v: number, omega: number): number
 	return 0.5 * MASS_KG * v * v + 0.5 * TUNE.wheelInertiaKgm2 * omega * omega
 end
 
+-- Front corner from #65. Gravity acts on the body after the tire returns its force.
+local function gradeInput(direction: number, brake: number): Physics.PacejkaCornerInput
+	local step = input(0, 0, 0, brake)
+	local grade = math.rad(15)
+	step.cornerMassKg = 316.8
+	step.wheelRadiusMeters = 0.34
+	step.normalForceN = step.cornerMassKg * 9.8 * math.cos(grade)
+	step.externalAccelLongMs2 = direction * 9.8 * math.sin(grade)
+	return step
+end
+
 local TireRateTests = {}
 
 function TireRateTests.register(Harness: any)
@@ -149,6 +160,53 @@ function TireRateTests.register(Harness: any)
 					0.05,
 					`slope {hz} Hz`
 				)
+			end
+		end
+	end)
+
+	Harness.test("TireRate: the service brake holds a 15 degree grade for three seconds", function()
+		for _, direction in DIRECTIONS do
+			for _, hz in RATES do
+				local step = gradeInput(direction, 1885)
+				local accel = step.externalAccelLongMs2 :: number
+				local drift = 0
+				for _ = 1, 3 * hz do
+					local out = PacejkaTire.solveCorner(TUNE, step, 1 / hz)
+					step.wheelOmegaRadSec = out.wheelOmegaNextRadSec
+					step.vLongMs += (out.fxN / step.cornerMassKg + accel) / hz
+					drift += math.abs(step.vLongMs) / hz
+					Harness.assertEqual(step.wheelOmegaRadSec, 0, `held wheel at {hz} Hz`)
+				end
+				Harness.assertTrue(drift <= 0.05, `grade drift {drift} m at {hz} Hz`)
+				Harness.assertNear(step.vLongMs, 0, 1e-9, `stationary at {hz} Hz`)
+
+				-- A downhill perturbation also exercises the nonzero-speed stopping bound.
+				step.vLongMs = direction * 0.01
+				local out = PacejkaTire.solveCorner(TUNE, step, 1 / hz)
+				local after = step.vLongMs + (out.fxN / step.cornerMassKg + accel) / hz
+				Harness.assertTrue(direction * after >= 0 and math.abs(after) < 0.01, "slows")
+			end
+		end
+	end)
+
+	Harness.test("TireRate: grade hold needs enough brake torque and grip", function()
+		for _, direction in DIRECTIONS do
+			for _, hz in RATES do
+				local weak = gradeInput(direction, 100)
+				local out = PacejkaTire.solveCorner(TUNE, weak, 1 / hz)
+				local accel = weak.externalAccelLongMs2 :: number
+				local after = (out.fxN / weak.cornerMassKg + accel) / hz
+				Harness.assertTrue(direction * after > 0, `weak brake rolls at {hz} Hz`)
+				if hz == 240 then
+					-- One substep from rest, before rolling resistance contributes.
+					local limit = weak.brakeTorqueNm / weak.wheelRadiusMeters
+					Harness.assertNear(-direction * out.fxN, limit, 1e-6, "brake torque limit")
+				end
+				local slick = gradeInput(direction, 1885)
+				slick.surfaceGripScale = 0.05
+				out = PacejkaTire.solveCorner(TUNE, slick, 1 / hz)
+				local grip = out.effectiveMu * slick.normalForceN
+				Harness.assertNear(-direction * out.fxN, grip, 1e-6, "friction limit")
 			end
 		end
 	end)

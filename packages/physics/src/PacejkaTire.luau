@@ -39,7 +39,7 @@ export type PacejkaCornerInput = {
 	driveTorqueNm: number,
 	brakeTorqueNm: number,
 	-- Acceleration the body gets from something other than this tire (gravity on a slope).
-	-- It only predicts the contact velocity between substeps; default 0.
+	-- Used for contact prediction and the brake stopping bound. Defaults to zero.
 	externalAccelLongMs2: number?,
 	externalAccelLatMs2: number?,
 }
@@ -154,7 +154,7 @@ function PacejkaTire.solveCornerInto(
 		* fz
 	local accelLong = input.externalAccelLongMs2 or 0
 	local accelLat = input.externalAccelLatMs2 or 0
-	local fDrive = drive / radius
+	local brakeLimit = brake / radius
 
 	local c = contact
 	c.radiusMeters = radius
@@ -191,11 +191,14 @@ function PacejkaTire.solveCornerInto(
 		alpha = math.atan2(vLat, vDenom)
 		local fRoll = -rollingScale * math.clamp(vLong / 0.5, -1, 1)
 
-		local vPred = vLong + ((fDrive + fRoll) / mass) * dtCap
+		local stopCap = (mass * absVLong) / dtCap
 		local fBrakeLow = 0
-		if brake > 0 then
-			fBrakeLow = -math.sign(vPred)
-				* math.min(brake / radius, (mass * math.abs(vPred)) / dtCap)
+		if brake > 0 and drive == 0 then
+			-- Balance gravity even at rest. The stopping bound must allow that same
+			-- reaction when a small downhill speed is already present.
+			local stopForce = -mass * (vLong / dtCap + accelLong)
+			fBrakeLow = math.clamp(stopForce - fRoll, -brakeLimit, brakeLimit)
+			stopCap = math.abs(stopForce)
 		end
 		local fRest = 0
 		if drive == 0 and brake <= 0 and absVLong < 0.25 then
@@ -212,12 +215,12 @@ function PacejkaTire.solveCornerInto(
 		c.lateralSlip = alpha / aOpt
 		c.longSlipWeight = pacWeight
 		c.latSlipWeight = smoothW
-		c.lowSpeedLongN = fDrive + fRoll + fBrakeLow + fRest
+		c.lowSpeedLongN = fRoll + fBrakeLow + fRest
 		c.lowSpeedBrakeN = fBrakeLow
 		c.lowSpeedLatN = latDamp * vLat
 		c.rollN = fRoll
 		c.latCapN = (mass * math.abs(vLat)) / dtCap
-		c.stopCapN = (mass * absVLong) / dtCap
+		c.stopCapN = stopCap
 
 		local omegaStart = omega
 		solved = TireContact.solveWheel(c, omegaStart, step)
