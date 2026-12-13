@@ -131,7 +131,7 @@ local function register()
 			speed = m.speed < Units.msToKmh(0.05),
 			upright = m.minUp > 0.85,
 		}
-	end, { drift = 0.02, speed = 0.1 }, { issue = 65, checks = { drift = true } })
+	end, { drift = 0.02, speed = 0.1 })
 	scenario("ObstacleStepCoastLowSpeed", Coast.run, function(m)
 		return {
 			flatEnd = m.flatEnd <= 6.3,

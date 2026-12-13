@@ -104,7 +104,6 @@ print all rates. `sim/VehicleTests.luau` allows only these named failures.
 | Issue | Scenarios | Failing checks |
 | --- | --- | --- |
 | [#66](https://github.com/OpenDriveLabs/OpenChassis/issues/66) | StraightAcceleration, BrakeToStop | Peak speed and distance spreads, plus brake-entry speed spread |
-| [#65](https://github.com/OpenDriveLabs/OpenChassis/issues/65) | SlopeHold | Absolute drift on the 15° grade |
 
 If a listed check fails, the scenario logs `[XFAIL]` and its issue number.
 An unexpected pass of the scenario fails CI with `[XPASS]`. Remove the
