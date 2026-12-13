@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases after v0.8.0 are written by release-please from the Conventional Commit titles of merged
 pull requests.
 
+## [0.8.1](https://github.com/OpenDriveLabs/OpenChassis/compare/v0.8.0...v0.8.1) (2026-12-13)
+
+
+### Fixed
+
+* **physics:** hold a braked car still on a slope ([#67](https://github.com/OpenDriveLabs/OpenChassis/issues/67)) ([4caa722](https://github.com/OpenDriveLabs/OpenChassis/commit/4caa7228c9bf1a0bddfd3b4a06a3e769ab02cf62))
+* **physics:** make tire forces independent of the frame rate ([#51](https://github.com/OpenDriveLabs/OpenChassis/issues/51)) ([2b54ade](https://github.com/OpenDriveLabs/OpenChassis/commit/2b54adedf81b0cfe1a382afa4f0510865ba452d1))
+* **physics:** preserve wheel contact and prevent obstacle edge boost ([#30](https://github.com/OpenDriveLabs/OpenChassis/issues/30)) ([ef0e912](https://github.com/OpenDriveLabs/OpenChassis/commit/ef0e912cf0d260ee0d60a9a010302c2b9c92edaa))
+* **physics:** stop the Magic Formula tire term from reversing sign ([#25](https://github.com/OpenDriveLabs/OpenChassis/issues/25)) ([fde66ab](https://github.com/OpenDriveLabs/OpenChassis/commit/fde66ab65d95a03177663f5299db6147188afcb1))
+* **release:** verify artifacts and recover interrupted uploads ([#40](https://github.com/OpenDriveLabs/OpenChassis/issues/40)) ([ea1d88a](https://github.com/OpenDriveLabs/OpenChassis/commit/ea1d88af258eb33bb092c22f2c6b94ff9ef4da45))
+
+
+### Documentation
+
+* add a roadmap page and streamline the agent workflow ([#63](https://github.com/OpenDriveLabs/OpenChassis/issues/63)) ([cedcd1d](https://github.com/OpenDriveLabs/OpenChassis/commit/cedcd1d1ac6ffae9bd64871f75554d200b241da2))
+* fix dead source links in learnings note 0008 ([#52](https://github.com/OpenDriveLabs/OpenChassis/issues/52)) ([96b98b1](https://github.com/OpenDriveLabs/OpenChassis/commit/96b98b15ac1c45b36f3f0917dc361d89fa02ca4d))
+* **physics:** explain frame-rate dependence in step coasting ([#50](https://github.com/OpenDriveLabs/OpenChassis/issues/50)) ([66d47cf](https://github.com/OpenDriveLabs/OpenChassis/commit/66d47cfd64606533fb3598297a1bd4c69b1c33e4))
+* review specs instead of waiting for manual approval ([#26](https://github.com/OpenDriveLabs/OpenChassis/issues/26)) ([dffa00f](https://github.com/OpenDriveLabs/OpenChassis/commit/dffa00f3c49b02412deadd2f9ec85244c4e09466))
+* **spec:** record that the qualification host cannot reach 240 FPS ([#47](https://github.com/OpenDriveLabs/OpenChassis/issues/47)) ([7a4f53a](https://github.com/OpenDriveLabs/OpenChassis/commit/7a4f53a73755a0738ef20e3cee6f5dc253e23fab))
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
