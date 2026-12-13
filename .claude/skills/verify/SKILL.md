@@ -12,11 +12,11 @@ Nothing is done until it passes this. Tools come from `rokit install`.
 .\scripts\check.ps1
 ```
 Runs the offline release asset tests (Python 3), stylua, selene, Umbilical sourcemap, luau-lsp strict analysis, Lune physics tests
-(including 20 / 60 / 240 FPS invariance) and `scripts/check-docs-sync.luau`.
+(including 20 / 60 / 120 / 240 Hz fixed-step invariance) and `scripts/check-docs-sync.luau`.
 Must exit 0 with zero warnings. Never relax a test to make it pass.
 
-## 2. DriveBench (runtime or physics changes)
-One headless call (~2 min); it opens its own hidden Studio and runs all 30 scenarios:
+## 2. DriveBench (runtime changes and physics models, and before every release)
+One headless call (about 3 min at the default 60 FPS cap); it opens its own hidden Studio and runs all 30 scenarios:
 ```powershell
 .\scripts\drivebench.ps1
 ```
