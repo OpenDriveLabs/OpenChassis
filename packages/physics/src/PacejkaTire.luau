@@ -38,6 +38,10 @@ export type PacejkaCornerInput = {
 	surfaceRollingScale: number,
 	driveTorqueNm: number,
 	brakeTorqueNm: number,
+	-- Acceleration the body gets from something other than this tire (gravity on a slope).
+	-- It only predicts the contact velocity between substeps; default 0.
+	externalAccelLongMs2: number?,
+	externalAccelLatMs2: number?,
 }
 
 export type PacejkaCornerOutput = {
@@ -52,47 +56,22 @@ export type PacejkaCornerOutput = {
 	gripUtilization: number,
 }
 
+local TireContact = require("./TireContact")
+
 local MAX_EXP_ARG = 50
+local SUBSTEP_SEC = 1 / 120
+-- Near breakaway the step size decides whether the wheel spins up, so it halves there.
+local HARD_SUBSTEP_SEC = 1 / 240
+local HARD_TORQUE_SHARE = 0.6
+local MAX_SUBSTEPS = 240
+local MIN_DRIVE_NM = 1e-4
+
+-- One record reused by every call, so the hot path allocates nothing.
+local contact = TireContact.newContact()
 
 local PacejkaTire = {}
 
-function PacejkaTire.evaluateMagicFormula(
-	slip: number,
-	b: number,
-	c: number,
-	d: number,
-	e: number
-): number
-	local bx = b * slip
-	local atanBx = math.atan(bx)
-	return d * math.sin(c * math.atan(bx - e * (bx - atanBx)))
-end
-
-local function computeBrakeSign(omega: number, driveTorque: number): number
-	if math.abs(omega) > 0.05 then
-		return math.sign(omega)
-	elseif math.abs(driveTorque) > 1e-4 then
-		return math.sign(driveTorque)
-	end
-	return 0
-end
-
-local function stepAirborneOmega(
-	omega: number,
-	drive: number,
-	brake: number,
-	inertia: number,
-	spinDamp: number,
-	dt: number
-): number
-	local bSign = computeBrakeSign(omega, drive)
-	local netT = drive - brake * bSign - spinDamp * omega
-	local nextOmega = omega + (netT * dt) / math.max(inertia + spinDamp * dt, 1e-6)
-	if brake > 0 and drive == 0 and omega * nextOmega < 0 then
-		return 0
-	end
-	return math.clamp(nextOmega, -250, 250)
-end
+PacejkaTire.evaluateMagicFormula = TireContact.magicFormula
 
 function PacejkaTire.solveCornerInto(
 	tune: PacejkaTireTune,
@@ -125,7 +104,8 @@ function PacejkaTire.solveCornerInto(
 		out.fyN = 0
 		out.impulseLongNs = 0
 		out.impulseLatNs = 0
-		out.wheelOmegaNextRadSec = stepAirborneOmega(omega, drive, brake, inertia, spinDamp, dt)
+		out.wheelOmegaNextRadSec =
+			TireContact.stepAirborneOmega(omega, drive, brake, inertia, spinDamp, dt)
 		out.slipRatio = 0
 		out.slipAngleRad = 0
 		out.effectiveMu = 0
@@ -137,8 +117,9 @@ function PacejkaTire.solveCornerInto(
 	local fzRef = math.max(tune.referenceLoadN, 1)
 	local fz = math.min(rawFz, 3.0 * fzRef)
 	local mass = input.cornerMassKg
-	local vLong = input.vLongMs
-	local vLat = input.vLatMs
+	if math.abs(drive) <= MIN_DRIVE_NM then
+		drive = 0
+	end
 
 	local loadScale = math.clamp(
 		1 - tune.loadSensitivity * ((fz - fzRef) / fzRef),
@@ -154,119 +135,127 @@ function PacejkaTire.solveCornerInto(
 	)
 
 	local camberClamped = math.clamp(input.camberRad, -0.26, 0.26)
-	local camberGrip =
-		math.clamp(1 - tune.camberGripLoss * camberClamped * camberClamped, 0.75, 1.05)
-	local camberThrustN = fz * muEff * tune.camberThrustCoeff * camberClamped
-
 	local vLow = math.max(tune.lowSpeedThresholdMs, 0.2)
-	local absVLong = math.abs(vLong)
-	local vDenom = math.max(absVLong, vLow)
-
-	local kappa = math.clamp((omega * radius - vLong) / vDenom, -3, 3)
-	local alpha = math.atan2(vLat, vDenom)
-
-	local kOpt = math.max(tune.optimalSlipRatio, 0.02)
 	local aOpt = math.max(tune.optimalSlipAngleRad, 0.02)
-	local sx = kappa / kOpt
-	local sy = alpha / aOpt
-	local s = math.sqrt(sx * sx + sy * sy)
+	local maxGrip = muEff * fz
 
-	local bEff = math.max(tune.pacejkaB, 0.1) * math.max(input.surfaceStiffnessScale, 0.1)
-	-- C <= 2 and E <= 1 keep sin(C * atan(...)) >= 0: the Magic Formula term never reverses sign.
-	-- Camber thrust is added on top of it and may still point along the lateral slip.
-	local cVal = math.clamp(tune.pacejkaC, 0.1, 2)
-	local eVal = math.min(tune.pacejkaE, 1)
-	local dNorm = math.max(tune.pacejkaD, 1e-4)
-
-	local fxPac = 0
-	local fyPac = camberThrustN
-	if s > 1e-6 then
-		local pVal = PacejkaTire.evaluateMagicFormula(s * kOpt, bEff, cVal, dNorm, eVal)
-		local fComb = fz * muEff * (pVal / dNorm)
-		fxPac = fComb * (sx / s)
-		fyPac = -fComb * camberGrip * (sy / s) + camberThrustN
-		local isFreeSpinPush = (math.abs(drive) <= 1e-4 and (brake <= 0 or fxPac * vLong >= 0))
-			or (drive ~= 0 and fxPac * drive < 0 and brake <= 0)
-		if isFreeSpinPush and math.abs(fxPac) > 1e-4 then
-			local maxSpinTransferN = (inertia * math.abs(omega - vLong / radius))
-				/ math.max(radius * dt, 1e-6)
-			if math.abs(fxPac) > maxSpinTransferN then
-				fxPac = math.sign(fxPac) * maxSpinTransferN
-			end
-		end
-	end
-
-	local fDrive = drive / radius
-	local fRoll = -math.max(tune.rollingResistanceCoeff, 0)
+	local hard = math.max(math.abs(drive), brake) > HARD_TORQUE_SHARE * maxGrip * radius
+	local substep = if hard then HARD_SUBSTEP_SEC else SUBSTEP_SEC
+	local count = math.clamp(math.ceil(dt / substep - 1e-6), 1, MAX_SUBSTEPS)
+	local step = dt / count
+	local dtCap = math.max(step, 1 / 60)
+	local latExp = math.clamp(math.max(tune.lowSpeedLatDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
+	local latDamp = -(mass / dtCap) * (1 - math.exp(-latExp))
+	local restExp = math.clamp(math.max(tune.restLongDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
+	local restDamp = -(mass / dtCap) * (1 - math.exp(-restExp))
+	local syncBlend = 1 - math.exp(-math.clamp(25 * step, 0, MAX_EXP_ARG))
+	local rollingScale = math.max(tune.rollingResistanceCoeff, 0)
 		* math.max(input.surfaceRollingScale, 0)
 		* fz
-		* math.clamp(vLong / 0.5, -1, 1)
+	local accelLong = input.externalAccelLongMs2 or 0
+	local accelLat = input.externalAccelLatMs2 or 0
+	local fDrive = drive / radius
 
-	local dtCap = math.max(dt, 1 / 60)
-	local vPred = vLong + ((fDrive + fRoll) / mass) * dtCap
-	local fBrakeLow = 0
-	if brake > 0 then
-		fBrakeLow = -math.sign(vPred) * math.min(brake / radius, (mass * math.abs(vPred)) / dtCap)
-	end
+	local c = contact
+	c.radiusMeters = radius
+	c.optimalSlipRatio = math.max(tune.optimalSlipRatio, 0.02)
+	c.stiffnessB = math.max(tune.pacejkaB, 0.1) * math.max(input.surfaceStiffnessScale, 0.1)
+	-- C <= 2 and E <= 1 keep sin(C * atan(...)) >= 0: the Magic Formula term never reverses sign.
+	-- Camber thrust is added on top of it and may still point along the lateral slip.
+	c.shapeC = math.clamp(tune.pacejkaC, 0.1, 2)
+	c.curveE = math.min(tune.pacejkaE, 1)
+	c.peakD = math.max(tune.pacejkaD, 1e-4)
+	c.gripN = maxGrip
+	c.camberGrip = math.clamp(1 - tune.camberGripLoss * camberClamped * camberClamped, 0.75, 1.05)
+	c.camberThrustN = fz * muEff * tune.camberThrustCoeff * camberClamped
+	c.inertiaKgm2 = inertia
+	c.spinDampingNms = spinDamp
+	c.driveTorqueNm = drive
+	c.brakeTorqueNm = brake
 
-	local fRest = 0
-	if drive == 0 and brake <= 0 and absVLong < 0.25 then
-		local restExp = math.clamp(math.max(tune.restLongDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
-		fRest = -(mass / dtCap) * (1 - math.exp(-restExp)) * vLong
-	end
+	omega = math.clamp(omega, -TireContact.MAX_OMEGA, TireContact.MAX_OMEGA)
 
-	local fxLow = fDrive + fRoll + fBrakeLow + fRest
-	local latExp = math.clamp(math.max(tune.lowSpeedLatDampingRate, 0) * dtCap, 0, MAX_EXP_ARG)
-	local fyVisc = -(mass / dtCap) * (1 - math.exp(-latExp)) * vLat
+	local vLong = input.vLongMs
+	local vLat = input.vLatMs
+	local impulseLong = 0
+	local impulseLat = 0
+	local solved = omega
+	local alpha = 0
+	local mag = 0
+	local vDenom = vLow
+	local slipVLong = vLong
 
-	local t = math.clamp(absVLong / vLow, 0, 1)
-	local smoothW = t * t * (3 - 2 * t)
-	local fxRaw = if math.abs(drive) > 1e-4
-		then fxPac + fRoll
-		else (1 - smoothW) * fxLow + smoothW * (fxPac + fRoll)
-	local fyRaw = (1 - smoothW) * fyVisc + smoothW * fyPac
+	for _ = 1, count do
+		local absVLong = math.abs(vLong)
+		vDenom = math.max(absVLong, vLow)
+		alpha = math.atan2(vLat, vDenom)
+		local fRoll = -rollingScale * math.clamp(vLong / 0.5, -1, 1)
 
-	if fyRaw * vLat < 0 then
-		local maxLatCap = (mass * math.abs(vLat)) / dtCap
-		if math.abs(fyRaw) > maxLatCap then
-			fyRaw = -math.sign(vLat) * maxLatCap
+		local vPred = vLong + ((fDrive + fRoll) / mass) * dtCap
+		local fBrakeLow = 0
+		if brake > 0 then
+			fBrakeLow = -math.sign(vPred)
+				* math.min(brake / radius, (mass * math.abs(vPred)) / dtCap)
 		end
-	end
-
-	local maxGrip = muEff * fz
-	local mag = math.sqrt(fxRaw * fxRaw + fyRaw * fyRaw)
-	local fx = fxRaw
-	local fy = fyRaw
-	if mag > maxGrip and mag > 1e-6 then
-		local scale = maxGrip / mag
-		fx *= scale
-		fy *= scale
-	end
-
-	local pacWeight = if math.abs(drive) > 1e-4 then 1 else smoothW
-	local kOmega = ((bEff * cVal * muEff * fz * radius * radius) / vDenom) * pacWeight
-	local bSign = computeBrakeSign(omega, drive)
-	local netTorque = drive - brake * bSign - fx * radius - spinDamp * omega
-	local omegaNext = omega + (netTorque * dt) / math.max(inertia + (kOmega + spinDamp) * dt, 1e-6)
-	if brake > 0 and drive == 0 and omega * omegaNext < 0 then
-		omegaNext = 0
-	end
-	if pacWeight < 1 then
-		local rollOmega = if brake > 0 and absVLong < 0.15 then 0 else vLong / radius
-		local syncAlpha = (1 - pacWeight) * (1 - math.exp(-math.clamp(25 * dt, 0, MAX_EXP_ARG)))
-		omegaNext = omegaNext + (rollOmega - omegaNext) * syncAlpha
-		if absVLong < 0.05 and math.abs(omegaNext) < 0.15 then
-			omegaNext = 0
+		local fRest = 0
+		if drive == 0 and brake <= 0 and absVLong < 0.25 then
+			fRest = restDamp * vLong
 		end
-	end
-	omegaNext = math.clamp(omegaNext, -250, 250)
 
-	out.fxN = fx
-	out.fyN = fy
-	out.impulseLongNs = fx * dt
-	out.impulseLatNs = fy * dt
-	out.wheelOmegaNextRadSec = omegaNext
-	out.slipRatio = math.clamp((omegaNext * radius - vLong) / vDenom, -3, 3)
+		local t = math.clamp(absVLong / vLow, 0, 1)
+		local smoothW = t * t * (3 - 2 * t)
+		local pacWeight = if drive ~= 0 then 1 else smoothW
+
+		c.vLongMs = vLong
+		c.vLatMs = vLat
+		c.slipDenomMs = vDenom
+		c.lateralSlip = alpha / aOpt
+		c.longSlipWeight = pacWeight
+		c.latSlipWeight = smoothW
+		c.lowSpeedLongN = fDrive + fRoll + fBrakeLow + fRest
+		c.lowSpeedBrakeN = fBrakeLow
+		c.lowSpeedLatN = latDamp * vLat
+		c.rollN = fRoll
+		c.latCapN = (mass * math.abs(vLat)) / dtCap
+		c.stopCapN = (mass * absVLong) / dtCap
+
+		local omegaStart = omega
+		solved = TireContact.solveWheel(c, omegaStart, step)
+		local fx, fy, _, stepMag = TireContact.force(c, solved)
+		mag = stepMag
+		slipVLong = vLong
+		omega = solved
+
+		-- Low-speed kinematic roll synchronisation; a wheel held by the brake stays at zero.
+		if pacWeight < 1 and not (brake > 0 and solved == 0) then
+			local rollOmega = if brake > 0 and absVLong < 0.15 then 0 else vLong / radius
+			omega += (rollOmega - omega) * (1 - pacWeight) * syncBlend
+			if absVLong < 0.05 and math.abs(omega) < 0.15 then
+				omega = 0
+			end
+			if drive == 0 then
+				-- Synchronisation may not add more energy than this substep removed.
+				local vNext = vLong + fx * step / mass
+				local budget = mass * (vLong * vLong - vNext * vNext)
+					+ inertia * omegaStart * omegaStart
+				local cap = math.max(math.sqrt(math.max(budget, 0) / inertia), math.abs(solved))
+				omega = math.clamp(omega, -cap, cap)
+			end
+		end
+		omega = math.clamp(omega, -TireContact.MAX_OMEGA, TireContact.MAX_OMEGA)
+
+		impulseLong += fx * step
+		impulseLat += fy * step
+		vLong += (fx / mass + accelLong) * step
+		vLat += (fy / mass + accelLat) * step
+	end
+
+	out.fxN = impulseLong / dt
+	out.fyN = impulseLat / dt
+	out.impulseLongNs = impulseLong
+	out.impulseLatNs = impulseLat
+	out.wheelOmegaNextRadSec = omega
+	out.slipRatio = math.clamp((solved * radius - slipVLong) / vDenom, -3, 3)
 	out.slipAngleRad = alpha
 	out.effectiveMu = muEff
 	out.gripUtilization = mag / math.max(maxGrip, 1e-6)

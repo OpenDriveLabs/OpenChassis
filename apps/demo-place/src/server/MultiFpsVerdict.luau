@@ -1,7 +1,7 @@
 --!strict
 -- DriveBench-only verdict for `ObstacleStepCoastMultiFps` (docs/specs/wheel-contact-edge-force.md
--- §5.4). Pure, so Lune tests it. Every run gets an own verdict; the 60 and 20 FPS runs also get a
--- comparison verdict against the measured 120 FPS reference. Contact state is sampled once per
+-- §5.4). Pure, so Lune tests it. Every run gets an own verdict; the 20 FPS run also gets a
+-- comparison verdict against the measured 60 FPS reference. Contact state is sampled once per
 -- runtime step, so a transition is only known to lie between two samples (a bracket) and is never
 -- interpolated. Limits are the spec's and are not tuned here.
 
@@ -49,7 +49,7 @@ export type RunResult = {
 export type Result = { passed: boolean, runs: { RunResult } }
 
 local L = table.freeze({
-	exitM = 7.0,
+	exitM = 6.0,
 	exitKmh = 0.5,
 	peakFzRatio = 0.10,
 	positionM = 0.05,
@@ -67,8 +67,8 @@ local L = table.freeze({
 
 local MultiFpsVerdict = {}
 MultiFpsVerdict.LIMITS = L
-MultiFpsVerdict.REFERENCE_HZ = 120
-MultiFpsVerdict.RATES = table.freeze({ 120, 60, 20 })
+MultiFpsVerdict.REFERENCE_HZ = 60
+MultiFpsVerdict.RATES = table.freeze({ 60, 20 })
 
 MultiFpsVerdict.speedAt = TraceBrackets.speedAt
 MultiFpsVerdict.maxX = TraceBrackets.maxX

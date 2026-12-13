@@ -44,7 +44,7 @@ local MANEUVER_RUNNERS: { [string]: (Model, DriveManeuvers.DriverBridge) -> Scen
 	ObstacleWallCoast = ObstacleEdgeManeuvers.wallCoast,
 	-- Diagnostic only, not in the default run (wheel-contact-edge-force.md §5.4).
 	ClientFrameRateProbe = FrameRateProbe.run,
-	-- Opt-in: needs a host above 120 Hz (wheel-contact-edge-force.md §5.4, Amendment 2).
+	-- Opt-in (wheel-contact-edge-force.md §5.4).
 	ObstacleStepCoastMultiFps = ObstacleMultiFps.run,
 }
 

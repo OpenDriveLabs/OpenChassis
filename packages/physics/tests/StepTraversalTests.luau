@@ -7,7 +7,7 @@ local Units = require("../src/Units")
 
 local HEIGHTS = { 0.10, 0.20, 0.30 }
 local SPEEDS_KMH = { 3, 6, 12 }
-local FPS = { 20, 60, 240 }
+local FPS = { 20, 60, 120, 240 }
 -- COM start that puts the front wheel centre 0.16 m before the 0.20 m plateau face.
 local EDGE_REST_X = 6.0 - 0.16 - 2.7 * 0.56
 

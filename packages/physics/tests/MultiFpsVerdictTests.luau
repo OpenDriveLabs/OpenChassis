@@ -55,7 +55,7 @@ local function run(rateHz: number, samples: { Sample }?): Run
 end
 
 local function judge(r60: Run?, r20: Run?, ref: Run?): MultiFpsVerdict.Result
-	return MultiFpsVerdict.judge({ ref or run(120), r60 or run(60), r20 or run(20) })
+	return MultiFpsVerdict.judge({ ref or run(60), r60 or run(60), r20 or run(20) })
 end
 
 local function samplesOf(r: Run): { Sample }
@@ -66,8 +66,8 @@ function MultiFpsVerdictTests.register(Harness: any)
 	Harness.test(
 		"MultiFpsVerdict: identical traces pass; 20 FPS positions are only noted",
 		function()
+			Harness.assertTrue(MultiFpsVerdict.judge({ run(60), run(20) }).passed, "passed")
 			local result = judge()
-			Harness.assertTrue(result.passed, "passed")
 			for _, r in result.runs do
 				Harness.assertEqual(r.verdict, "pass", tostring(r.rateHz))
 			end
@@ -120,7 +120,7 @@ function MultiFpsVerdictTests.register(Harness: any)
 
 	Harness.test("MultiFpsVerdict: a negative shifted square gives a defined verdict", function()
 		-- Reference 7 -> 4 km/h between G and the exit, run entering at 5: 25 + 16 - 49 < 0.
-		local ref = run(120)
+		local ref = run(60)
 		for _, s in samplesOf(ref) do
 			s.v = 7 - 3 * math.clamp(s.x / 7, 0, 1)
 		end
@@ -152,7 +152,7 @@ function MultiFpsVerdictTests.register(Harness: any)
 		for _, note in coarse.notes do
 			Harness.assertTrue(string.find(note, " fl ") == nil, "all FL brackets must be forward")
 		end
-		local result = judge(nil, nil, backward(run(120)))
+		local result = judge(nil, nil, backward(run(60)))
 		Harness.assertEqual(result.runs[1].verdict, "behaviour", "incomplete reference")
 		Harness.assertEqual(result.runs[2].verdict, "invalid-reference", "60 FPS")
 	end)
@@ -191,7 +191,7 @@ function MultiFpsVerdictTests.register(Harness: any)
 			end
 			return r
 		end
-		local zero = judge(blip(run(60)), nil, blip(run(120)))
+		local zero = judge(blip(run(60)), nil, blip(run(60)))
 		Harness.assertEqual(zero.runs[1].verdict, "pass", "reference still usable")
 		Harness.assertEqual(zero.runs[2].verdict, "inconclusive", "zero reference duration")
 	end)
@@ -199,7 +199,7 @@ function MultiFpsVerdictTests.register(Harness: any)
 	Harness.test("MultiFpsVerdict: common distance and vertical velocity", function()
 		local result = judge()
 		Harness.assertTrue(result.runs[2].commonM ~= nil, "common distance reported")
-		local badRef = run(120)
+		local badRef = run(60)
 		badRef.own.entryValid = false
 		Harness.assertTrue(
 			judge(nil, nil, badRef).runs[2].commonM ~= nil,
@@ -240,14 +240,14 @@ function MultiFpsVerdictTests.register(Harness: any)
 	end)
 
 	Harness.test("MultiFpsVerdict: reference and own verdicts", function()
-		local badRef = run(120)
+		local badRef = run(60)
 		badRef.own.entryValid = false
 		local result = judge(nil, nil, badRef)
 		Harness.assertEqual(result.runs[1].verdict, "invalid-entry", "reference")
 		Harness.assertEqual(result.runs[2].verdict, "invalid-reference", "60 FPS")
 		Harness.assertEqual(result.runs[3].verdict, "invalid-reference", "20 FPS")
 
-		local incomplete = run(120)
+		local incomplete = run(60)
 		for _, s in samplesOf(incomplete) do
 			s.fr = s.x >= ON_M
 		end

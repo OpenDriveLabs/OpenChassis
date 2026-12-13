@@ -65,6 +65,9 @@ $$F_x = (1 - w) F_{x,\text{low}} + w (F_{x,\text{pac}} + F_{\text{roll}}), \qqua
 where $F_{x,\text{low}}$ uses energy-capped braking and rest micro-damping (`|vLong| < 0.25 m/s` when `drive == 0` and `brake <= 0`), and $F_{y,\text{visc}}$ uses exponential viscous damping. Both $(F_x, F_y)$ are capped by lateral energy conservation and the friction circle $\sqrt{F_x^2 + F_y^2} \le \mu_{\text{eff}} F_z$.
 
 ### 3.2 Semi-Implicit Wheel Rotational Inertia (`ω`)
+The grounded wheel step below is replaced by
+[the rate-consistent coupling spec](./tire-wheel-coupling.md) (ADR-0006).
+
 To guarantee unconditional stability at `20 / 60 / 240 FPS` with wheel inertia $I_w > 0$, linearized tire slip-stiffness torque damping is:
 $$K_\omega = \frac{B_{\text{long}} C_{\text{long}} \mu_{\text{eff}} F_z R^2}{\max(|v_{\text{long}}|,\, v_{\text{low}})}$$
 Braking torque opposes $\omega$ when $|\omega| > 0.05$ (or `driveTorqueNm` when stationary), and the semi-implicit step is:

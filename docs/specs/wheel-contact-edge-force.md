@@ -446,8 +446,8 @@ guards.
   - Candidates come from analytic circle-vs-step geometry, are combined by `WheelContact.combine`,
     and are applied as the vector from `WheelContact.forceVector`, so both the selection and the
     force direction are exercised.
-  - Runs cover 3 / 6 / 12 km/h over 0.10 / 0.20 / 0.30 m plateaus, at fixed steps of 1/20, 1/60
-    and 1/240 s.
+  - Runs cover 3 / 6 / 12 km/h over 0.10 / 0.20 / 0.30 m plateaus, at fixed steps of 1/20, 1/60,
+    1/120 and 1/240 s.
   - Asserts:
     - (a) $K_{long}$ never exceeds entry by more than 0.1 %, and $W_{sus,long} = 0$ (≤ 10⁻⁶ J).
     - (b) The energy balance includes the profile work. The moving contact does work
@@ -582,8 +582,21 @@ impulse at 0.00 N·m·s.
 `scripts/drivebench.ps1` defaults until the condition in §5.4 "Default run" holds.
 
 ### 5.4 Measured frame-rate invariance (`ObstacleStepCoastMultiFps`, opt-in)
-The scenario runs the `ObstacleStepCoastLowSpeed` setup at measured client frame rates of 120
-(reference), 60 and 20 FPS and compares each with the reference.
+The scenario runs the `ObstacleStepCoastLowSpeed` setup at measured client frame rates of 60
+(reference) and 20 FPS and compares the second with the reference.
+
+**Amendment 3 (maintainer decision 2026-12-13).** No acceptance check may depend on a host
+rendering above the default 60 FPS client cap. The qualification host qualified 120 FPS only
+intermittently, with a raised cap and a visible window, so the gate measured the host and not the
+vehicle. The reference is now 60 FPS. 120 and 240 Hz are covered by fixed-step Lune tests, which
+run on any machine and in CI: `StepTraversal` (20 / 60 / 120 / 240) and `TireRate`
+([coupling spec §5.1](./tire-wheel-coupling.md)).
+
+No longer covered in Studio: the comparison of 60 FPS against 120 FPS (exit speed, peak $F_z$,
+onset and loss positions, time Supported) and any run above 60 FPS. Positions are still judged at
+20 FPS: proven inside ±0.05 m passes, proven outside fails. But the 20-against-60 offset interval
+is about 0.111 m wide at 6 km/h, so most are expected to be `unresolved-position` notes. The
+history below records the earlier 120 FPS protocol.
 
 **History.** The first protocol (review of the #45 proposal on PR #46) used a measured 240 FPS
 reference. The qualification host cannot qualify 240 FPS: with Studio's frame cap at 240 its best
@@ -635,27 +648,17 @@ that run, with $N$ intervals $\Delta t_i$ between consecutive `PreRender` events
   window (a client that stops rendering for part of the window is not measured). Otherwise the
   result is `invalid-measurement`.
 - **Qualified rate:** a valid window in which all three client cadences are within ±10 % of the
-  target (108–132 Hz for 120 FPS). A nominal setting or a busy-wait length is never taken as the
+  target (54–66 Hz for 60 FPS, 18–22 Hz for 20 FPS). A nominal setting or a busy-wait length is never taken as the
   rate.
 - **Measurement is not qualification.** A measurement that succeeds can still report
   `unsupported-rate`.
-- Every rate comes from a DriveBench-only client `PreRender` busy-wait: 1/120 s, 1/60 s or 50 ms
-  per frame. The wait is only a lower bound on the frame time, so each rate is still judged by its
+- Every rate comes from a DriveBench-only client `PreRender` busy-wait: 1/60 s or 50 ms per
+  frame. The wait is only a lower bound on the frame time, so each rate is still judged by its
   measured cadences.
-- Qualification depends only on the three measured cadences. In practice, a host needs some cadence
-  headroom above 120 Hz to hold the 1/120 s floor. On the qualification host that needs the
-  maintainer's Studio frame cap raised (`FramerateCap` in `GlobalBasicSettings_13_Studio.xml`, set
-  by the maintainer). The harness never writes settings. If a measured cadence misses its band,
-  that run reports `unsupported-rate`.
-- On the qualification host the 120 FPS run also needs a visible Studio window
-  (`drivebench.ps1 -Show`). With the raised cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 /
-  60.0 Hz (wall mean / wall median / simulation) during the coast, although the parked probe in the
-  same session qualified 120 FPS. Both qualified 120 FPS coasts ran in a visible window, and two
-  other visible attempts missed the band (host evidence, PR #48). A
-  visible window is necessary on this host, not sufficient.
-- Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s, so a 1/120 s frame is expected to
-  step 2/240 s. Hidden-mode `natural` windows at 140 Hz already measured a median `dtSim` of
-  2/240 s (host evidence, raised cap, run 1).
+- Qualification depends only on the three measured cadences. Both rates are within the default
+  60 FPS client cap, so the scenario needs no settings change and runs in hidden mode. The harness
+  never writes settings. If a measured cadence misses its band, that run reports
+  `unsupported-rate`.
 
 #### Run protocol
 Each run uses the `ObstacleStepCoastLowSpeed` setup (§5.3): `EdgeStep20`, 6 km/h, and
@@ -726,9 +729,11 @@ $k+1$ when $x_k < x \le x_{k+1}$. Its speed there is linearly interpolated betwe
 $v_{k+1}$. Only the first forward crossing counts. This holds for $x = 0$ and $x_e$ at every rate.
 
 #### Comparison with the reference
-The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
-- **Exit speed.** The exit point is $x_e = 7.0$ m past G: 2 m past the last face of the 3.0 m deep
-  plateau, on the mount datum. Speeds are read at the first forward crossing of $x_e$. Entries may
+The 20 FPS run is compared with the 60 FPS reference. Limits are unchanged:
+- **Exit speed.** The exit point is $x_e = 6.0$ m past G: 1 m past the last face of the 3.0 m deep
+  plateau and about 0.7 m past the last front-wheel loss bracket, on the mount datum. It was 7.0 m
+  until the tire change of [the coupling spec](./tire-wheel-coupling.md): with rolling resistance
+  now acting in full, the coast ends just short of 7 m at every rate. Speeds are read at the first forward crossing of $x_e$. Entries may
   differ by up to 2 km/h within their
   ±1 km/h gates, so the reference is shifted to the run's entry in energy terms, as in §5.3:
   $v_{pred} = \sqrt{\max(0,\ v_0^2 + v_{ref}(x_e)^2 - v_{ref,0}^2)}$, where $v_0$ and $v_{ref,0}$ are
@@ -738,7 +743,7 @@ The 60 and 20 FPS runs are compared with the reference. Limits are unchanged:
 - The reference always has both crossings (usable reference). If a compared run lacks the
   crossing of $x = 0$ or of $x_e$, its exit-speed check is `inconclusive`. The other checks are
   still judged, and the comparison verdict combines all of them (Verdicts).
-- **Common distance.** For each 60 and 20 FPS run, report the smaller of the two trace maxima
+- **Common distance.** For each compared run, report the smaller of the two trace maxima
   $\max_k x_k$, the run's and the reference's, whenever both traces are usable. It is
   `unavailable` when either trace is missing, broken or empty.
 - **Peak $F_z$.** For FL and FR, the peak `normalForceN` while Supported on `EdgeStep20` is within
@@ -797,7 +802,7 @@ Every run keeps its own result, and every run's figures and brackets are reporte
 4. `behaviour` (own checks; for the reference, also `incomplete-reference`)
 5. `pass`
 
-**Comparison verdict**, 60 and 20 FPS:
+**Comparison verdict**, 20 FPS:
 - `invalid-reference` if the reference's own verdict is not `pass`; nothing is compared;
 - otherwise `not-compared` if the run's trace is missing, broken or empty; nothing is compared. Its
   own verdict is then `invalid-entry` if the entry failed, `invalid-measurement` otherwise;
@@ -812,7 +817,7 @@ Every run keeps its own result, and every run's figures and brackets are reporte
 
 **Run verdict.** A run's verdict is its own verdict if that is not `pass`. Otherwise it is its
 comparison verdict. The reference's run verdict is its own verdict. The scenario passes only when
-all three run verdicts are `pass`.
+both run verdicts are `pass`.
 
 #### Lune (`MultiFpsVerdictTests`, synthetic traces)
 The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), like
@@ -839,11 +844,18 @@ The verdict logic is pure (`apps/demo-place/src/server/MultiFpsVerdict.luau`), l
 - a corner with no Supported sample fails the own check and leaves its peak check `inconclusive`.
 
 #### Default run
-The scenario is opt-in (`-Show -Scenarios ObstacleStepCoastMultiFps`), because it needs the
-raised frame cap and a visible window. It joins the `scripts/drivebench.ps1` defaults only after three consecutive passing runs on
+The scenario is opt-in (`-Scenarios ObstacleStepCoastMultiFps`). It needs no raised frame cap. It joins the `scripts/drivebench.ps1` defaults only after three consecutive passing runs on
 the qualification host, recorded in this section.
 
 #### Diagnostic and host evidence
+**Historical 120 FPS qualification (superseded by Amendment 3).** The 120 FPS reference used a
+1/120 s `PreRender` floor, the maintainer's Studio frame cap raised (`FramerateCap` in
+`GlobalBasicSettings_13_Studio.xml`) and a visible window (`drivebench.ps1 -Show`). With the raised
+cap, a hidden-mode 120 FPS run measured 62.5 / 64.2 / 60.0 Hz (wall mean / wall median /
+simulation) during the coast, although the parked probe in the same session qualified 120 FPS. Both
+qualified 120 FPS coasts ran in a visible window, and two other visible attempts missed the band
+(host evidence, PR #48). Under `Fixed` stepping, `deltaTimeSim` is a multiple of 1/240 s.
+
 `ClientFrameRateProbe` (opt-in; `apps/demo-place/src/server/FrameRateProbe.luau`,
 `FrameRateVerdict.luau`, `src/client/FrameProbe.luau`) applies the rate rules to five 3 s windows,
 run in this order. Each target is judged **only in its own window**:

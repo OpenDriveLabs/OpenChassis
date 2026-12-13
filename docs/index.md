@@ -28,6 +28,7 @@ This directory is designed to work simultaneously as:
 - [v0.6.0 — Smooth Multiplayer Replication](./specs/smooth-multiplayer.md)
 - [v0.7.0 — Native IAS, Audio API & PluginContext SDK](./specs/ias-audio-plugin-sdk.md)
 - [v0.8.0 — Standalone Telemetry Dashboard Plugin](./specs/telemetry-dashboard-plugin.md)
+- [v0.8.2 — Rate-Consistent Wheel & Chassis Tire Coupling](./specs/tire-wheel-coupling.md)
 - [v0.8.1 — Wheel Contact Classification & Support-Face Edge Force](./specs/wheel-contact-edge-force.md)
 
 ## Architecture Decision Records (ADRs)
@@ -38,3 +39,4 @@ This directory is designed to work simultaneously as:
 - [0003 - Pacejka Tire Model & Wheel Rotational Dynamics](./adr/0003-pacejka-tire-model-and-wheel-dynamics.md)
 - [0004 - Snapshot Replication & Controlled-Hook Plugin SDK](./adr/0004-snapshot-replication-and-plugin-sdk.md)
 - [0005 - Clean Layered + DOD + Single-Entrypoint Micro-Modules](./adr/0005-clean-layered-dod-architecture.md)
+- [0006 - Backward Euler Wheel–Tire Coupling](./adr/0006-backward-euler-wheel-tire-coupling.md)
