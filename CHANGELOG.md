@@ -4,8 +4,26 @@ All notable changes to **OpenChassis** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-Releases after v0.8.0 are written by release-please from the Conventional Commit titles of merged
-pull requests.
+Releases follow our native multi-channel extended SemVer 2.0 workflow (`canary`, `alpha`, `beta`, `rc`, `stable`) with immutable CI build provenance.
+
+## [0.9.0-beta.1] - 2026-12-19
+
+### Added
+- **Plug-and-play release distribution**: added `OpenChassis-Kit.rbxm` (`kit.project.json`, `packages/kit/src/`), clean turnkey `OpenChassis-Demo.rbxl` (`apps/demo-place/release.project.json` with zero internal test harnesses), and deterministic `SHA256SUMS.txt` verification (`scripts/release-assets.ps1`, `scripts/test-release-assets.ps1`).
+- **Multi-channel extended SemVer 2.0 release pipeline**: added `scripts/set-version.luau`, extended `Version.luau` (`canary < alpha < beta < rc < stable` + `+b<run>.<sha7>` provenance), `packages/physics/tests/VersionTests.luau`, `.github/workflows/release.yml`, `.github/workflows/canary.yml`, and [docs/architecture/versioning.md](./docs/architecture/versioning.md).
+- **Standalone Ignition plugin (`OpenChassis-Ignition.rbxm`)**: added `packages/plugins/ignition` (`IgnitionLogic.luau`, `Ignition.luau`, `Install.client.luau`), Lune suite `packages/physics/tests/IgnitionPluginTests.luau`, and [docs/plugins/ignition.md](./docs/plugins/ignition.md) implementing `Off` / `Accessory` / `Cranking` / `Running` / `Stalled` state transitions, starter cooldown/overheat, battery drain/recharge, and drive-torque gating exclusively through `PluginContext`.
+- **13 Next-Gen pure-SI physics modules (`packages/physics/src/`)**: added `MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, and `SteeringAssist`, exported from `packages/physics/src/init.luau` with 6 dedicated Lune test suites (`MagicFormula61Tests`, `KinematicsDeformTests`, `AeroBallastTests`, `TireEnvThermalTests`, `DrivetrainBrakesTests`, `TireFeedbackTests`).
+- **Client visual deformation & feedback rigs (`packages/core/src/Client/`)**: added and exported `TireDeformRig.luau` (38-bone SkinnedMesh LBS contact flattening, sidewall bulge, lateral shear, and tread windup) and `TireVfxRig.luau` (read-only slip-power audio/smoke/skid/spray/rim-spark driver).
+- **245/40 R18 deformable SkinnedMesh tire asset**: added TOS-safe 38-bone glTF 2.0 binary (`apps/demo-place/assets/tires/OpenChassis_245_40_R18_Deformable.glb`, 2,496 tris / 1,403 verts), 4× `1024×1024` PBR texture maps (`albedo`, OpenGL Y+ `normal`, `roughness`, `metalness`), deterministic generator (`tools/tire-generator/GenerateDeformableTire.ps1`), and [docs/guides/deformable-tire-asset.md](./docs/guides/deformable-tire-asset.md).
+- **Audited English GTA VI vehicle physics research corpus & documentation**: added 59-file English research library + MF 6.1 validation scripts in `docs/research/`, [ADR-0007](./docs/adr/0007-nextgen-gta6-physics-architecture.md), and guides for [installation](./docs/guides/installation.md), [vehicle rigging & tuning](./docs/guides/rigging-and-tuning.md), and the [Plugin SDK](./docs/guides/plugin-sdk.md).
+- **Zero-Python verification & Bug Hunter**: added `scripts/bug-hunt.ps1` and `packages/physics/tests/BugHunterTests.luau` for adversarial fuzzing and static pure-physics invariant checks, plus `scripts/check.ps1 -Fast` and `scripts/drivebench.ps1 -Quick`.
+
+### Changed
+- Upgraded Umbilical toolchain pin to `0.7.1` in `rokit.toml` and consolidated workspace rules and skills into `.agents/` as the single source of truth.
+- Updated `scripts/check.ps1`, CI workflows, and release pipelines to build and SHA-256 verify all 5 release artifacts (`OpenChassis-Kit.rbxm`, `OpenChassis.rbxm`, `OpenChassis-TelemetryDashboard.rbxm`, `OpenChassis-Ignition.rbxm`, `OpenChassis-Demo.rbxl`).
+
+### Removed
+- Removed `release-please` configuration (`.release-please-manifest.json`, `release-please-config.json`), Python release scripts (`scripts/release_assets.py`, `scripts/test_release_assets.py`), and duplicate legacy skill/contract mirrors.
 
 ## [0.8.0] - 2026-12-09
 

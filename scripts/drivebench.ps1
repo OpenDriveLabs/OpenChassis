@@ -1,5 +1,6 @@
 # Runs the DriveBench virtual-driver suite in Roblox Studio through Umbilical.
 # Usage: .\scripts\drivebench.ps1                      (all scenarios, hidden Studio)
+#        .\scripts\drivebench.ps1 -Quick               (6 high-signal smoke scenarios, ~35s)
 #        .\scripts\drivebench.ps1 -Scenarios RestStability,SuspensionDrop
 #        .\scripts\drivebench.ps1 -Open                (visible Studio)
 #        .\scripts\drivebench.ps1 -Show                (fresh Studio in a visible window)
@@ -20,6 +21,7 @@ param(
 		# Budgets last, so it measures the whole run
 		"ProfilerSanity"
 	),
+	[switch]$Quick,
 	[switch]$Open,
 	# Starts a fresh Studio like the default run, but in a visible window.
 	[switch]$Show,
@@ -30,8 +32,19 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
+if ($Quick -and -not $PSBoundParameters.ContainsKey('Scenarios')) {
+	$Scenarios = @(
+		"BaselineCarHealth",
+		"RestStability",
+		"StraightAcceleration",
+		"StepSteerLeftRight",
+		"SuspensionDrop",
+		"ProfilerSanity"
+	)
+}
+
 . "$PSScriptRoot/drivebench-result.ps1"
-$fullSuite = !$PSBoundParameters.ContainsKey('Scenarios') -and !$WithDashboard
+$fullSuite = !$Quick -and !$PSBoundParameters.ContainsKey('Scenarios') -and !$WithDashboard
 $json = @{ bench = "DriveBench"; scenarios = @($Scenarios) } | ConvertTo-Json -Compress
 
 # Windows PowerShell 5.1 (and 7.x in Legacy mode) strips inner quotes when passing

@@ -7,8 +7,17 @@ local MAX_LINES_PER_MODULE = 300
 local SOURCE_ROOTS = {
 	"packages/physics/src",
 	"packages/core/src",
+	"packages/kit/src",
 	"packages/plugins",
 	"apps/demo-place/src",
+}
+
+local VALID_CHANNELS: { [string]: boolean } = {
+	canary = true,
+	alpha = true,
+	beta = true,
+	rc = true,
+	stable = true,
 }
 
 local failures: { string } = {}
@@ -55,7 +64,15 @@ if version == nil or not string.match(version, "^%d+%.%d+%.%d+") then
 	fail("Could not parse Version.STRING from packages/core/src/Shared/Version.luau")
 	process.exit(1)
 end
+local coreVersion = string.match(version, "^(%d+%.%d+%.%d+)") :: string
 pass("Version.luau = " .. version)
+
+local channel = string.match(versionSource, 'Version%.CHANNEL%s*=%s*"([^"]+)"')
+if channel == nil or not VALID_CHANNELS[channel] then
+	fail("Invalid or missing Version.CHANNEL: " .. tostring(channel))
+else
+	pass("Version.CHANNEL = " .. channel)
+end
 
 local pesdeText = fs.readFile("pesde.toml")
 if string.find(pesdeText, 'version = "' .. version .. '"', 1, true) then
@@ -67,65 +84,76 @@ end
 local function field(name: string): string?
 	return string.match(versionSource, "Version%." .. name .. "%s*=%s*(%d+)")
 end
-local fields = string.format("%s.%s.%s", field("MAJOR") or "?", field("MINOR") or "?", field("PATCH") or "?")
-if string.match(version, "^%d+%.%d+%.%d+") == fields then
+local fields =
+	string.format("%s.%s.%s", field("MAJOR") or "?", field("MINOR") or "?", field("PATCH") or "?")
+if coreVersion == fields then
 	pass("Version.MAJOR/MINOR/PATCH match " .. version)
 else
 	fail("Version.MAJOR/MINOR/PATCH (" .. fields .. ") do not match Version.STRING " .. version)
 end
 
--- Skills live in .agents/skills (source) and are mirrored file-for-file to .claude/skills.
-local SKILL_SOURCE = ".agents/skills"
-local SKILL_MIRROR = ".claude/skills"
-
-local function compareTree(sourceDir: string, mirrorDir: string)
-	for _, entry in fs.readDir(sourceDir) do
-		local sourcePath = sourceDir .. "/" .. entry
-		local mirrorPath = mirrorDir .. "/" .. entry
-		if fs.isDir(sourcePath) then
-			if fs.isDir(mirrorPath) then
-				compareTree(sourcePath, mirrorPath)
-			else
-				fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
+-- Validate Antigravity-native skills under .agents/skills (no duplicate mirrors).
+local SKILL_ROOT = ".agents/skills"
+local beforeSkillFailures = #failures
+if not fs.isDir(SKILL_ROOT) then
+	fail(SKILL_ROOT .. " directory is missing")
+else
+	for _, name in fs.readDir(SKILL_ROOT) do
+		local skillFile = SKILL_ROOT .. "/" .. name .. "/SKILL.md"
+		if not fs.isFile(skillFile) then
+			fail(skillFile .. " is missing")
+		else
+			local content = fs.readFile(skillFile)
+			if
+				not string.match(content, "^%-%-%-\r?\n.-name:%s*[%w%-]+")
+				or not string.find(content, "description:", 1, true)
+			then
+				fail(skillFile .. " is missing required YAML frontmatter (name/description)")
 			end
-		elseif not fs.isFile(mirrorPath) then
-			fail(mirrorPath .. " is missing (mirror of " .. sourcePath .. ")")
-		elseif fs.readFile(mirrorPath) ~= fs.readFile(sourcePath) then
-			fail(mirrorPath .. " differs from " .. sourcePath)
-		end
-	end
-	for _, entry in fs.readDir(mirrorDir) do
-		if not fs.isDir(sourceDir .. "/" .. entry) and not fs.isFile(sourceDir .. "/" .. entry) then
-			fail(mirrorDir .. "/" .. entry .. " has no source in " .. sourceDir)
 		end
 	end
 end
-
-local beforeSkillFailures = #failures
-if not fs.isDir(SKILL_SOURCE) or not fs.isDir(SKILL_MIRROR) then
-	fail("Both " .. SKILL_SOURCE .. " and " .. SKILL_MIRROR .. " must exist")
-else
-	for _, name in fs.readDir(SKILL_SOURCE) do
-		if not fs.isFile(SKILL_SOURCE .. "/" .. name .. "/SKILL.md") then
-			fail(SKILL_SOURCE .. "/" .. name .. " has no SKILL.md")
-		end
-	end
-	compareTree(SKILL_SOURCE, SKILL_MIRROR)
+if fs.isDir(".claude") then
+	fail(".claude directory must not exist; Antigravity uses .agents/ as the single source")
 end
 if #failures == beforeSkillFailures then
-	pass(SKILL_MIRROR .. " mirrors " .. SKILL_SOURCE)
+	pass(SKILL_ROOT .. " skills valid (single source of truth)")
 end
 
 local changelogText = fs.readFile("CHANGELOG.md")
-if string.find(changelogText, "## [" .. version .. "]", 1, true) then
-	pass("CHANGELOG.md has section [" .. version .. "]")
+local isPrerelease = channel ~= "stable"
+if
+	string.find(changelogText, "## [" .. version .. "]", 1, true)
+	or string.find(changelogText, "## [" .. coreVersion .. "]", 1, true)
+	or (isPrerelease and string.find(changelogText, "## [Unreleased]", 1, true))
+then
+	pass("CHANGELOG.md covers " .. version)
 else
 	fail("CHANGELOG.md missing section [" .. version .. "]")
 end
 
+-- Verify relative links in docs/index.md exist on disk.
+local beforeLinkFailures = #failures
+local indexText = fs.readFile("docs/index.md")
+for link in string.gmatch(indexText, "%(%.?/([^%)]+%.md)%)") do
+	if not string.match(link, "^https?://") then
+		local clean = string.match(link, "^([^#]+)") or link
+		if not fs.isFile("docs/" .. clean) then
+			fail("docs/index.md broken link: docs/" .. clean)
+		end
+	end
+end
+if #failures == beforeLinkFailures then
+	pass("docs/index.md relative links verified")
+end
+
 local beforeLineFailures = #failures
 for _, root in SOURCE_ROOTS do
-	checkLineLimits(root)
+	if not fs.isDir(root) then
+		fail("Source root missing: " .. root)
+	else
+		checkLineLimits(root)
+	end
 end
 if #failures == beforeLineFailures then
 	pass(string.format("All .luau modules in source roots <= %d lines", MAX_LINES_PER_MODULE))

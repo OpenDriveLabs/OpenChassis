@@ -23,12 +23,18 @@ jobs:
         with:
           cache: true
           token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Run the same gate as local development
+      - name: Run full quality gate & build all 5 artifacts
         shell: pwsh
         run: ./scripts/check.ps1
-      - name: Verify failure handling
+      - name: Run autonomous Bug Hunter invariant scan
+        shell: pwsh
+        run: ./scripts/bug-hunt.ps1
+      - name: Verify gate failure handling
         shell: pwsh
         run: ./scripts/test-gate.ps1
+      - name: Verify release asset checks
+        shell: pwsh
+        run: ./scripts/test-release-assets.ps1
       - name: Verify DriveBench result handling
         shell: pwsh
         run: ./scripts/test-drivebench-result.ps1

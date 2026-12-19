@@ -5,8 +5,15 @@ local Players = game:GetService("Players")
 local DriveSession = require("@self/DriveSession")
 local DriveTypes = require("@self/DriveTypes")
 local RemoteReplicator = require("@self/RemoteReplicator")
+local TireDeformRig = require("@self/TireDeformRig")
+local TireVfxRig = require("@self/TireVfxRig")
 local Types = require("./Shared/Types")
 local VehicleRegistry = require("./Shared/VehicleRegistry")
+
+export type TireDeformRigHandle = TireDeformRig.RigHandle
+export type TireDeformDriver = TireDeformRig.DeformDriver
+export type TireVfxRigHandle = TireVfxRig.RigHandle
+export type TireVfxDriver = TireVfxRig.FeedbackDriver
 
 type TelemetrySnapshot = Types.TelemetrySnapshot
 type RegisteredVehicle = VehicleRegistry.RegisteredVehicle
@@ -260,5 +267,8 @@ end
 function Client.getRegistry(): VehicleRegistry.RegistryHandle?
 	return registry
 end
+
+Client.TireDeformRig = TireDeformRig
+Client.TireVfxRig = TireVfxRig
 
 return table.freeze(Client)

@@ -1,74 +1,53 @@
-name: Release
+name: Multi-Channel Release
 
-# release-please keeps one open release pull request (version bump + CHANGELOG.md from the
-# Conventional Commit titles merged since the last release). Merging it tags vX.Y.Z, publishes
-# the GitHub Release and attaches the build artifacts.
 on:
   push:
-    branches: [main]
+    tags:
+      - "v*.*.*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Base SemVer X.Y.Z (e.g. 0.9.0 or 1.0.0)"
+        required: true
+        type: string
+      channel:
+        description: "Release channel"
+        required: true
+        default: beta
+        type: choice
+        options:
+          - canary
+          - alpha
+          - beta
+          - rc
+          - stable
+      prerelease_seq:
+        description: "Sequence number for alpha/beta/rc (ignored for stable; canary auto-generates YYYYMMDD.run)"
+        required: false
+        default: "1"
+        type: string
 
 permissions:
-  contents: read
+  contents: write
+  issues: write
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  release-please:
-    name: Release PR
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-      sha: ${{ steps.release.outputs.sha }}
-    steps:
-      # Opt in only after validating the installation on a disposable candidate.
-      # Without a client ID the existing explicit CI approval requirement remains.
-      - name: Mint a token limited to this repository
-        id: installation
-        if: vars.RELEASE_APP_CLIENT_ID != ''
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
-        with:
-          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-issues: write
-          permission-pull-requests: write
-
-      - name: Update the release PR or publish the release
-        id: release
-        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5
-        with:
-          token: ${{ steps.installation.outputs.token || github.token }}
-
-  publish:
-    name: Build & Attach Artifacts
-    needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+  release:
+    name: Build, Verify & Publish Release
     runs-on: windows-latest
-    permissions:
-      contents: write
-      issues: write
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ needs.release-please.outputs.tag_name }}
-      RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
     steps:
-      - name: Checkout the release tag
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ needs.release-please.outputs.sha }}
+          fetch-depth: 0
           persist-credentials: false
-
-      - name: Check artifact verification logic
-        run: python -B scripts/test_release_assets.py
 
       - name: Setup Rokit toolchain
         uses: paradoxum-games/setup-rokit@29e6ee09651a3711e3a287a1037671d7b74db6d0 # v3
@@ -76,20 +55,107 @@ jobs:
           cache: true
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build OpenChassis.rbxm
-        run: umbilical build default.project.json -o OpenChassis.rbxm
-
-      - name: Build OpenChassis-TelemetryDashboard.rbxm
-        run: umbilical build packages/plugins/telemetry-dashboard/default.project.json -o OpenChassis-TelemetryDashboard.rbxm
-
-      - name: Build OpenChassis-Demo.rbxl
-        run: umbilical build apps/demo-place/default.project.json -o OpenChassis-Demo.rbxl
-
-      - name: Attach missing artifacts and verify all downloaded bytes
-        run: python scripts/release_assets.py --repo "$env:GITHUB_REPOSITORY" --tag "$env:TAG" --sha "$env:RELEASE_SHA" --upload
-
-      - name: Close the matching milestone
+      - name: Resolve version, tag, channel & provenance metadata
+        id: meta
         shell: pwsh
         run: |
-          $number = gh api "repos/$env:GITHUB_REPOSITORY/milestones?state=open" --jq '.[] | select(.title == env.TAG) | .number'
+          $shaFull = (git rev-parse HEAD).Trim()
+          $sha7 = $shaFull.Substring(0, 7)
+          $build = "b$env:GITHUB_RUN_NUMBER.$sha7"
+
+          if ('${{ github.event_name }}' -eq 'push') {
+            $tag = '${{ github.ref_name }}'
+            $version = $tag.TrimStart('v')
+            if ($version -match '-(canary|alpha|beta|rc)\.') {
+              $channel = $Matches[1]
+              $isPre = 'true'
+            } else {
+              $channel = 'stable'
+              $isPre = 'false'
+            }
+          } else {
+            $base = '${{ inputs.version }}'.Trim().TrimStart('v')
+            if ($base -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid base version: $base" }
+            $channel = '${{ inputs.channel }}'
+            if ($channel -eq 'stable') {
+              $version = $base
+              $isPre = 'false'
+            } elseif ($channel -eq 'canary') {
+              $date = (Get-Date).ToUniversalTime().ToString('yyyyMMdd')
+              $version = "$base-canary.$date.$env:GITHUB_RUN_NUMBER"
+              $isPre = 'true'
+            } else {
+              $seq = '${{ inputs.prerelease_seq }}'.Trim()
+              if ($seq -notmatch '^\d+$') { throw "Invalid prerelease_seq: $seq" }
+              $version = "$base-$channel.$seq"
+              $isPre = 'true'
+            }
+            $tag = "v$version"
+          }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "channel=$channel" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "build=$build" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "sha=$shaFull" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "is_prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Resolved release: tag=$tag channel=$channel build=$build prerelease=$isPre"
+
+      - name: Stamp version & build provenance
+        shell: pwsh
+        run: lune run scripts/set-version.luau --version '${{ steps.meta.outputs.version }}' --build '${{ steps.meta.outputs.build }}'
+
+      - name: Run quality gate & Bug Hunter
+        shell: pwsh
+        run: |
+          ./scripts/check.ps1 -Fast
+          ./scripts/bug-hunt.ps1
+          ./scripts/test-release-assets.ps1
+
+      - name: Build all 5 plug-and-play release artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          umbilical build kit.project.json -o dist/OpenChassis-Kit.rbxm
+          umbilical build default.project.json -o dist/OpenChassis.rbxm
+          umbilical build packages/plugins/telemetry-dashboard/default.project.json -o dist/OpenChassis-TelemetryDashboard.rbxm
+          umbilical build packages/plugins/ignition/default.project.json -o dist/OpenChassis-Ignition.rbxm
+          umbilical build apps/demo-place/release.project.json -o dist/OpenChassis-Demo.rbxl
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: ./scripts/release-assets.ps1 -Folder dist -Tag '${{ steps.meta.outputs.tag }}' -WriteChecksums
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $sha = '${{ steps.meta.outputs.sha }}'
+          $channel = '${{ steps.meta.outputs.channel }}'
+          $build = '${{ steps.meta.outputs.build }}'
+          $isPre = '${{ steps.meta.outputs.is_prerelease }}' -eq 'true'
+
+          $exists = $true
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag" | Out-Null
+          if ($LASTEXITCODE -ne 0) { $exists = $false }
+
+          if (-not $exists) {
+            $version = '${{ steps.meta.outputs.version }}'
+            $title = "OpenChassis $tag ($($channel.ToUpperInvariant()))"
+            $notes = "Build provenance: ``$version+$build```n`nSee [Installation Guide](https://github.com/OpenDriveLabs/OpenChassis/blob/$tag/docs/guides/installation.md) for plug-and-play setup and Workspace checklist."
+            $argsList = @('release', 'create', $tag, '--repo', $env:GITHUB_REPOSITORY, '--target', $sha, '--title', $title, '--generate-notes', '--notes', $notes)
+            if ($isPre) { $argsList += '--prerelease' } else { $argsList += '--latest' }
+            & gh @argsList
+            if ($LASTEXITCODE -ne 0) { throw "Failed to create release $tag" }
+          }
+
+      - name: Upload & SHA-256 verify all 6 assets
+        shell: pwsh
+        run: ./scripts/release-assets.ps1 -Folder dist -Tag '${{ steps.meta.outputs.tag }}' -Repo $env:GITHUB_REPOSITORY -Sha '${{ steps.meta.outputs.sha }}' -Upload
+
+      - name: Close matching milestone on stable release
+        if: steps.meta.outputs.channel == 'stable'
+        shell: pwsh
+        run: |
+          $number = gh api "repos/$env:GITHUB_REPOSITORY/milestones?state=open" --jq ".[] | select(.title == '${{ steps.meta.outputs.tag }}') | .number"
           if ($number) { gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/milestones/$number" -f state=closed | Out-Null }

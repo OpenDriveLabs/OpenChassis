@@ -1,0 +1,71 @@
+name: Canary Snapshot
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Every Monday at 04:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  canary:
+    name: Cut Weekly Canary Pre-Release
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: paradoxum-games/setup-rokit@29e6ee09651a3711e3a287a1037671d7b74db6d0 # v3
+        with:
+          cache: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute canary tag & build provenance
+        id: meta
+        shell: pwsh
+        run: |
+          $verSrc = Get-Content -LiteralPath 'packages/core/src/Shared/Version.luau' -Raw
+          if ($verSrc -notmatch 'Version\.STRING\s*=\s*"(\d+\.\d+\.\d+)') {
+            throw 'Could not determine base version'
+          }
+          $base = $Matches[1]
+          $date = (Get-Date).ToUniversalTime().ToString('yyyyMMdd')
+          $version = "$base-canary.$date.$env:GITHUB_RUN_NUMBER"
+          $tag = "v$version"
+          $sha = (git rev-parse HEAD).Trim()
+          $build = "b$env:GITHUB_RUN_NUMBER.$($sha.Substring(0, 7))"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "build=$build" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Stamp canary version & run Bug Hunter
+        shell: pwsh
+        run: |
+          lune run scripts/set-version.luau --version '${{ steps.meta.outputs.version }}' --build '${{ steps.meta.outputs.build }}'
+          ./scripts/bug-hunt.ps1
+
+      - name: Build all 5 artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          umbilical build kit.project.json -o dist/OpenChassis-Kit.rbxm
+          umbilical build default.project.json -o dist/OpenChassis.rbxm
+          umbilical build packages/plugins/telemetry-dashboard/default.project.json -o dist/OpenChassis-TelemetryDashboard.rbxm
+          umbilical build packages/plugins/ignition/default.project.json -o dist/OpenChassis-Ignition.rbxm
+          umbilical build apps/demo-place/release.project.json -o dist/OpenChassis-Demo.rbxl
+          ./scripts/release-assets.ps1 -Folder dist -Tag '${{ steps.meta.outputs.tag }}' -WriteChecksums
+
+      - name: Publish canary pre-release
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $sha = '${{ steps.meta.outputs.sha }}'
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $sha --prerelease --title "OpenChassis $tag (CANARY)" --generate-notes dist/OpenChassis-Kit.rbxm dist/OpenChassis.rbxm dist/OpenChassis-TelemetryDashboard.rbxm dist/OpenChassis-Ignition.rbxm dist/OpenChassis-Demo.rbxl dist/SHA256SUMS.txt
