@@ -157,5 +157,9 @@ jobs:
         if: steps.meta.outputs.channel == 'stable'
         shell: pwsh
         run: |
-          $number = gh api "repos/$env:GITHUB_REPOSITORY/milestones?state=open" --jq ".[] | select(.title == '${{ steps.meta.outputs.tag }}') | .number"
-          if ($number) { gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/milestones/$number" -f state=closed | Out-Null }
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $milestones = gh api "repos/$env:GITHUB_REPOSITORY/milestones?state=open" | ConvertFrom-Json
+          $match = $milestones | Where-Object { $_.title -eq $tag } | Select-Object -First 1
+          if ($match -and $match.number) {
+            gh api -X PATCH "repos/$env:GITHUB_REPOSITORY/milestones/$($match.number)" -f state=closed | Out-Null
+          }
