@@ -129,7 +129,7 @@ D_{Vy\kappa} &= \mu_y F_z(r_{Vy1} + r_{Vy2}df_z + r_{Vy3}\gamma)\cos(\arctan(r_{
 The Chrono file does **not** supply the `R*` (combined-slip) coefficients, so Chrono falls back to defaults. Without combined-slip data, use the friction ellipse ([`04`](04-combined-slip.md)).
 
 ### 3.4.5 Self-Aligning Torque $M_z$ (Summary)
-$M_z = -t\cdot F_y + M_{zr}$, where the pneumatic trail $t(\alpha)$ is largest at $\alpha = 0$ and falls toward ~0 at the limit. This is **what the driver feels through the steering wheel**: the drop in $M_z$ before the peak of $F_y$ warns of approaching breakaway. The full version (MF: $B_t, C_t, D_t, E_t$) is in Pacejka ch. 4. For games, a decreasing $t(\alpha) = t_0\cos(\ldots)$ suffices **[GAME MODEL]**. See [`../06-steering/`](../06-steering/).
+$M_z = -t\cdot F_y + M_{zr}$, where the pneumatic trail $t(\alpha)$ is largest at $\alpha = 0$ and falls toward ~0 at the limit. This is **what the driver feels through the steering wheel**: the drop in $M_z$ before the peak of $F_y$ warns of approaching breakaway. The full version (MF: $B_t, C_t, D_t, E_t$) is in Pacejka ch. 4. For games, a decreasing $t(\alpha) = t_0\cos(\ldots)$ suffices **[GAME MODEL]**. See [`../06-steering/01-geometry-and-power-steering.md`](../06-steering/01-geometry-and-power-steering.md).
 
 ---
 

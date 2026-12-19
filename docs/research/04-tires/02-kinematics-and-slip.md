@@ -45,6 +45,6 @@ With the corrected reference values ($K = 114$ kN, $R_e = 0.33$ m, $\sigma_\kapp
 **Conclusion [INFERENCE]:** integrate wheel + tire with **4–8 internal substeps** inside the 60 Hz step (240–480 Hz), or use semi-implicit integration for $\Omega$. Without relaxation, direct slip makes the effective stiffness at low speed even higher ($\propto K/V$) and blows up at 60 Hz. See [`../09-roblox-engine/01-solver-timestep-and-fixed-simulation.md`](../09-roblox-engine/01-solver-timestep-and-fixed-simulation.md).
 
 ## 2.6 Ackermann, Camber, and Toe in the Wheel Frame
-- **Steer:** rotate the chassis frame vectors $\hat e_x, \hat e_y$ by the steer angle $\delta$ before projecting. Each wheel has its own $\delta$ (Ackermann, see [`../06-steering/`](../06-steering/)).
+- **Steer:** rotate the chassis frame vectors $\hat e_x, \hat e_y$ by the steer angle $\delta$ before projecting. Each wheel has its own $\delta$ (Ackermann, see [`../06-steering/01-geometry-and-power-steering.md`](../06-steering/01-geometry-and-power-steering.md)).
 - **Toe:** adds to $\delta$, signed per side.
 - **Camber $\gamma$:** does not change the $V_x, V_y$ projection; it enters the force model as **camber thrust** ([`05`](05-load-pressure-camber-temperature.md)).

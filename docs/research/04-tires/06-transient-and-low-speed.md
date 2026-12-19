@@ -43,9 +43,9 @@ $$F_{damp} = -c_{low}\,\vec V_s\cdot w(\lvert V_x\rvert),\qquad w = 1 - \mathrm{
 | Direct slip ($\kappa = \ldots/\lvert V_x\rvert$) | Force $\propto K/V$ → giant effective "damper" at low speed → explicit step goes unstable | **Relaxation** (6.2) |
 | Wheel spin ($\Omega$) with large step | Wheel-tire frequency ~19 Hz ([`02`](02-kinematics-and-slip.md) §2.5) | **Substeps** 4–8× or semi-implicit $\Omega$ |
 | Variable `dt` (per frame) | Physics changes with FPS | **Fixed timestep** (`BindToSimulation`, 60 Hz) + internal substeps |
-| Stiff suspension spring + large `dt` | Wheel hop frequency ~13 Hz | Substep vertical dynamics too, or omit unsprung mass ([`../03-suspension/`](../03-suspension/)) |
+| Stiff suspension spring + large `dt` | Wheel hop frequency ~13 Hz | Substep vertical dynamics too, or omit unsprung mass ([`../03-suspension/01-fundamentals-and-formulas.md`](../03-suspension/01-fundamentals-and-formulas.md)) |
 
 ## 6.7 Brakes and Locked Wheels
-- Brakes are a **friction torque on the wheel**, never a direct force on the chassis (otherwise wheels cannot lock and ABS cannot engage). See [`../08-brakes-and-electronics/`](../08-brakes-and-electronics/).
+- Brakes are a **friction torque on the wheel**, never a direct force on the chassis (otherwise wheels cannot lock and ABS cannot engage). See [`../08-brakes-and-electronics/01-brakes-abs-tcs-esc.md`](../08-brakes-and-electronics/01-brakes-abs-tcs-esc.md).
 - With a locked wheel ($\Omega = 0$), the brush model with denominator $V_r = \max(\lvert\Omega\rvert R, v_{min})$ produces force $\mu F_z$ **opposite to sliding**. With relaxation, deflection saturates and Rule 6.4 keeps it bounded.
 - **Parked car with handbrake:** $\Omega = 0$ and $V_x \approx 0$ → force comes purely from deflection (spring + damping) → the car stays parked on a slope as long as $m g \sin\theta < \sum\mu F_z$.
