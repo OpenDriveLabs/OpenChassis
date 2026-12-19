@@ -1,4 +1,4 @@
-# Roblox Studio & Rojo build outputs
+# Roblox Studio & Umbilical build outputs
 *.rbxl
 *.rbxlx
 *.rbxm
@@ -7,6 +7,8 @@
 *.rbxlx.lock
 sourcemap.json
 globalTypes.d.luau
+SHA256SUMS.txt
+.cache/
 
 # Package managers (Pesde / Wally / npm)
 roblox_packages/

@@ -1,0 +1,39 @@
+{
+	"name": "OpenChassis-Kit",
+	"tree": {
+		"$className": "Folder",
+		"INSTALL_README": {
+			"$path": "packages/kit/src/INSTALL_README.luau"
+		},
+		"1_PutIn_ReplicatedStorage": {
+			"$className": "Folder",
+			"OpenChassis": {
+				"$className": "Folder",
+				"Physics": {
+					"$path": "packages/physics/src"
+				},
+				"Core": {
+					"$path": "packages/core/src"
+				}
+			}
+		},
+		"2_PutIn_ServerScriptService": {
+			"$className": "Folder",
+			"OpenChassisServer": {
+				"$path": "packages/kit/src/Server"
+			}
+		},
+		"3_PutIn_StarterPlayerScripts": {
+			"$className": "Folder",
+			"OpenChassisClient": {
+				"$path": "packages/kit/src/Client"
+			}
+		},
+		"4_Optional_Workspace_ExampleCar": {
+			"$className": "Folder",
+			"DemoCar": {
+				"$path": "apps/demo-place/assets/DemoCar.rbxmx"
+			}
+		}
+	}
+}

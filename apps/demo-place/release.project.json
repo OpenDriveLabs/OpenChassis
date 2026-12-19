@@ -1,0 +1,52 @@
+{
+	"name": "OpenChassis-Demo",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"OpenChassis": {
+				"$className": "Folder",
+				"Physics": {
+					"$path": "../../packages/physics/src"
+				},
+				"Core": {
+					"$path": "../../packages/core/src"
+				}
+			}
+		},
+		"ServerScriptService": {
+			"OpenChassisServer": {
+				"$className": "Folder",
+				"Bootstrap": {
+					"$path": "release/Bootstrap.server.luau"
+				},
+				"TestTrackBuilder": {
+					"$path": "src/server/TestTrackBuilder.luau"
+				},
+				"InfiniteGround": {
+					"$path": "src/server/InfiniteGround.luau"
+				},
+				"ObstacleTrackBuilder": {
+					"$path": "src/server/ObstacleTrackBuilder.luau"
+				}
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"OpenChassisClient": {
+					"$path": "../../packages/kit/src/Client"
+				}
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"PhysicsSteppingMethod": "Fixed"
+			},
+			"Vehicles": {
+				"$className": "Folder",
+				"DemoCar": {
+					"$path": "assets/DemoCar.rbxmx"
+				}
+			}
+		}
+	}
+}
