@@ -39,7 +39,7 @@ Between the rim and the road sits the tire spring ($C_z \approx 280$ kN/m in the
 | $\mu$ | tire's $\mu$ | 0.3–0.5 (rim / crushed rubber) **[UNVERIFIED]** |
 | $C_{rr}$ | 0.01 | 0.1–0.3 (massive drag) |
 | Cornering stiffness | 77 kN/rad | ÷5–10 → the car **pulls** toward the flat side |
-- **High-speed blowout:** sudden radius drop → yaw toward the failed tire + drag → integrate with ESC/stability control ([`../08-brakes-and-electronics/`](../08-brakes-and-electronics/)).
+- **High-speed blowout:** sudden radius drop → yaw toward the failed tire + drag → integrate with ESC/stability control ([`../08-brakes-and-electronics/01-brakes-abs-tcs-esc.md`](../08-brakes-and-electronics/01-brakes-abs-tcs-esc.md)).
 
 ## 8.5 Visual Tire Deformation (Visual Only — Never in Physics)
 | Visual Effect | Driven By | How in Roblox |
