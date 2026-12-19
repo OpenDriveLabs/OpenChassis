@@ -4,12 +4,18 @@ local Players = game:GetService("Players")
 
 local DriveSession = require("@self/DriveSession")
 local DriveTypes = require("@self/DriveTypes")
+local NextGenCornerStep = require("@self/NextGenCornerStep")
+local NextGenVisualBridge = require("@self/NextGenVisualBridge")
 local RemoteReplicator = require("@self/RemoteReplicator")
 local TireDeformRig = require("@self/TireDeformRig")
 local TireVfxRig = require("@self/TireVfxRig")
 local Types = require("./Shared/Types")
 local VehicleRegistry = require("./Shared/VehicleRegistry")
 
+export type NextGenState = NextGenCornerStep.NextGenState
+export type NextGenCornerState = NextGenCornerStep.NextGenCornerState
+export type NextGenBridgeHandle = NextGenVisualBridge.BridgeHandle
+export type NextGenBridgeConfig = NextGenVisualBridge.BridgeConfig
 export type TireDeformRigHandle = TireDeformRig.RigHandle
 export type TireDeformDriver = TireDeformRig.DeformDriver
 export type TireVfxRigHandle = TireVfxRig.RigHandle
@@ -268,6 +274,8 @@ function Client.getRegistry(): VehicleRegistry.RegistryHandle?
 	return registry
 end
 
+Client.NextGenCornerStep = NextGenCornerStep
+Client.NextGenVisualBridge = NextGenVisualBridge
 Client.TireDeformRig = TireDeformRig
 Client.TireVfxRig = TireVfxRig
 

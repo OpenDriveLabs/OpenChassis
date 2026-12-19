@@ -1,0 +1,10 @@
+{
+	"name": "OpenChassisStarterPlugin",
+	"tree": {
+		"$className": "Folder",
+		"$attributes": {
+			"MinCoreVersion": "0.9.0"
+		},
+		"$path": "src"
+	}
+}

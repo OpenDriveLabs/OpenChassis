@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Physics = require(ReplicatedStorage.OpenChassis.Physics)
-local Powertrain = Physics.Powertrain
 local Units = Physics.Units
 
 local AudioRig = require("./AudioRig")
@@ -12,6 +11,8 @@ local DebugOverlay = require("./DebugOverlay")
 local DriveStateInit = require("./DriveStateInit")
 local DriveTypes = require("./DriveTypes")
 local InputController = require("./InputController")
+local NextGenCornerStep = require("./NextGenCornerStep")
+local NextGenVisualBridge = require("./NextGenVisualBridge")
 local PluginHost = require("../SDK/PluginHost")
 local Profiler = require("../Shared/Profiler")
 local SnapshotCodec = require("../Shared/SnapshotCodec")
@@ -107,6 +108,9 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local susState = SuspensionRuntime.create(rig, tune, weightBrick)
 	SuspensionRuntime.syncInitial(susState)
 	local state, effectiveTune = DriveStateInit.createState(rig, tune, susState.corners)
+	local tuneId = tostring(rig.model:GetAttribute("TuneId") or "Default")
+	local nextGenState = NextGenCornerStep.create(susState, tuneId)
+	local nextGenVisuals = NextGenVisualBridge.create(rig)
 	local debugOverlay = DebugOverlay.create(rig.model, #susState.corners)
 
 	local disconnectInput, inputRig = InputController.connect(state, effectiveTune)
@@ -136,7 +140,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	}
 	local pluginHost = PluginHost.create({
 		vehicleId = tostring(rig.model:GetAttribute("OpenChassisNetId") or rig.model.Name),
-		tuneId = tostring(rig.model:GetAttribute("TuneId") or "Default"),
+		tuneId = tuneId,
 		model = rig.model,
 		telemetry = telemetryScratch,
 		inputRig = inputRig,
@@ -177,7 +181,8 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			susState,
 			weightBrick,
 			fixedDt,
-			if pluginHost.getHookCount() > 0 then pluginModifiers else nil
+			if pluginHost.getHookCount() > 0 then pluginModifiers else nil,
+			nextGenState
 		)
 
 		if entryGraceRemaining > 0 then
@@ -213,6 +218,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		Enum.RenderPriority.Camera.Value - 1,
 		function(dtRender: number)
 			SuspensionRuntime.updateVisualWheels(susState, dtRender)
+			nextGenVisuals.update(nextGenState, susState, dtRender)
 			debugOverlay.update(susState)
 		end
 	)
@@ -220,17 +226,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 	local destroyed = false
 	return {
 		getTelemetry = function(): TelemetrySnapshot
-			return {
-				speedMs = Units.studsToMeters(state.velocity.Magnitude),
-				engineRpm = state.rpm,
-				gear = state.gear,
-				throttle = state.throttleOut,
-				brake = state.brakeOut,
-				steerAngleRad = lastSteerRad,
-				absActive = state.absActive,
-				tcsActive = state.tcsActive,
-				escActive = state.escActive,
-			}
+			return table.clone(fillTelemetry(telemetryScratch, state, lastSteerRad))
 		end,
 		getState = function(): DriveState
 			return state
@@ -249,32 +245,10 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 		resetState = function()
 			SuspensionRuntime.reset(susState)
 			SuspensionRuntime.syncInitial(susState)
+			NextGenCornerStep.reset(nextGenState)
+			nextGenVisuals.reset(susState)
 			entryGraceRemaining = 0
-			Powertrain.resetState(state.powertrain, effectiveTune.BasicPowertrain)
-			state.throttleOut = 0
-			state.brakeOut = 0
-			state.steerCurrent = 0
-			state.clutchPressing = false
-			state.playerClutch = false
-			state.pBrake = false
-			state.input.rawThrottle = 0
-			state.input.rawBrake = 0
-			state.input.steerTarget = 0
-			state.input.shiftUpQueued = false
-			state.input.shiftDownQueued = false
-			state.shifting = false
-			state.gear = state.powertrain.gear
-			state.rpm = state.powertrain.rpm
-			state.currentRatio = state.powertrain.currentRatio
-			state.torqueTotal = state.powertrain.torqueNm
-			state.outTorque = 0
-			state.boostBar = 0
-			state.absActive = false
-			state.tcsActive = false
-			state.escActive = false
-			state.velocity = Vector3.zero
-			state.oldVelocity = Vector3.zero
-			state.acceleration = Vector3.zero
+			DriveStateInit.resetState(state, effectiveTune)
 			lastSteerRad = 0
 		end,
 		destroy = function()
@@ -289,6 +263,7 @@ function DriveSession.create(rig: ResolvedRig, tune: VehicleTune): SessionHandle
 			pluginHost.destroy()
 			audioRig.destroy()
 			disconnectInput()
+			nextGenVisuals.destroy(susState)
 			debugOverlay.destroy()
 			SuspensionRuntime.clearDriveForces(susState)
 			releaseFlip(rig.driveSeat)

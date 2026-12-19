@@ -103,6 +103,9 @@ try {
 			Invoke-GateStep "Build $($artifact.Output)" { umbilical build $artifact.Project -o $out }
 			Assert-OutputFile $out
 		}
+		$starterOut = Join-Path $build 'OpenChassis-StarterPlugin.rbxm'
+		Invoke-GateStep 'Build starter-template' { umbilical build 'packages/plugins/starter-template/default.project.json' -o $starterOut }
+		Assert-OutputFile $starterOut
 	}
 	Invoke-GateStep 'Lune tests' { lune run packages/physics/tests/run.luau }
 	Invoke-GateStep 'Docs and versions' { lune run scripts/check-docs-sync.luau }

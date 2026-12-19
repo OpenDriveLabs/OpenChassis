@@ -16,13 +16,13 @@
 
 | Subsystem | Legacy Vehicle Kits | OpenChassis |
 |---|---|---|
-| **Timestep & Determinism** | Handling drifts across 20 / 60 / 240 FPS | Fixed-timestep accumulator with energy-capped impulses verified across **15–360 Hz** in Lune |
-| **Suspension** | Native `SpringConstraint` jitter | **Shapecast + `VectorForce`**, asymmetric Bump/Rebound, Anti-Roll Bars, dynamic Camber & Ackermann, **Hz + Damping Ratio** tuning, plus pure-SI kinematics (`DoubleWishbone`, `MacPherson`, `MultiLink`, `SolidAxle`) |
-| **Tire & Chassis Physics** | Simplified friction curves | Pacejka **Magic Formula 6.1** (`LFZO` + pressure sensitivity), implicit carcass relaxation, curb enveloping, 3-node thermal/wear + aquaplaning, tire deformation, ground-effect aero, 3D inertia ballast, differentials, thermal brakes, and speed-sensitive steering assist |
-| **Multiplayer Replication** | Unsmoothed default `NetworkOwnership` | **20 Hz `UnreliableRemoteEvent` + 44-byte binary `buffer` snapshots**, 100 ms interpolation buffer up to **240 Hz** via `BulkMoveTo` |
-| **Vehicle Rigging** | Duplicated scripts inside every car | **Zero scripts in cars** — centralized runtime via `CollectionService` tag `Vehicle` + `TuneId` ([Rigging & Tuning Guide](./docs/guides/rigging-and-tuning.md)) |
-| **Input, Audio & Plugins** | Legacy `UserInputService` & `Sound` | Native **Input Action System (IAS)**, node-based **Roblox Audio API**, and typed **`PluginContext` SDK** ([SDK Guide](./docs/guides/plugin-sdk.md)) |
-| **Verification** | Manual Studio testing | Single-command zero-Python gate (`check.ps1`), adversarial fuzz/invariant runner (`bug-hunt.ps1`), and headless Studio **DriveBench** (`drivebench.ps1`) |
+| **Timestep & Determinism** | Handling drifts across 20 / 60 / 240 FPS | Fixed-timestep accumulator + internal `1/120 s` powertrain substepping with energy-capped impulses verified across **20 / 60 / 120 / 240 Hz** in Lune (**0 `[XFAIL]`**) |
+| **Suspension** | Native `SpringConstraint` jitter | **Shapecast + `VectorForce`**, asymmetric Bump/Rebound, Anti-Roll Bars, dynamic Camber & Ackermann, **Hz + Damping Ratio** tuning, plus live pure-SI kinematics (`DoubleWishbone`, `MacPherson`, `MultiLink`, `SolidAxle`) |
+| **Tire & Chassis Physics** | Simplified friction curves | Live **13-module Next-Gen GTA VI physics runtime** (`NextGenCornerStep` + `NextGenVisualBridge`): Pacejka **Magic Formula 6.1** (`LFZO` + pressure sensitivity), implicit carcass relaxation, curb enveloping, 3-node thermal/wear + aquaplaning, tire deformation, ground-effect aero, 3D inertia ballast, Open/Torsen/ClutchLSD/Locked differentials, thermal EBD brakes, and speed-sensitive steering assist across built-in `Default`, `SedanGT`, `SportsGT`, and `OffRoad4x4` presets |
+| **Multiplayer Replication** | Unsmoothed default `NetworkOwnership` | **20 Hz `UnreliableRemoteEvent` + 44-byte binary `buffer` snapshots**, 100 ms interpolation buffer up to **240 Hz** via `BulkMoveTo`, verified across 2-client handoffs and 30-minute 4-client loss/jitter soak ([ADR-0008](./docs/adr/0008-server-authority-evaluation.md)) |
+| **Vehicle Rigging** | Duplicated scripts inside every car | **Zero scripts in cars** — centralized runtime via `CollectionService` tag `Vehicle` + `TuneId` (`Default`, `SedanGT`, `SportsGT`, `OffRoad4x4`) ([Rigging & Tuning Guide](./docs/guides/rigging-and-tuning.md)) |
+| **Input, Audio & Plugins** | Legacy `UserInputService` & `Sound` | Native **Input Action System (IAS)**, node-based **Roblox Audio API**, typed **`PluginContext` SDK** ([SDK Guide](./docs/guides/plugin-sdk.md)), and forkable [Plugin Starter Template](./packages/plugins/starter-template/README.md) |
+| **Verification** | Manual Studio testing | Single-command zero-Python gate (`check.ps1`, 148 Lune tests, 0 `[XFAIL]`), adversarial fuzz/invariant runner (`bug-hunt.ps1`), and 30-scenario headless Studio **DriveBench** (`drivebench.ps1`) |
 
 ---
 
@@ -58,12 +58,12 @@ OpenChassis uses extended SemVer 2.0: `v<GEN>.<MILESTONE>.<PATCH>[-<channel>.<se
 ```text
 OpenChassis/
 ├── packages/
-│   ├── physics/        # Pure Luau SI modules (--!strict --!native --!optimize 2) + headless Lune tests
-│   ├── core/           # Roblox runtime: Shapecast, Snapshot Net, IAS, Audio API, TireDeformRig, TireVfxRig, Plugin SDK
+│   ├── physics/        # Pure Luau SI modules (--!strict --!native --!optimize 2) + 148 headless Lune tests
+│   ├── core/           # Live Next-Gen runtime: NextGenCornerStep, NextGenVisualBridge, Shapecast, Snapshot Net, IAS, Audio API, Plugin SDK
 │   ├── kit/            # Clean plug-and-play bootstraps for OpenChassis-Kit.rbxm
-│   └── plugins/        # Official standalone plugins (telemetry-dashboard, ignition)
+│   └── plugins/        # Official standalone plugins (telemetry-dashboard, ignition) + forkable starter-template
 ├── apps/
-│   └── demo-place/     # Umbilical demo place, 245/40 R18 deformable PBR tire .glb, release template & DriveBench
+│   └── demo-place/     # Umbilical demo place, 245/40 R18 deformable PBR tire .glb, release template & 30-scenario DriveBench
 ├── tools/
 │   └── tire-generator/ # Deterministic generator for the 38-bone 245/40 R18 deformable SkinnedMesh tire
 ├── docs/
@@ -71,7 +71,7 @@ OpenChassis/
 │   ├── guides/         # Installation, Rigging & Tuning, Plugin SDK & Deformable Tire Asset guides
 │   ├── plugins/        # Standalone plugin install & configuration docs
 │   ├── research/       # Audited 59-file GTA VI–grade vehicle physics research corpus & MF 6.1 validation scripts
-│   ├── adr/            # Architecture Decision Records (ADR-0001 through ADR-0007)
+│   ├── adr/            # Architecture Decision Records (ADR-0001 through ADR-0008)
 │   ├── benchmarks/     # Budgets & baseline measurements
 │   ├── learnings/      # Root-cause engineering notes
 │   └── specs/          # Source-backed module specifications
@@ -81,9 +81,9 @@ OpenChassis/
 
 ---
 
-## Next-Gen Physics & Research Foundation
+## v1.0.0 Stable — Live Next-Gen Physics & Research Foundation
 
-All 13 Next-Gen pure-SI physics modules (`MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, `SteeringAssist`) and client visual rigs (`TireDeformRig`, `TireVfxRig`) are backed by our audited 59-file research corpus in [docs/research/README.md](./docs/research/README.md), documented in [ADR-0007](./docs/adr/0007-nextgen-gta6-physics-architecture.md), and paired with a TOS-safe 38-bone deformable 245/40 R18 PBR tire asset ([Deformable Tire Asset Guide](./docs/guides/deformable-tire-asset.md)). See [docs/roadmap.md](./docs/roadmap.md) for the v1.0 → v2.0 integration schedule.
+OpenChassis **v1.0.0 Stable** runs all 13 Next-Gen pure-SI physics modules (`MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, `SteeringAssist`) live inside `DriveSession` via `NextGenCornerStep` and the read-only `NextGenVisualBridge` (`TireDeformRig` + `TireVfxRig`), with built-in `Default`, `SedanGT`, `SportsGT`, and `OffRoad4x4` tune presets, a TOS-safe 38-bone photorealistic 245/40 R18 PBR deformable tire asset ([Deformable Tire Asset Guide](./docs/guides/deformable-tire-asset.md)), and a forkable [Plugin Starter Template](./packages/plugins/starter-template/README.md). Every subsystem is backed by our audited 59-file research corpus in [docs/research/README.md](./docs/research/README.md), [ADR-0007](./docs/adr/0007-nextgen-gta6-physics-architecture.md), and [ADR-0008](./docs/adr/0008-server-authority-evaluation.md). See [docs/roadmap.md](./docs/roadmap.md) for the `v1.0.0` Stable summary and `v2.x` Server Authority roadmap.
 
 ---
 

@@ -51,7 +51,28 @@ export type AssistsOutput = {
 	cornerEscBrakeNm: { number },
 }
 
+local DEEP_SLIP_MIN_SCALE = 0.05
+local DEEP_SLIP_ATTENUATION = 0.65
+local LAUNCH_KNEE_SCALE = 0.45
+
 local Assists = {}
+
+-- Linear cut down to kneeScale, then smooth hyperbolic attenuation in deep slip
+-- so a tire past the Pacejka peak (where reaction torque drops) can always recover.
+local function computeSlipScale(
+	slip: number,
+	threshold: number,
+	gain: number,
+	kneeScale: number
+): number
+	local excess = (slip - threshold) / 0.5
+	local linear = 1 - excess * gain
+	if linear >= kneeScale then
+		return math.clamp(linear, kneeScale, 1)
+	end
+	local deep = kneeScale - linear
+	return math.max(DEEP_SLIP_MIN_SCALE, kneeScale / (1 + DEEP_SLIP_ATTENUATION * deep))
+end
 
 function Assists.createOutput(cornerCount: number): AssistsOutput
 	local n = math.max(cornerCount, 4)
@@ -117,16 +138,18 @@ function Assists.evaluateInto(tune: AssistsTune, input: AssistsInput, out: Assis
 		launchActive = true
 		local launchThresh = math.max(tune.launchTargetSlip, 0.04)
 		if maxDrivenSlip > launchThresh then
-			local excess = (maxDrivenSlip - launchThresh) / 0.5
-			throttleScale = math.min(throttleScale, math.clamp(1 - excess * 0.65, 0.45, 1))
+			throttleScale = math.min(
+				throttleScale,
+				computeSlipScale(maxDrivenSlip, launchThresh, 0.65, LAUNCH_KNEE_SCALE)
+			)
 			tcsActive = true
 		end
 	elseif tcsOn and input.throttleInput > 0.05 then
 		local tcsThresh = math.max(tune.tcsSlipThreshold, 0.03)
-		local tcsMin = math.clamp(tune.tcsMinTorqueScale, 0.05, 1)
+		local tcsMin = math.clamp(tune.tcsMinTorqueScale, DEEP_SLIP_MIN_SCALE, 1)
 		if maxDrivenSlip > tcsThresh then
-			local excess = (maxDrivenSlip - tcsThresh) / 0.5
-			throttleScale = math.min(throttleScale, math.clamp(1 - excess * 0.75, tcsMin, 1))
+			throttleScale =
+				math.min(throttleScale, computeSlipScale(maxDrivenSlip, tcsThresh, 0.75, tcsMin))
 			tcsActive = true
 		end
 	end

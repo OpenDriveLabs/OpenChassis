@@ -5,7 +5,6 @@
 local ForcedInduction = require("./ForcedInduction")
 local PowertrainShift = require("./PowertrainShift")
 local PowertrainTypes = require("./PowertrainTypes")
-local Units = require("./Units")
 
 export type BasicPowertrainTune = PowertrainTypes.BasicPowertrainTune
 export type PowertrainState = PowertrainTypes.PowertrainState
@@ -14,6 +13,10 @@ export type PowertrainOutput = PowertrainTypes.PowertrainOutput
 export type TransmissionMode = PowertrainTypes.TransmissionMode
 
 local MAX_EXP_ARG = 50
+local SUBSTEP_SEC = 1 / 120
+local MAX_SUBSTEPS = 120
+-- Matches ABS release rate (CornerTractionStep.luau): immediate cut, smooth recovery.
+local ASSIST_RECOVERY_RATE = 10
 
 local Powertrain = {}
 
@@ -107,159 +110,179 @@ function Powertrain.step(
 	local result = out or makeOutput()
 	local rawT = math.clamp(input.rawThrottle, 0, 1)
 	local rawB = math.clamp(input.rawBrake, 0, 1)
-
-	state.throttleSmoothed = PowertrainShift.smoothAxis(
-		state.throttleSmoothed,
-		rawT,
-		tune.throttleRiseRate,
-		tune.throttleFallRate,
-		dt
-	)
-	state.brakeSmoothed = PowertrainShift.smoothAxis(
-		state.brakeSmoothed,
-		rawB,
-		tune.brakeRiseRate,
-		tune.brakeFallRate,
-		dt
-	)
-
 	local mode = input.transMode
 	local isDct = mode == "DCT"
 	local isAutoLike = if mode ~= nil then (mode == "Auto" or mode == "DCT") else input.autoMode
-
-	local throttleCmd, brakeCmd =
-		PowertrainShift.stepGearbox(state, tune, input, isAutoLike, isDct, rawT, rawB, dt)
-
-	local gearRatio = if state.gear == -1
-		then -math.max(tune.reverseRatio, 0)
-		elseif state.gear >= 1 then (tune.gearRatios[state.gear] or 0)
-		else 0
-	state.currentRatio = gearRatio
-
-	local dctRetention = if isDct then math.clamp(tune.dctTorqueRetention or 0.35, 0, 1) else 0
-	if not input.isOn then
-		state.revLimiting = false
-		throttleCmd = 0
-	else
-		if state.rpm >= tune.redlineRpm then
-			state.revLimiting = true
-		elseif state.rpm < tune.redlineRpm - math.max(tune.revBounceRpm, 1) then
-			state.revLimiting = false
-		end
-		if state.shifting then
-			throttleCmd *= dctRetention
-		end
-		if state.revLimiting then
-			throttleCmd = 0
-		end
-		if
-			state.gear == -1
-			and tune.reverseSpeedLimitMs > 0
-			and -input.forwardSpeedMs >= tune.reverseSpeedLimitMs
-		then
-			throttleCmd = 0
-		end
-	end
-
 	local extScale = if input.torqueMultiplier ~= nil
 		then math.clamp(input.torqueMultiplier, 0, 2)
 		else 1
+	local cutTarget = math.min(extScale, 1)
+	local boostExt = math.max(extScale, 1)
 
-	state.throttleOut = throttleCmd
-	state.brakeOut = brakeCmd
-
-	local inNeutral = state.gear == 0
-	local clutchBlocked = inNeutral
-		or (state.shifting and not isDct)
-		or input.clutchHeld
-		or not input.isOn
-	local clutchEngage = if clutchBlocked
-		then 0
-		else math.clamp(
-			math.abs(input.forwardSpeedMs) / math.max(tune.clutchEngageSpeedMs, 0.1),
-			0.25,
-			1
-		)
-	state.clutchEngage = clutchEngage
-
-	local wheelRpm = (
-		math.abs(input.driveWheelAvgRadSec)
-		* math.abs(gearRatio)
-		* tune.finalDrive
-		* 60
-	) / Units.TWO_PI
-	local freeRpm = if input.isOn
-		then tune.idleRpm + (tune.redlineRpm - tune.idleRpm) * math.max(throttleCmd, 0.05)
-		else 0
-	if input.launchControlActive and input.isOn and state.gear == 1 and input.launchRpm ~= nil then
-		local launchCap = math.clamp(input.launchRpm, tune.idleRpm, tune.redlineRpm)
-		freeRpm = math.min(freeRpm, launchCap)
-		if math.abs(input.forwardSpeedMs) < 1.5 and throttleCmd > 0.5 then
-			freeRpm = math.max(freeRpm, launchCap)
-		end
+	local prevPedal = if isAutoLike and state.gear == -1
+		then state.brakeSmoothed
+		else state.throttleSmoothed
+	local wasBlocked = state.shifting or state.revLimiting or state.gear == 0 or not input.isOn
+	local assistScale = 1
+	if not wasBlocked and prevPedal > 1e-4 and state.throttleOut > 0 then
+		assistScale = math.clamp(state.throttleOut / prevPedal, 0, 1)
 	end
-	local coupledFloor = if input.isOn then tune.idleRpm else 0
-	local targetRpm = math.clamp(
-		freeRpm * (1 - clutchEngage) + math.max(wheelRpm, coupledFloor) * clutchEngage,
-		0,
-		tune.redlineRpm
-	)
+	if cutTarget < assistScale then
+		assistScale = cutTarget
+	end
+
+	local safeDt = if dt > 0 and dt < math.huge then dt else 0
+	local count = if safeDt > 0
+		then math.clamp(math.ceil(safeDt / SUBSTEP_SEC - 1e-6), 1, MAX_SUBSTEPS)
+		else 1
+	local step = safeDt / count
+	local recovAlpha = 1 - math.exp(-math.clamp(ASSIST_RECOVERY_RATE * step, 0, MAX_EXP_ARG))
 	local rpmAlpha = 1
-		- math.exp(-math.clamp(math.max(tune.rpmResponseRate, 0) * math.max(dt, 0), 0, MAX_EXP_ARG))
-	state.rpm = state.rpm + (targetRpm - state.rpm) * rpmAlpha
-
-	local boostMult = 1
-	if tune.forcedInduction ~= nil then
-		boostMult = ForcedInduction.step(
-			state.forcedInduction,
-			tune.forcedInduction,
-			state.rpm,
-			throttleCmd,
-			input.isOn,
-			dt,
-			tune.redlineRpm
-		)
-	else
-		ForcedInduction.resetState(state.forcedInduction)
-	end
-
-	local baseTorqueNm = if input.isOn then Powertrain.evaluateTorqueNm(tune, state.rpm) else 0
-	local engineTorqueNm = baseTorqueNm * boostMult
-	state.torqueNm = engineTorqueNm
-
-	local shiftTorqueMult = if state.shifting then dctRetention else 1
-	local canDrive = not inNeutral
-		and not input.clutchHeld
-		and input.isOn
-		and (not state.shifting or isDct)
-	local wheelDriveTorqueNm = if canDrive
-		then engineTorqueNm
-			* throttleCmd
-			* extScale
-			* shiftTorqueMult
-			* gearRatio
-			* tune.finalDrive
-			* math.clamp(tune.drivetrainEfficiency, 0, 1)
+		- math.exp(-math.clamp(math.max(tune.rpmResponseRate, 0) * step, 0, MAX_EXP_ARG))
+	local dctRetention = if isDct then math.clamp(tune.dctTorqueRetention or 0.35, 0, 1) else 0
+	local eff = math.clamp(tune.drivetrainEfficiency, 0, 1)
+	local maxBrake = math.max(tune.maxBrakeTorqueNm, 0)
+	local maxPBrake = math.max(tune.maxPBrakeTorqueNm, 0)
+	local engBrakeMax = math.max(tune.engineBrakeTorqueNm, 0)
+	local safeRedline = math.max(tune.redlineRpm, 1)
+	local clutchSpd = math.max(tune.clutchEngageSpeedMs, 0.1)
+	local revBounce = math.max(tune.revBounceRpm, 1)
+	local absFwd = math.abs(input.forwardSpeedMs)
+	local absWheel = math.abs(input.driveWheelAvgRadSec)
+	local launchCap = if input.launchRpm ~= nil
+		then math.clamp(input.launchRpm, tune.idleRpm, tune.redlineRpm)
 		else 0
+	local sumDrive, sumBrake, sumPBrake, sumEngBrake = 0, 0, 0, 0
+	local lastThrottle, lastBrake, lastRatio, lastEngTorque = 0, 0, 0, 0
 
-	result.wheelDriveTorqueNm = wheelDriveTorqueNm
-	result.serviceBrakeTorqueNm = brakeCmd * math.max(tune.maxBrakeTorqueNm, 0)
-	result.pBrakeTorqueNm = if input.pBrake then math.max(tune.maxPBrakeTorqueNm, 0) else 0
-	result.engineBrakeTorqueNm = if not inNeutral
+	for sub = 1, count do
+		state.throttleSmoothed = PowertrainShift.smoothAxis(
+			state.throttleSmoothed,
+			rawT,
+			tune.throttleRiseRate,
+			tune.throttleFallRate,
+			step
+		)
+		state.brakeSmoothed = PowertrainShift.smoothAxis(
+			state.brakeSmoothed,
+			rawB,
+			tune.brakeRiseRate,
+			tune.brakeFallRate,
+			step
+		)
+
+		local rawThrottleCmd, brakeCmd = PowertrainShift.stepGearbox(
+			state,
+			tune,
+			input,
+			isAutoLike,
+			isDct,
+			rawT,
+			rawB,
+			step,
+			sub == 1
+		)
+		local throttleCmd, gearRatio, revLimited = PowertrainShift.resolveLimits(
+			state,
+			tune,
+			input,
+			rawThrottleCmd,
+			dctRetention,
+			revBounce
+		)
+
+		if cutTarget > assistScale then
+			assistScale += (cutTarget - assistScale) * recovAlpha
+		end
+		local activeScale = if state.shifting
+				or state.revLimiting
+				or revLimited
+				or not input.isOn
+			then 1
+			else assistScale
+		local effThrottle = throttleCmd * activeScale
+		state.throttleOut = effThrottle
+		state.brakeOut = brakeCmd
+
+		local inNeutral = state.gear == 0
+		local clutchBlocked = inNeutral
+			or (state.shifting and not isDct)
+			or input.clutchHeld
+			or not input.isOn
+		local clutchEngage = if clutchBlocked then 0 else math.clamp(absFwd / clutchSpd, 0.25, 1)
+		state.clutchEngage = clutchEngage
+
+		local targetRpm = PowertrainShift.computeTargetRpm(
+			state,
+			tune,
+			input,
+			throttleCmd,
+			gearRatio,
+			clutchEngage,
+			absFwd,
+			absWheel,
+			launchCap
+		)
+		state.rpm += (targetRpm - state.rpm) * rpmAlpha
+
+		local boostMult = 1
+		if tune.forcedInduction ~= nil then
+			boostMult = ForcedInduction.step(
+				state.forcedInduction,
+				tune.forcedInduction,
+				state.rpm,
+				throttleCmd,
+				input.isOn,
+				step,
+				tune.redlineRpm
+			)
+		else
+			ForcedInduction.resetState(state.forcedInduction)
+		end
+
+		local engineTorqueNm = if input.isOn
+			then Powertrain.evaluateTorqueNm(tune, state.rpm) * boostMult
+			else 0
+		state.torqueNm = engineTorqueNm
+
+		local shiftTorqueMult = if state.shifting then dctRetention else 1
+		local canDrive = not inNeutral
+			and not input.clutchHeld
+			and input.isOn
+			and (not state.shifting or isDct)
+		if canDrive then
+			sumDrive += engineTorqueNm * effThrottle * boostExt * shiftTorqueMult * gearRatio * tune.finalDrive * eff
+		end
+		sumBrake += brakeCmd * maxBrake
+		if input.pBrake then
+			sumPBrake += maxPBrake
+		end
+		if
+			not inNeutral
 			and not state.shifting
 			and not input.clutchHeld
 			and input.isOn
 			and throttleCmd < 0.05
-		then math.max(tune.engineBrakeTorqueNm, 0) * (state.rpm / math.max(tune.redlineRpm, 1))
-		else 0
+		then
+			sumEngBrake += engBrakeMax * (state.rpm / safeRedline)
+		end
+		lastThrottle, lastBrake, lastRatio, lastEngTorque =
+			effThrottle, brakeCmd, gearRatio, engineTorqueNm
+	end
+
+	local invCount = 1 / count
+	result.wheelDriveTorqueNm = sumDrive * invCount
+	result.serviceBrakeTorqueNm = sumBrake * invCount
+	result.pBrakeTorqueNm = sumPBrake * invCount
+	result.engineBrakeTorqueNm = sumEngBrake * invCount
 	result.aeroDragN = Powertrain.computeAeroDragN(tune, input.forwardSpeedMs)
-	result.engineTorqueNm = engineTorqueNm
+	result.engineTorqueNm = lastEngTorque
 	result.rpm = state.rpm
 	result.gear = state.gear
 	result.shifting = state.shifting
-	result.throttleOut = throttleCmd
-	result.brakeOut = brakeCmd
-	result.currentRatio = gearRatio
+	result.throttleOut = lastThrottle
+	result.brakeOut = lastBrake
+	result.currentRatio = lastRatio
 	result.boostBar = state.forcedInduction.boostBar
 	return result
 end
