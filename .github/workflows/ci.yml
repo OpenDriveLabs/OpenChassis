@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   quality-gate:
-    name: Format, Lint, Typecheck, Bug Hunter & Build
+    name: Format, Lint, Typecheck & Physics Tests
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
