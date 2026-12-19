@@ -1,51 +1,41 @@
-# OpenChassis Master Roadmap (Simcade → Next-Gen GTA VI Physics)
+# OpenChassis Master Roadmap (v1.0.0 Stable → v2.x)
 
-Single source of truth for project status, release channels, and the phase-by-phase engineering plan built on our audited vehicle-physics research corpus ([docs/research/README.md](./research/README.md)) and [ADR-0007](./adr/0007-nextgen-gta6-physics-architecture.md).
+Single source of truth for project status, release channels, and the engineering roadmap built on our audited vehicle-physics research corpus ([docs/research/README.md](./research/README.md)), [ADR-0007](./adr/0007-nextgen-gta6-physics-architecture.md), and [ADR-0008](./adr/0008-server-authority-evaluation.md).
 
 _Last updated: 2026-12-19._
 
 ---
 
-## Current Status — v0.9.0-beta.1 Ready to Publish
+## Current Status — v1.0.0 Stable
 
 | Milestone | Scope | State |
 |---|---|---|
-| **AAA Repo & Tooling Overhaul** | Antigravity-native `.agents/` single source of truth, extended SemVer 2.0 multi-channel releases (`canary` → `alpha` → `beta` → `rc` → `stable`), zero-Python `check.ps1`, autonomous `bug-hunt.ps1`, plug-and-play `OpenChassis-Kit.rbxm`, clean `OpenChassis-Demo.rbxl`, Umbilical `0.7.1`, Cloud Place (`OpenChassis Test`) workflow | Implemented & verified |
-| **GTA VI Physics Research Base** | Full 59-file English audited v3 research corpus + validated Magic Formula 6.1 and quarter-car JS scripts in `docs/research/` | Implemented & verified |
-| **Standalone Ignition Plugin & v1.0 Guides** | `packages/plugins/ignition` (`OpenChassis-Ignition.rbxm`, [#55](https://github.com/OpenDriveLabs/OpenChassis/issues/55)), [Ignition Guide](./plugins/ignition.md), [Rigging & Tuning Guide](./guides/rigging-and-tuning.md) ([#58](https://github.com/OpenDriveLabs/OpenChassis/issues/58)), [Plugin SDK Guide](./guides/plugin-sdk.md) ([#57](https://github.com/OpenDriveLabs/OpenChassis/issues/57)) | Implemented & verified |
-| **13 Next-Gen Pure-SI Physics Modules + Client Rigs** | `MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, `SteeringAssist`, plus `TireDeformRig` and `TireVfxRig` ([ADR-0007](./adr/0007-nextgen-gta6-physics-architecture.md)) | Implemented & verified in Lune |
-| **Deformable 245/40 R18 PBR Tire Asset** | 38-bone SkinnedMesh `.glb` (2,496 tris, 1,403 verts), 4× `1024×1024` PBR maps, deterministic generator (`tools/tire-generator/GenerateDeformableTire.ps1`), and [Deformable Tire Asset Guide](./guides/deformable-tire-asset.md) | Implemented & verified |
-| **v0.9.0-beta.1 Publication** | Cut first multi-channel Beta with all 5 release artifacts + `SHA256SUMS.txt` | Ready to publish |
+| **AAA Repo & Tooling Overhaul** | Antigravity-native `.agents/` single source of truth, extended SemVer 2.0 multi-channel releases (`canary` → `alpha` → `beta` → `rc` → `stable`), zero-Python `check.ps1`, autonomous `bug-hunt.ps1`, plug-and-play `OpenChassis-Kit.rbxm`, clean `OpenChassis-Demo.rbxl`, Umbilical `0.7.1`, Cloud Place (`OpenChassis Test`) workflow | Shipped in `v1.0.0` |
+| **GTA VI Physics Research Base** | Full 59-file English audited v3 research corpus + validated Magic Formula 6.1 and quarter-car JS scripts in `docs/research/` | Shipped in `v1.0.0` |
+| **Live 13-Module Next-Gen GTA VI Runtime & Presets** | `NextGenCornerStep`, `NextGenVisualBridge`, and `NextGenPresets` wired live into `DriveSession` and `VehicleDriveController` with out-of-the-box `Default`, `SedanGT`, `SportsGT`, and `OffRoad4x4` profiles in `Tunes` ([ADR-0007](./adr/0007-nextgen-gta6-physics-architecture.md)) | Shipped in `v1.0.0` |
+| **20 / 60 / 120 / 240 Hz Launch & Brake Invariance (#66)** | Deep-slip hyperbolic recovery in `Assists`, internal `1/120 s` time-averaged substepping + exponential recovery in `Powertrain`, and DCT upshift RPM sync in `PowertrainShift` — **0 `[XFAIL]`** across all 148 Lune tests | Shipped in `v1.0.0` |
+| **Multiplayer Handoff, 30-Min Soak & Server Authority ADR** | 2-client Ignition + Powertrain + `SnapshotCodec` handoff parity ([#56](https://github.com/OpenDriveLabs/OpenChassis/issues/56)), 30-minute 4-client loss/OOO/jitter soak ([#60](https://github.com/OpenDriveLabs/OpenChassis/issues/60)), and [ADR-0008](./adr/0008-server-authority-evaluation.md) ([#54](https://github.com/OpenDriveLabs/OpenChassis/issues/54)) | Shipped in `v1.0.0` |
+| **Standalone Plugins & Starter Template** | `OpenChassis-TelemetryDashboard.rbxm`, `OpenChassis-Ignition.rbxm` ([#55](https://github.com/OpenDriveLabs/OpenChassis/issues/55)), forkable `packages/plugins/starter-template` ([#62](https://github.com/OpenDriveLabs/OpenChassis/issues/62)), and guides for [installation](./guides/installation.md), [rigging & tuning](./guides/rigging-and-tuning.md) ([#58](https://github.com/OpenDriveLabs/OpenChassis/issues/58)), and the [Plugin SDK](./guides/plugin-sdk.md) ([#57](https://github.com/OpenDriveLabs/OpenChassis/issues/57)) | Shipped in `v1.0.0` |
+| **Deformable 245/40 R18 PBR Tire Asset** | 38-bone SkinnedMesh `.glb` (2,496 tris, 1,403 verts), 4× `1024×1024` PBR maps, deterministic generator (`tools/tire-generator/GenerateDeformableTire.ps1`), and [Deformable Tire Asset Guide](./guides/deformable-tire-asset.md) | Shipped in `v1.0.0` |
+| **v1.0.0 Stable Verification** | 148/148 Lune tests (**0 `[XFAIL]`**), 30/30 headless Studio DriveBench scenarios, 6/6 Dashboard Plugin DriveBench, all 5 release artifacts + `SHA256SUMS.txt` + `starter-template` build check ([#61](https://github.com/OpenDriveLabs/OpenChassis/issues/61)) | Shipped in `v1.0.0` |
 
 ---
 
-## v1.0.0 — Production Simcade Platform & Plug-and-Play Kit (`beta` → `rc` → `stable`)
+## v1.0.0 — Production Platform & Live Next-Gen Runtime (Complete)
 
-1. **v0.9.0-beta.1 (Ready)** — Publish first multi-channel Beta with `OpenChassis-Kit.rbxm`, `OpenChassis.rbxm`, `OpenChassis-TelemetryDashboard.rbxm`, `OpenChassis-Ignition.rbxm`, and clean `OpenChassis-Demo.rbxl`, plus the verified Next-Gen pure-SI physics library and deformable tire asset.
-2. **v0.9.x** — Launch/shift invariance at 20 Hz ([#66](https://github.com/OpenDriveLabs/OpenChassis/issues/66)) and two-client handoff test ([#56](https://github.com/OpenDriveLabs/OpenChassis/issues/56)).
-3. **v1.0.0-rc.1** — Clean-place install validation from release artifacts only ([#59](https://github.com/OpenDriveLabs/OpenChassis/issues/59)) and Studio import of the deformable tire `.glb` into `OpenChassis Test`.
-4. **v1.0.0 (Stable)** — 30-minute four-client multiplayer soak ([#60](https://github.com/OpenDriveLabs/OpenChassis/issues/60)) and production release ([#61](https://github.com/OpenDriveLabs/OpenChassis/issues/61)).
+- **Core Platform:** Zero-script centralized vehicle runtime (`CollectionService` tag `Vehicle` + `TuneId`), plug-and-play `OpenChassis-Kit.rbxm`, pure library `OpenChassis.rbxm`, standalone `OpenChassis-TelemetryDashboard.rbxm` and `OpenChassis-Ignition.rbxm`, clean turnkey `OpenChassis-Demo.rbxl`, and `SHA256SUMS.txt`.
+- **Live Next-Gen Physics:** All 13 pure-SI modules (`MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, `SteeringAssist`) wired live into `DriveSession` via `NextGenCornerStep` and `NextGenVisualBridge` (`TireDeformRig` + `TireVfxRig`), with `Default`, `SedanGT`, `SportsGT`, and `OffRoad4x4` tune profiles registered out of the box.
+- **Determinism & Multiplayer:** Zero `[XFAIL]` across `20 / 60 / 120 / 240 Hz`, 2-client Ignition + Powertrain handoff parity, and 30-minute 4-client multiplayer soak under packet loss, out-of-order delivery, and latency jitter.
 
 ---
 
-## v2.0.0 — Next-Gen GTA VI–Grade Physics Runtime Integration (`alpha` → `beta` → `rc` → `stable`)
+## v2.x — Opt-In Server Authority & Next-Wave Extensions
 
-All 13 pure-SI physics modules and both client visual rigs (`TireDeformRig`, `TireVfxRig`) are implemented, exported, and verified in Lune. The v2.0 milestones integrate them into the live Roblox driving loop without breaking v1.0 Simcade experiences ([ADR-0007](./adr/0007-nextgen-gta6-physics-architecture.md)):
+Per [ADR-0008](./adr/0008-server-authority-evaluation.md), `v1.0.0` retains Client Network Ownership + `20 Hz` Binary Snapshot Replication ([ADR-0004](./adr/0004-snapshot-replication-and-plugin-sdk.md)) as the zero-rubber-banding stable default. Future `v2.x` milestones build cleanly on top of the `v1.0.0` pure-SI runtime:
 
-### Phase 2.1 — Live Runtime Wiring of MF 6.1 & Implicit Wheel Relaxation (`v2.0.0-alpha.1`)
-- Wire `MagicFormula61`, `TireRelaxation`, and `TireCatalog` into the live wheel solver behind a tune-level solver profile selector (`Simcade` vs `NextGen`).
-- Validate slope hold (`< 5 cm / 30 s` on 30% grade) and zero low-speed oscillation inside DriveBench.
-
-### Phase 2.2 — Live Enveloping, Thermal/Wear & Deformable Tire Rig (`v2.0.0-alpha.2`)
-- Connect multi-sample `TireEnveloping`, 3-node `TireThermal` (hot pressure + aquaplaning), and `TireDeformation` (flat/puncture states) to `SuspensionRuntime` and `Client.TireDeformRig`.
-- Ship the imported 245/40 R18 SkinnedMesh wheel assembly in the demo place.
-
-### Phase 2.3 — Kinematics, Ballast, Aero, Driveline & Thermal Brakes (`v2.0.0-beta.1`)
-- Wire `SuspensionKinematics` (Double Wishbone, MacPherson, Multi-Link, Solid Axle), `InertiaBallast`, `Aerodynamics`, `Differential` (Open / Torsen / Clutch LSD / Locked + AWD split), `BrakeThermals`, and `SteeringAssist` into the full vehicle controller.
-
-### Phase 2.4 — `BindToSimulation`, Server Authority & Slip-Driven Audio/VFX (`v2.0.0-rc.1` → `v2.0.0`)
-- Fixed-rate simulation via `BindToSimulation` and deterministic prediction/rollback study ([#54](https://github.com/OpenDriveLabs/OpenChassis/issues/54), [docs/research/09-roblox-engine/03-networking-authority-and-replication.md](./research/09-roblox-engine/03-networking-authority-and-replication.md)).
-- Drive Roblox Audio API tire layers, smoke, skidmarks, surface spray, and rim sparks live from `TireFeedback` + `Client.TireVfxRig`.
+- **Opt-In Server Authority Adapter (`v2.0`):** `RunService:BindToSimulation` fixed-rate step adapter, `#Weight` vs. per-wheel `Attachment` attribute partitioning within Roblox's 64-attribute budget, single net `VectorForce`/`Torque` chassis actuator, and deterministic `onSimulationStep` plugin hook split ([ADR-0008](./adr/0008-server-authority-evaluation.md)).
+- **Turnkey Deformable Wheel Showcase (`v2.x`):** Ship an in-place Studio-imported 38-bone 245/40 R18 SkinnedMesh vehicle variant alongside the existing rigid-wheel `DemoCar`.
+- **Expanded Vehicle Classes (`v2.x`):** Articulated trailers, motorcycles, and tracked vehicles built on the same pure-SI core and `PluginContext` SDK.
 
 ---
 

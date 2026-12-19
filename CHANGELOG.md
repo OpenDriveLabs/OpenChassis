@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Releases follow our native multi-channel extended SemVer 2.0 workflow (`canary`, `alpha`, `beta`, `rc`, `stable`) with immutable CI build provenance.
 
+## [1.0.0] - 2026-12-19
+
+### Added
+- **Live Next-Gen GTA VI physics runtime orchestration**: wired `NextGenCornerStep.luau`, `NextGenVisualBridge.luau`, and `NextGenPresets.luau` live into `DriveSession.luau`, `VehicleDriveController.luau`, and `Client/init.luau` with zero hot-path allocations, connecting all 13 pure-SI physics modules (`MagicFormula61`, `TireRelaxation`, `SuspensionKinematics`, `TireDeformation`, `TireEnveloping`, `TireThermal`, `TireCatalog`, `TireFeedback`, `Aerodynamics`, `InertiaBallast`, `Differential`, `BrakeThermals`, `SteeringAssist`) plus lazy O(1) `TireDeformRig`/`TireVfxRig` binding and throttled 20 Hz wheel-attachment telemetry attributes.
+- **Built-in Next-Gen tune profiles (`Tunes/init.luau`)**: registered `SedanGT`, `SportsGT`, and `OffRoad4x4` alongside `Default` and exposed `Tunes.NextGenPresets` so setting `TuneId = "Default" | "SedanGT" | "SportsGT" | "OffRoad4x4"` works out of the box.
+- **Plugin Starter Template (`packages/plugins/starter-template/`)**: added a minimal, forkable `PluginContext` SDK starter project (`example.speed-limiter`, `default.project.json`, `StarterPlugin.luau`, `Install.client.luau`, `README.md`) with 6 dedicated Lune tests (`StarterPluginTests.luau`) and offline build verification in `scripts/check.ps1` ([#62](https://github.com/OpenDriveLabs/OpenChassis/issues/62)).
+- **Multiplayer handoff, 30-minute soak & Server Authority ADR**: added `packages/physics/tests/MultiplayerSoakTests.luau` proving 2-client Ignition + Powertrain + `SnapshotCodec` driver handoff parity ([#56](https://github.com/OpenDriveLabs/OpenChassis/issues/56)) and a 30-minute (36,000-tick @ 20 Hz) 4-client soak with 24 handoffs, 5% packet loss, 2% out-of-order spikes, and 30–180 ms latency jitter ([#60](https://github.com/OpenDriveLabs/OpenChassis/issues/60)), plus [ADR-0008](./docs/adr/0008-server-authority-evaluation.md) evaluating Roblox Server Authority and defining the opt-in `v2.x` migration path ([#54](https://github.com/OpenDriveLabs/OpenChassis/issues/54)).
+- **Live Next-Gen runtime test suite (`packages/physics/tests/NextGenRuntimeTests.luau`)**: added coupled 13-module launch/aero/brake/corner/flat-tire, L/R MF61 symmetry, reverse MF61 traction, 20/60/120/240 Hz determinism, NaN safety, and 0 KB GC benchmark tests — bringing the unified Lune suite (`run.luau`) to **148 tests, 0 `[XFAIL]`**.
+
+### Fixed
+- **20 / 60 / 120 / 240 Hz launch & brake-to-stop invariance ([#66](https://github.com/OpenDriveLabs/OpenChassis/issues/66))**: added deep-slip hyperbolic attenuation in `Assists.luau`, internal `1/120 s` time-averaged substepping and `10/s` exponential torque-cut recovery in `Powertrain.luau`, and upshift RPM sync / brake-transition throttle close in `PowertrainShift.luau`, eliminating all `[XFAIL]` expectations in `VehicleTests.luau` without relaxing any spread threshold.
+
+### Changed
+- Promoted OpenChassis to Stable **`1.0.0`** (`packages/core/src/Shared/Version.luau`, `pesde.toml`) and updated `README.md`, `docs/index.md`, `docs/roadmap.md`, and `packages/plugins/README.md`.
+- Extracted `DriveStateInit.resetState` to keep `DriveSession.luau` cleanly under the 300-line micro-module limit, and verified all 5 release artifacts + `starter-template` build in `scripts/check.ps1`.
+
 ## [0.9.0-beta.1] - 2026-12-19
 
 ### Added

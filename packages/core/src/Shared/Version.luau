@@ -23,14 +23,14 @@ local Version = {}
 
 -- Updated via `lune run scripts/set-version.luau --version X.Y.Z[-channel.seq]`.
 -- scripts/check-docs-sync.luau verifies consistency with pesde.toml and CHANGELOG.md.
-Version.MAJOR = 0
-Version.MINOR = 9
+Version.MAJOR = 1
+Version.MINOR = 0
 Version.PATCH = 0
-Version.PRERELEASE = "beta.1" :: string?
-Version.CHANNEL = "beta" :: Channel
+Version.PRERELEASE = nil :: string?
+Version.CHANNEL = "stable" :: Channel
 Version.BUILD = nil :: string?
-Version.STRING = "0.9.0-beta.1"
-Version.FULL = "0.9.0-beta.1"
+Version.STRING = "1.0.0"
+Version.FULL = "1.0.0"
 
 local function inferChannel(prerelease: string?): Channel
 	if prerelease == nil or prerelease == "" then

@@ -138,4 +138,32 @@ function DriveStateInit.createState(
 	return state, tune
 end
 
+function DriveStateInit.resetState(state: DriveState, tune: VehicleTune)
+	Powertrain.resetState(state.powertrain, tune.BasicPowertrain)
+	state.throttleOut = 0
+	state.brakeOut = 0
+	state.steerCurrent = 0
+	state.clutchPressing = false
+	state.playerClutch = false
+	state.pBrake = false
+	state.input.rawThrottle = 0
+	state.input.rawBrake = 0
+	state.input.steerTarget = 0
+	state.input.shiftUpQueued = false
+	state.input.shiftDownQueued = false
+	state.shifting = false
+	state.gear = state.powertrain.gear
+	state.rpm = state.powertrain.rpm
+	state.currentRatio = state.powertrain.currentRatio
+	state.torqueTotal = state.powertrain.torqueNm
+	state.outTorque = 0
+	state.boostBar = 0
+	state.absActive = false
+	state.tcsActive = false
+	state.escActive = false
+	state.velocity = Vector3.zero
+	state.oldVelocity = Vector3.zero
+	state.acceleration = Vector3.zero
+end
+
 return table.freeze(DriveStateInit)

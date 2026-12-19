@@ -49,3 +49,4 @@ This directory works simultaneously as:
 - [0005 - Clean Layered + DOD + Single-Entrypoint Micro-Modules](./adr/0005-clean-layered-dod-architecture.md)
 - [0006 - Backward Euler Wheel–Tire Coupling](./adr/0006-backward-euler-wheel-tire-coupling.md)
 - [0007 - Next-Gen GTA VI–Grade Physics Architecture (v2.0)](./adr/0007-nextgen-gta6-physics-architecture.md)
+- [0008 - Roblox Server Authority Evaluation & v2.x Migration Path](./adr/0008-server-authority-evaluation.md)

@@ -11,6 +11,7 @@ local Units = Physics.Units
 
 local CornerTractionStep = require("./CornerTractionStep")
 local DriveTypes = require("./DriveTypes")
+local NextGenCornerStep = require("./NextGenCornerStep")
 local SuspensionRuntime = require("../Shared/SuspensionRuntime")
 local TuneTypes = require("../Shared/TuneTypes")
 local Types = require("../Shared/Types")
@@ -19,6 +20,7 @@ type DriveState = DriveTypes.DriveState
 type VehicleTune = TuneTypes.VehicleTune
 type SuspensionState = SuspensionRuntime.SuspensionState
 type PhysicsModifiers = Types.PhysicsModifiers
+type NextGenState = NextGenCornerStep.NextGenState
 
 local VehicleDriveController = {}
 
@@ -132,7 +134,8 @@ function VehicleDriveController.step(
 	susState: SuspensionState,
 	weightBrick: BasePart,
 	dt: number,
-	modifiers: PhysicsModifiers?
+	modifiers: PhysicsModifiers?,
+	nextGenState: NextGenState?
 ): number
 	if dt <= 0 then
 		return 0
@@ -216,17 +219,22 @@ function VehicleDriveController.step(
 	state.outTorque = ptOut.wheelDriveTorqueNm
 	state.boostBar = ptOut.boostBar
 
-	local totalForce = if math.abs(ptOut.aeroDragN) > 1e-4
-		then chassisLook * (ptOut.aeroDragN * Units.FORCE_N_TO_ROBLOX)
-		else Vector3.zero
-	if modifiers ~= nil and modifiers.extraForceWorld ~= nil then
-		local extra = modifiers.extraForceWorld
-		totalForce += Vector3.new(extra.x, extra.y, extra.z) * Units.FORCE_N_TO_ROBLOX
-	end
-	susState.aeroForce.Force = totalForce
-
 	local biasOffset = if modifiers ~= nil then modifiers.brakeBiasOffset else nil
-	CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt, biasOffset)
+	if nextGenState ~= nil then
+		susState.aeroForce.Force =
+			NextGenCornerStep.computeAeroForceWorld(nextGenState, susState, modifiers)
+		NextGenCornerStep.stepCorners(nextGenState, state, tune, susState, ptOut, dt, biasOffset)
+	else
+		local totalForce = if math.abs(ptOut.aeroDragN) > 1e-4
+			then chassisLook * (ptOut.aeroDragN * Units.FORCE_N_TO_ROBLOX)
+			else Vector3.zero
+		if modifiers ~= nil and modifiers.extraForceWorld ~= nil then
+			local extra = modifiers.extraForceWorld
+			totalForce += Vector3.new(extra.x, extra.y, extra.z) * Units.FORCE_N_TO_ROBLOX
+		end
+		susState.aeroForce.Force = totalForce
+		CornerTractionStep.stepCorners(state, tune, susState, weightBrick, ptOut, dt, biasOffset)
+	end
 
 	return centerSteerRad
 end
